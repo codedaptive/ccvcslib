@@ -1,0 +1,11 @@
+# ccvcslib's rule file for tm check: the standard set, plus every clippy warning as an error over all targets.
+version = 1
+owner = "maintainers"
+baseline = ["standard@1"]
+
+[[rule]]
+id = "clippy-warnings"
+engine = "clippy"
+check = "warnings"
+severity = "error"
+fix = "Fix the warning, or allow it at the line and add the file to this rule file's exceptions with the reason."

@@ -1,0 +1,11 @@
+# The Code Chi VCS library: the version-control questions and their git answers, copied from Tessera's crates/vcs at
+# eb05b2ae2 and grown in Tensile's crates/procio/ccvcslib (tensile develop 76e20ee7), its home until v0.1.0.
+[package]
+name = "ccvcslib"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
