@@ -65,6 +65,9 @@ mod git_make_repository;
 mod git_nested_repository_pins;
 mod git_record_nested_repository;
 mod git_track_paths_with_kinds;
+mod git_program;
+mod git_stage_all;
+mod git_commit_index;
 mod index_record;
 mod parse_index_records;
 mod git_uncommitted_diff;
@@ -195,6 +198,10 @@ mod git_working_tree_diff_tests;
 mod git_record_nested_repository_tests;
 #[cfg(test)]
 mod git_track_paths_with_kinds_tests;
+#[cfg(test)]
+mod git_program_tests;
+#[cfg(test)]
+mod git_commit_index_tests;
 #[cfg(test)]
 mod git_copy_repository_at_tests;
 #[cfg(test)]

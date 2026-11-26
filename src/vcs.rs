@@ -296,4 +296,20 @@ pub trait Vcs {
     fn working_tree_diff(&self, _dir: &Path, _base: &Revision) -> Result<Vec<u8>, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 29. Stages every new, changed and deleted file under `dir`, leaving out what the ignore rules exclude. Runs
+    /// with no time limit: a write. A system that cannot answer keeps this default, Unavailable. Answers what Tao's cli
+    /// asks when it records a baseline.
+    fn stage_all(&self, _dir: &Path) -> Result<(), VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 30. Commits what `dir`'s index holds, with `name` and `email` as author and committer and `message` as the
+    /// message, running no hook, signing nothing and allowing a commit with no change; answers the new commit. Refused
+    /// before anything runs (Failed) for an empty name or email, one with a line break, or a message with NUL. Runs
+    /// with no time limit: a write. A system that cannot answer keeps this default, Unavailable. Answers what Tao's cli
+    /// asks when it records a baseline.
+    fn commit_index(&self, _dir: &Path, _name: &str, _email: &str, _message: &str) -> Result<Revision, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }

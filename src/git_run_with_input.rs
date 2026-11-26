@@ -2,6 +2,7 @@
 //! closed.
 
 use super::git_env_sets::git_env_sets;
+use super::git_program::git_program;
 use super::git_limit::GitLimit;
 use super::git_limit_bounds::git_limit_bounds;
 use super::git_reply::GitReply;
@@ -19,7 +20,8 @@ use std::thread::JoinHandle;
 /// git cannot fill either pipe and stall while this thread waits for its exit. `limit` sets the wait: Bounded is
 /// `wait_bounded` with `git_limit_bounds`' stall and cap, Unlimited waits until git exits. Unavailable when git
 /// cannot be spawned, a pipe cannot be read, the wait fails, or (Bounded only) `wait_bounded` gives up on it (it is
-/// then killed).
+/// then killed). The program run is `git_program`'s, found once on absolute `PATH` entries only, never a git in the
+/// working folder; Unavailable when there is none.
 pub(crate) fn git_run_with_input(
     cwd: &Path,
     args: &[&str],
@@ -27,7 +29,10 @@ pub(crate) fn git_run_with_input(
     input: Option<&[u8]>,
     limit: GitLimit,
 ) -> GitReply {
-    let mut command = Command::new("git");
+    let Some(git) = git_program() else {
+        return GitReply::Unavailable;
+    };
+    let mut command = Command::new(git);
     command
         .args(args)
         .current_dir(cwd)

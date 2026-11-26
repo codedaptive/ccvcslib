@@ -13,7 +13,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.1.0" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.2.0" }
 
 ## Building and testing
 

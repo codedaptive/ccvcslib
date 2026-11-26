@@ -6,6 +6,7 @@
 mod git_fixture;
 mod git_vcs_build_reads;
 mod git_vcs_changes;
+mod git_vcs_commit_writes;
 mod git_vcs_file_at_revision;
 mod git_vcs_file_bytes;
 mod git_vcs_history;
