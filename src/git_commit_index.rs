@@ -2,6 +2,7 @@
 //! Its refusals before git runs are covered by git_commit_index_tests.rs; what git records by
 //! tests/vcs/git_vcs_commit_writes.rs.
 
+use super::git_no_hooks::GIT_NO_HOOKS;
 use super::git_revision::git_revision;
 use super::git_run_unlimited::git_run_unlimited;
 use super::reply_bytes::reply_bytes;
@@ -31,9 +32,8 @@ pub(crate) fn git_commit_index(
         return Err(VcsError::Failed("message contains NUL".to_string().into()));
     }
     let (user, mail) = (format!("user.name={name}"), format!("user.email={email}"));
-    let hooks = if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" };
     let args = [
-        "-c", &user, "-c", &mail, "-c", "commit.gpgsign=false", "-c", hooks,
+        "-c", &user, "-c", &mail, "-c", "commit.gpgsign=false", "-c", GIT_NO_HOOKS,
         "commit", "-q", "--no-verify", "--allow-empty", "-m", message,
     ];
     reply_bytes(git_run_unlimited(dir, &args, policy))?;

@@ -2,7 +2,7 @@
 # eb05b2ae2 and grown in Tensile's crates/procio/ccvcslib (tensile develop 76e20ee7), its home until v0.1.0.
 [package]
 name = "ccvcslib"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 publish = false
 license = "MIT"

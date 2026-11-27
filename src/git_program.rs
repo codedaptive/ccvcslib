@@ -1,24 +1,27 @@
-//! `git_program`: the git the crate runs, found once on the absolute entries of `PATH` only.
+//! `git_program`: the git the crate runs, found on the absolute entries of `PATH` only.
 //!
 //! A bare `Command::new("git")` lets the operating system search `PATH` itself, empty and relative entries included,
 //! so a program named git in the working folder (often inside the repository being read) would run. This looks at
-//! absolute entries only, once per process, and the crate spawns the path it found.
+//! absolute entries only, keeps what it found while that file exists, and the crate spawns that path.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
-static GIT: OnceLock<Option<PathBuf>> = OnceLock::new();
+static GIT: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-/// The git program this process runs: the first `git` file found in an absolute `PATH` entry, read once. None when
-/// there is none; every git question is then Unavailable.
-pub(crate) fn git_program() -> Option<&'static Path> {
-    GIT.get_or_init(|| {
+/// The git program this process runs: the first `git` file found in an absolute `PATH` entry. The answer is kept and
+/// reused while the file it names still exists; when no git was found, or the kept file is gone (a test's temporary
+/// folder removed, git uninstalled), `PATH` is read again on the next call (Orc-Temperare #18442). None when there is
+/// none; every git question is then Unavailable.
+pub(crate) fn git_program() -> Option<PathBuf> {
+    let mut kept = GIT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if !kept.as_deref().is_some_and(Path::is_file) {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let exts = std::env::var_os("PATHEXT");
-        git_on_path(&path, exts.as_deref())
-    })
-    .as_deref()
+        *kept = git_on_path(&path, exts.as_deref());
+    }
+    kept.clone()
 }
 
 /// The first `git` file in the absolute entries of `path` (a `PATH` value), in order; empty and relative entries are

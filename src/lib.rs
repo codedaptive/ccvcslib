@@ -68,6 +68,7 @@ mod git_track_paths_with_kinds;
 mod git_program;
 mod git_stage_all;
 mod git_commit_index;
+mod git_no_hooks;
 mod index_record;
 mod parse_index_records;
 mod git_uncommitted_diff;
