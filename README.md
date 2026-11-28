@@ -20,4 +20,4 @@ Pin a tag in your `Cargo.toml`. A tagged version never changes.
     cargo test
 
 The tests that run git make a throwaway repository in a temporary folder and remove it. `tensile.toml` declares the
-same three groups as checks for `tn run`; `temperare.toml` is the rule file for `tm check`.
+same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
