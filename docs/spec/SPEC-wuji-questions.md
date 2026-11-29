@@ -48,7 +48,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    (`changed_between`) and 14 (`stored_contents`), which section 2 gives Wuji for R1, R13 and R16, run git with
    `GIT_NO_REPLACE_OBJECTS=1` and `GIT_GRAFT_FILE=/dev/null`, so the ids, trees, parents and contents they read or
    write are the stored ones, never a replace ref's or a graft's. The exception is question 51, which counts what
-   plain git would print for the user. The other questions from 1 to 30 keep their behaviour.
+   plain git would print for the user, in git's English text (section 3, question 51). The other questions from 1 to
+   30 keep their behaviour.
 
 ## 2. Reads already answered (no new question)
 
@@ -331,6 +332,7 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
   does not start with `GIT_` or `CCVCSLIB_`, and is not one of `PATH`, `HOME`, `IFS`, `SHELL`, `ENV`, `BASH_ENV`,
   `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH` or any name starting with `LD_` or
   `DYLD_`. `value` holds no NUL and no line break. Anything else is `Failed("label not allowed")` before git runs.
+  The label is checked only when the question would run git: question 52 with no moves is `Moved` whatever the label.
   Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one.
 
 ## 9. Commits with the repository's hooks (W4)
