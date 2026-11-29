@@ -47,7 +47,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 9. **What is stored, not what is replaced.** Every question from 31 on, and questions 1 (`resolve_revision`), 2
    (`changed_between`) and 14 (`stored_contents`), which section 2 gives Wuji for R1, R13 and R16, run git with
    `GIT_NO_REPLACE_OBJECTS=1` and `GIT_GRAFT_FILE=/dev/null`, so the ids, trees, parents and contents they read or
-   write are the stored ones, never a replace ref's or a graft's. The exception is question 51, which counts what
+   write are the stored ones, never a replace ref's or a graft's; and with `GIT_ADVICE=0`, so git's graft-file hint
+   never reaches stderr, where a reply reading git's words would take it for part of them. The exception is question 51, which counts what
    plain git would print for the user, in git's English text (section 3, question 51). The other questions from 1 to
    30 keep their behaviour.
 
@@ -253,12 +254,15 @@ Every write follows section 1, and also:
   tree `from` to tree `to`, keeping local edits to paths the move leaves alone. `Moved`, or `Refused(paths in the
   way)` with nothing changed. HEAD never moves. gitio `git_folder_move.rs`, `read_folder_move.rs`.
 - **63. `write_paths_from(dir, tree: &Revision, paths: &[String]) -> ()`** (W12). Writes the named paths from `tree`
-  into `dir`'s index and files, over local edits. gitio `git_write_blob_paths.rs`.
+  into `dir`'s index and files, over local edits. A path `tree` lacks is `Failed` naming it, and then nothing is
+  written: the question writes what the tree holds and never removes a file. gitio `git_write_blob_paths.rs`.
 - **64. `make_empty_working_copy(dir, into: &Path, revision: &Revision, branch: Option<&str>) -> ()`** (W13). A new
-  working copy at `into` (must not exist, its parent must) at `revision`, on a new branch `branch` (a full ref) or
-  detached, with no files written so its paths can be chosen first (66). gitio `git_worktree_add.rs`.
+  working copy at `into` (must not exist, its parent must) at `revision`, on a new branch `branch` (a full ref
+  starting with `refs/heads/`; anything else is `Failed` before anything runs) or detached, with no files written so
+  its paths can be chosen first (66). gitio `git_worktree_add.rs`.
 - **65. `fill_working_copy(dir) -> ()`** (W14). Writes every file of `dir`'s checked-out revision, whatever its
-  partial settings. gitio `git_worktree_fill.rs`.
+  partial settings, over local edits, and sets the index to that revision, staged entries included. gitio
+  `git_worktree_fill.rs`.
 - **66. `choose_paths(dir, paths: &[String]) -> ()`** and **`add_paths(dir, paths: &[String]) -> ()`** (W15). Sets
   (cone mode) or extends the folders a partial copy holds, and writes them. An empty path or one with a line break is
   `Failed` before anything runs. gitio `git_sparse_set.rs`, `git_sparse_add.rs`.
