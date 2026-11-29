@@ -170,7 +170,9 @@ Each line: number, method, signature, answer.
     unstaged together (`diff HEAD`);
   - `Status`: the working copy's status in the long form a person reads (`status --long`).
   Every listing runs with no pager, colour off and no external diff driver; the rest of the user's configuration
-  shapes it as it does plain git, since the count stands for what plain git would print. Leaves the index
+  shapes it as it does plain git, since the count stands for what plain git would print. Git's own words in it are
+  untranslated, since every run sets `LC_ALL=C`: the count is of git's English text and may differ from what a git
+  set to another language prints. Leaves the index
   byte-identical. gitio `git_output_chars.rs`, `baseline_query.rs`.
 
 R23 (the version and floor) is batch 3.
@@ -309,11 +311,13 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
 
 - **71. `system_version(dir) -> SystemVersion`** (R23). `SystemVersion { found: String, meets_write_floor: bool }`:
   the version git reports (`2.46.0`, vendor suffixes kept in `found`, ignored in the comparison), and whether it is
-  at least the write floor, **2.46.0**. Reads (31-51) need no floor except 44, which needs 2.40 for `GIT_ATTR_SOURCE` (below it git ignores the
-  variable silently and the working copy's attributes would shape the id); 2.40 is under the write floor, so
-  `meets_write_floor` covers it. Question 44 does not check the version itself: below 2.40 its id may follow the
-  working copy's attributes, and the caller asks 71 once, as for the writes. Writes 55, 56 and the label reaching
-  reference-transaction hooks (73) need it: 2.43 for merge attributes from a commit, 2.44 for replay with them,
+  at least the write floor, **2.46.0**. Three reads and question 60 need a version under the write floor, so
+  `meets_write_floor` covers them: 44 needs 2.40 for `GIT_ATTR_SOURCE` (below it git ignores the variable silently
+  and the working copy's attributes would shape the id); 47 needs 2.31 for `rev-parse --path-format=absolute`; 48
+  and 60 need 2.32 for `GIT_CONFIG_GLOBAL` (below it git ignores the variable silently and the user's own
+  configuration would shape the trailers). The other reads (31-51) need no floor. None of the four checks the version
+  itself: below its floor its answer may be wrong, and the caller asks 71 once, as for the writes. Writes 55, 56 and
+  the label reaching reference-transaction hooks (73) need it: 2.43 for merge attributes from a commit, 2.44 for replay with them,
   2.46.0 for git sending a symbolic-ref write to the reference-transaction hook. A version string that cannot be read
   is `Failed`. A write does not check the floor itself; the caller asks 71 once. gitio `version_floor.rs`,
   `version_require_floor.rs`.
