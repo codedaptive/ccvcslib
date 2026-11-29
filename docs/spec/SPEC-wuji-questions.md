@@ -25,8 +25,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 2. **Plain values only** (charter, always true 2). Ids are `Revision` (a full object id, sha1 or sha256 length).
    Refs are `String` full names (`refs/heads/x`). Paths are `PathBuf` or `String` as the existing questions use.
    New answer types are plain structs or enums of those, one per file.
-3. **Full ids and full ref names.** A revision argument that must be an id is checked with `is_revision_id` before
-   git runs; failing that is `Failed("not a revision id")`. A ref argument must start with `refs/`; it is never looked
+3. **Full ids and full ref names.** A revision argument that must be an id is checked to be a full id, 40 or 64
+   hex digits, before git runs; failing that is `Failed("not a revision id")`. (Questions 1-30 keep
+   `is_revision_id`, which accepts shorter ids; this rule is for questions 31 and later.) A ref argument must start with `refs/`; it is never looked
    up as a short name; failing that is `Failed("not a full ref name")` before git runs.
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
    before git runs. Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
@@ -102,10 +103,23 @@ Each line: number, method, signature, answer.
   `a == b` included. An unknown commit is `Failed`, never false. gitio `git_is_ancestor.rs`.
 - **44. `change_identity(dir, commit: &Revision) -> Option<String>`** (R11). The stable patch id of `commit`'s change
   against its first parent (a root against the empty tree). The same change on any base gives the same id; message,
-  author and dates never change it. None when the change is empty. Runs with the user's diff configuration
-  neutralised as gitio does (its tests list the hostile cases). gitio `git_patch_id.rs`.
+  author and dates never change it. None when the change is empty. Two runs: the patch text, then
+  `patch-id --stable` over it as stdin (`--stable` also overrides `patchid.*` config). The patch text is
+  `diff-tree -p --root --diff-merges=first-parent` of `commit` with every setting that shapes the text fixed:
+  - flags: `--no-color --no-ext-diff --no-textconv --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/
+    --diff-algorithm=myers --indent-heuristic --unified=3 --ignore-submodules=none --submodule=short --full-index`;
+  - config for the run, by `-c`: `core.quotePath=true`, `core.attributesFile=/dev/null`,
+    `diff.suppressBlankEmpty=false`, `core.bigFileThreshold=512m`, `advice.graftFileDeprecated=false`;
+  - environment: `GIT_DIFF_OPTS` empty, `GIT_CONFIG_COUNT=0`, `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE=/dev/null`,
+    `GIT_ATTR_NOSYSTEM=1`, `GIT_ATTR_SOURCE=<commit>` (attributes from the commit's tree, not the working copy).
+  Not fixed, and accepted: the repository's own `info/attributes`, and a shallow boundary (a boundary commit reads as
+  a root). Needs git 2.40 (section 7). gitio `git_patch_id.rs` and its tests list the hostile cases to test.
 - **45. `series_comparison(dir, old: SeriesRange, new: SeriesRange) -> String`** (R12). Git's range-diff of two
-  series as text for a reviewer, no colour, non-UTF-8 bytes as U+FFFD. `SeriesRange { base: Revision, tip:
+  series as text for a reviewer, non-UTF-8 bytes as U+FFFD. Run with `--no-color`, and with question 44's config
+  (`-c`) and its environment less `GIT_ATTR_SOURCE` (there is no one commit to read attributes from); git passes
+  both on to the log it runs inside, so the user's injected config, replace refs, grafts and system and user
+  attributes do not shape the text. Not fixed, and accepted: the repository's own attributes and the diff settings
+  the user configured beyond those, since the text is read by a person and never compared as an id. `SeriesRange { base: Revision, tip:
   Revision }`; one shared base is the same base in both. gitio `git_range_diff.rs`, `git_range_diff_ranges.rs`.
 
 ### Trees
@@ -271,7 +285,10 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
 
 - **71. `system_version(dir) -> SystemVersion`** (R23). `SystemVersion { found: String, meets_write_floor: bool }`:
   the version git reports (`2.46.0`, vendor suffixes kept in `found`, ignored in the comparison), and whether it is
-  at least the write floor, **2.46.0**. Reads (31-51) need no floor. Writes 55, 56 and the label reaching
+  at least the write floor, **2.46.0**. Reads (31-51) need no floor except 44, which needs 2.40 for `GIT_ATTR_SOURCE` (below it git ignores the
+  variable silently and the working copy's attributes would shape the id); 2.40 is under the write floor, so
+  `meets_write_floor` covers it. Question 44 does not check the version itself: below 2.40 its id may follow the
+  working copy's attributes, and the caller asks 71 once, as for the writes. Writes 55, 56 and the label reaching
   reference-transaction hooks (73) need it: 2.43 for merge attributes from a commit, 2.44 for replay with them,
   2.46.0 for git sending a symbolic-ref write to the reference-transaction hook. A version string that cannot be read
   is `Failed`. A write does not check the floor itself; the caller asks 71 once. gitio `version_floor.rs`,
@@ -300,7 +317,7 @@ library never finds, lists or runs a hook itself.
     git runs pre-commit and commit-msg itself. A commit-msg hook's edit to the message is in the commit, as git does
     it. With `On` the run has no time limit (`GitLimit::Unlimited`), since a hook's length is the repository's.
   - A refusal with `On` (a hook exits non-zero, so git does not commit) is `Failed` whose message carries git's
-    stdout and stderr, which hold the hook's output, with git's exit code. The caller decides what it means; the
+    stdout and stderr (a hook's output arrives on stderr), with git's exit code. The caller decides what it means; the
     library does not tell a hook's refusal from another failure.
 - W4 as Designer-Mortar first asked it (checks without a commit, a temporary index, then question 54) is not built.
   A Wuji commit that needs the hooks sets the index (61) and commits it with `On`.
