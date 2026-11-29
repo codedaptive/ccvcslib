@@ -38,7 +38,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0`, writes no index and no ref.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
-   for the repository `dir` is in, from any of its working copies.
+   for the repository `dir` is in, from any of its working copies. The exception is questions 48 and 60, which read
+   no configuration: they run `git interpret-trailers` in an empty temporary folder, removed on every return, with
+   `GIT_CEILING_DIRECTORIES` set to that folder's parent (so no repository is found), `GIT_CONFIG_NOSYSTEM=1` and
+   `GIT_CONFIG_GLOBAL=/dev/null`; `dir` is not used for the run.
 
 ## 2. Reads already answered (no new question)
 
@@ -138,7 +141,8 @@ Each line: number, method, signature, answer.
   `git_hooks_path.rs`; mortar `crates/land/src/guard/check_hooks_path.rs`.
 - **48. `message_trailers(dir, message: &str) -> Vec<(String, String)>`** (R18). The trailers of `message` in order,
   folded values unfolded, by git's rules, except that a `---` line does not end the message. Runs no repository
-  read. gitio `git_trailers.rs`.
+  read and reads no configuration at all (system, user or repository), so no one's trailer settings change the
+  answer. gitio `git_trailers.rs`.
 - **49. `remote_refs(dir, remote: &str, patterns: &[String]) -> Vec<RefValue>`** and **`remote_push_urls(dir,
   remote: &str) -> Vec<String>`** (R19). The remote's refs matching the patterns (all for none), as git lists them, `HEAD` included when git lists it; the
   peeled `^{}` lines of annotated tags are dropped, since they name no ref (tags stay unpeeled, as in 32); the push URLs as git
@@ -151,9 +155,16 @@ Each line: number, method, signature, answer.
   reach, an upper bound exactly as gitio documents it; an empty list is 0 without running git; an unknown ref is
   `Failed` naming it. gitio `git_disk_usage_only.rs`.
 - **51. `listing_size(dir, listing: Listing) -> u64`** (R22). How many characters a listing would print, counted as
-  read and never held whole: `Listing` is one of `LogWithPatches { revision, paths }`, `Diff { from, to, paths }`,
-  `DiffToWorkingCopy { paths }`, `Status`. Leaves the index byte-identical. gitio `git_output_chars.rs`,
-  `baseline_query.rs`.
+  read and never held whole. A character is each byte that is not a UTF-8 continuation byte. `Listing` is one of:
+  - `LogWithPatches { base: Revision, tip: Revision, paths }`: `log -p base..tip`, the commits `tip` reaches and
+    `base` does not, each with its patch (a caller holding a branch name gets its id from question 31 first);
+  - `Diff { from: Revision, to: Revision, paths }`: the patch between two revisions;
+  - `DiffToWorkingCopy { paths }`: the patch from the checked-out revision to the working copy's files, staged and
+    unstaged together (`diff HEAD`);
+  - `Status`: the working copy's status in the long form a person reads (`status --long`).
+  Every listing runs with no pager, colour off and no external diff driver; the rest of the user's configuration
+  shapes it as it does plain git, since the count stands for what plain git would print. Leaves the index
+  byte-identical. gitio `git_output_chars.rs`, `baseline_query.rs`.
 
 R23 (the version and floor) is batch 3.
 
@@ -214,7 +225,8 @@ Every write follows section 1, and also:
   FolderInBase), each before anything runs. A temporary index, removed on every return. Empty `paths` answers base's
   tree. gitio `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
 - **60. `message_with_trailers(dir, message: &str, trailers: &[(String, String)]) -> String`** (W21). Text in, text
-  out, by git's trailer rules; no repository write. gitio `git_with_trailers.rs`.
+  out, by git's trailer rules; no repository write, and no configuration read, as question 48. gitio
+  `git_with_trailers.rs`.
 
 ### Working copies
 
