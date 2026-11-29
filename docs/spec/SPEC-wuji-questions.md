@@ -35,7 +35,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
    breaking or an answer that cannot be used. Git's own errors (exit 128 for an unknown commit) are `Failed` with the
    exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
-6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0`, writes no index and no ref.
+6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`, and
+   writes no index and no ref. Both settings are needed: git rewrites the index for a diff against the working copy
+   even with optional locks off, unless `diff.autoRefreshIndex` is false.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
    for the repository `dir` is in, from any of its working copies. The exception is questions 48 and 60, which read
