@@ -2,8 +2,11 @@
 //! global config names (Orc-Temperare #18433, #18442 wording). Its own test binary: it points `GIT_CONFIG_GLOBAL` at a
 //! file for the whole process, which the vcs binary's parallel tests must not see.
 
+#[cfg(unix)]
 use ccvcslib::{CommitHooks, GitVcs, Vcs};
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::PathBuf;
 
 #[cfg(unix)]

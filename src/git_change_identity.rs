@@ -1,11 +1,11 @@
 //! `git_change_identity`: the stable patch id of one commit's change against its first parent.
 
+use super::check_full_revision_id::check_full_revision_id;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run_fixed_diff::git_run_fixed_diff;
 use super::git_run_with_input::git_run_with_input;
-use super::is_full_revision_id::is_full_revision_id;
 use super::parse_patch_id::parse_patch_id;
 use super::reply_bytes::reply_bytes;
 use super::reply_text::reply_text;
@@ -49,9 +49,7 @@ pub(crate) fn git_change_identity(
     dir: &Path,
     commit: &Revision,
 ) -> Result<Option<String>, VcsError> {
-    if !is_full_revision_id(&commit.0) {
-        return Err(VcsError::Failed("not a revision id".into()));
-    }
+    check_full_revision_id(commit)?;
     let args = [DIFF_FLAGS.as_slice(), &[commit.0.as_str()]].concat();
     let patch =
         reply_bytes(git_run_fixed_diff(dir, &args, policy, &[("GIT_ATTR_SOURCE", Some(commit.0.as_str()))], None))?;

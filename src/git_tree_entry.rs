@@ -1,10 +1,10 @@
 //! `git_tree_entry`: the entry at one path from the root of a tree or commit.
 
+use super::check_full_revision_id::check_full_revision_id;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run_with_input::git_run_with_input;
-use super::is_full_revision_id::is_full_revision_id;
 use super::parse_tree_entry::parse_tree_entry;
 use super::reply_bytes::reply_bytes;
 use super::{GitEnvPolicy, Revision, TreeEntry, VcsError};
@@ -25,9 +25,7 @@ pub(crate) fn git_tree_entry(
     tree: &Revision,
     path: &str,
 ) -> Result<Option<TreeEntry>, VcsError> {
-    if !is_full_revision_id(&tree.0) {
-        return Err(VcsError::Failed("not a revision id".into()));
-    }
+    check_full_revision_id(tree)?;
     if path.is_empty() || path.starts_with('-') || path.ends_with('/') || path.contains('\0') {
         return Err(VcsError::Failed(format!("not a usable tree path: {path:?}").into()));
     }

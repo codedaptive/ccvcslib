@@ -1,10 +1,10 @@
 //! `git_listing_size`: how many characters a listing git prints for a person holds.
 
+use super::check_full_revision_id::check_full_revision_id;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_reply::GitReply;
 use super::git_run_counted::git_run_counted;
-use super::is_full_revision_id::is_full_revision_id;
 use super::is_option_like::is_option_like;
 use super::reply_error::reply_error;
 use super::{GitEnvPolicy, Listing, Revision, VcsError};
@@ -65,8 +65,8 @@ fn listing_args(listing: &Listing) -> Result<Vec<String>, VcsError> {
         }
         Listing::Status => return Ok(PLAIN.iter().chain(&STATUS).map(ToString::to_string).collect()),
     };
-    if !checked.iter().all(|revision| is_full_revision_id(&revision.0)) {
-        return Err(VcsError::Failed("not a revision id".into()));
+    for revision in checked {
+        check_full_revision_id(revision)?;
     }
     if paths.iter().any(|path| is_option_like(path) || path.contains('\0')) {
         return Err(VcsError::Failed("not a usable path".into()));

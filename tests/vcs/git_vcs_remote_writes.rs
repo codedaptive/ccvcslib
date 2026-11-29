@@ -1,6 +1,7 @@
 //! Remote writes and packing against local repositories and real git.
 
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -23,6 +24,7 @@ fn ref_id(repo: &Path, name: &str) -> String {
 
 fn hook(path: &Path, script: &str) {
     fs::write(path, script).unwrap();
+    #[cfg(unix)]
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 

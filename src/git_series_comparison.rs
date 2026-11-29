@@ -1,7 +1,7 @@
 //! `git_series_comparison`: git's range-diff of two series of commits, as text for a reviewer.
 
+use super::check_full_revision_id::check_full_revision_id;
 use super::git_run_fixed_diff::git_run_fixed_diff;
-use super::is_full_revision_id::is_full_revision_id;
 use super::reply_text::reply_text;
 use super::{GitEnvPolicy, SeriesRange, VcsError};
 use std::path::Path;
@@ -17,8 +17,8 @@ pub(crate) fn git_series_comparison(
     old: SeriesRange,
     new: SeriesRange,
 ) -> Result<String, VcsError> {
-    if ![&old.base, &old.tip, &new.base, &new.tip].iter().all(|id| is_full_revision_id(&id.0)) {
-        return Err(VcsError::Failed("not a revision id".into()));
+    for id in [&old.base, &old.tip, &new.base, &new.tip] {
+        check_full_revision_id(id)?;
     }
     let old_range = format!("{}..{}", old.base.0, old.tip.0);
     let new_range = format!("{}..{}", new.base.0, new.tip.0);
