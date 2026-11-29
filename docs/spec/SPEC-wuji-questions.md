@@ -16,6 +16,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 1 | Conventions, reads (questions 31-51) | this file |
 | 2 | Writes except W4 and W20 (questions 52-70) | this file |
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
+| 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -31,7 +32,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    up as a short name; failing that is `Failed("not a full ref name")` before git runs.
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
    before git runs. Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
-   `GIT_LITERAL_PATHSPECS=1`.
+   `GIT_LITERAL_PATHSPECS=1`. Two runs go without that variable: question 57's add, whose excludes need pathspec
+   magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
+   question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
 5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
    breaking or an answer that cannot be used. Git's own errors (exit 128 for an unknown commit) are `Failed` with the
    exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
@@ -48,9 +51,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    (`changed_between`) and 14 (`stored_contents`), which section 2 gives Wuji for R1, R13 and R16, run git with
    `GIT_NO_REPLACE_OBJECTS=1` and `GIT_GRAFT_FILE=/dev/null`, so the ids, trees, parents and contents they read or
    write are the stored ones, never a replace ref's or a graft's; and with `GIT_ADVICE=0`, so git's graft-file hint
-   never reaches stderr, where a reply reading git's words would take it for part of them. The exception is question 51, which counts what
-   plain git would print for the user, in git's English text (section 3, question 51). The other questions from 1 to
-   30 keep their behaviour.
+   never reaches stderr, where a reply reading git's words would take it for part of them. The exceptions are question
+   51, which counts what plain git would print for the user, in git's English text (section 3, question 51), and
+   question 74's two hook runs, which give the repository's hooks the repository as plain git shows it (section 9).
+   The other questions from 1 to 30 keep their behaviour.
 
 ## 2. Reads already answered (no new question)
 
@@ -231,9 +235,26 @@ Every write follows section 1, and also:
   ReplayOutcome`** (W6). Replays `base..tip_ref` onto `onto`; answers `Moves(Vec<RefMove>)`, ready for question 52, or
   `Conflicted`. Writes commits, moves no ref. **`can_replay(dir) -> bool`** answers whether this git can (the floor
   itself is batch 3). gitio `git_replay.rs`, `read_replay.rs`, `git_replay_available.rs`.
-- **57. `files_as_tree(dir, base: &Revision, excludes: &[String]) -> Revision`** (W7). Every file in `dir`'s working
-  copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, as a tree,
-  starting from `base` so paths outside a partial copy's cone stay, minus the literal `excludes`. The index is untouched. gitio `git_snapshot_tree.rs`, `snapshot_tree_requests.rs`.
+- **57. `files_as_tree(dir, base: &Revision, excludes: &[Exclude]) -> Revision`** (W7). Every file in `dir`'s working
+  copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, taken into a
+  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries; the excludes are left
+  out while the files are taken, never removed after. Nothing under an excluded path is taken from the disk or
+  hashed, and every entry `base` holds under an excluded path stays as `base` has it, on disk or not. `Exclude` is:
+  - `Folder(String)`: a folder named by one or more path parts (`target`, `node_modules`, `build/out`), at the top of
+    the working copy and at any depth below it, with everything under it. A file of that name is not a folder and is
+    taken.
+  - `Path(String)`: one exact path from the top of the working copy, and only that path, never the paths under a
+    folder of that name. So when a file the caller leaves out has replaced a folder `base` holds, that folder's
+    files, gone from disk, go from the tree.
+
+  Each exclude is literal: no character in it is a pattern, `*`, `?`, `[` and `\` included. An exclude with an
+  empty, `.` or `..` part, a leading or trailing `/`, a leading `-` or a NUL is `Failed("not a usable exclude: ...")`
+  before git runs. The index is untouched. Checked on git 2.56: on a temporary index read from `base`, `add -A -- .`
+  with `:(exclude,glob)**/<folder>/**` for each folder and `:(exclude,glob)\<path>` for each path, each `\`, `*`, `?`
+  and `[` in them escaped with a `\`, takes exactly this, and hashes nothing under an exclude (section 1, rule 4: no
+  `GIT_LITERAL_PATHSPECS` on this run). The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`,
+  "The second change"). gitio `git_snapshot_tree.rs`, `snapshot_tree_requests.rs`; Wuji's excludes, mortar
+  `crates/snapshot/src/snapshot_excludes.rs` and `literal_exclude.rs`.
 - **58. `index_as_tree(dir) -> IndexTreeOutcome`** (W8). `Tree(Revision)`, or `Unmerged(Vec<String>)` when the index
   cannot be written as one tree. Works on a copy; the real index is not changed. gitio `git_index_tree.rs`.
 - **59. `tree_with_paths(dir, base: &Revision, from: &Revision, paths: &[String]) -> TreeWithPathsOutcome`** (W9).
@@ -301,8 +322,8 @@ or setter is the only change.
 ## 6. The cap on git processes (batch 3; Bob, plan line 36)
 
 At most `min(available CPUs, 8)` git processes started by ccvcslib run at once on the machine, for the user
-running them. It applies to every git the library starts, every question, bounded or not. When the number of CPUs
-cannot be read, N is 8.
+running them. It applies to every git the library starts, every question, bounded or not, except question 74's hook
+runs (3 below). When the number of CPUs cannot be read, N is 8.
 
 1. **Slots are lock files.** The slots are files `slot-0` .. `slot-<N-1>` in one folder per user, made on first use:
    `<std::env::temp_dir()>/ccvcslib-git-slots-<uid>/` on macOS and Linux (`<uid>` the user's numeric id), whose
@@ -317,7 +338,10 @@ cannot be read, N is 8.
 3. **Calls from inside git do not take a slot.** The library sets `CCVCSLIB_IN_GIT=1` in the environment of every git
    it starts. A process that finds `CCVCSLIB_IN_GIT` in its own environment starts its git without a slot. Hooks
    inherit it, so a guard hook's own questions never wait on the slots their parent write holds, and no deadlock is
-   possible. The name does not start with `GIT_`, so the hook scrub (`git_env_removes`) keeps it.
+   possible. The name does not start with `GIT_`, so the hook scrub (`git_env_removes`) keeps it. Question 74's two
+   hook runs (`git hook run`) take no slot either: that git only waits on the repository's hook, a program other
+   than git that runs as long as the repository makes it, and a slot held for it would hold up the user's other gits
+   for that long. Wuji asked for this (its section C, point 3: no slot is held while a hook program runs).
 4. **The wait is not a stall.** The stuck and total limits (`git_limit_bounds`) start when git starts, after the slot
    is taken.
 5. **A slot folder or slot file that cannot be used** (not creatable, not lockable, or on macOS and Linux not the
@@ -367,16 +391,61 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
 ## 9. Commits with the repository's hooks (W4)
 
 Bob's answer to CCV-WUJI-HOOKS (2026-11-28, through creator): git runs its own hooks as part of committing; the
-library never finds, lists or runs a hook itself.
+library never finds, lists or runs a hook itself. Bob's answer to W4-HOOKS (2026-11-29, mortar #5932, through
+Designer-Mortar): the commit with hooks is made Wuji's way, from a tree with no working folder touched, with git
+running pre-commit and commit-msg (`git hook run`) against a private index holding that tree, and `commit-tree`
+making the commit. It replaces the plain `git commit` this section first had.
 
-- **74. `commit_index` gains one switch** (question 30). `commit_index(dir, name, email, message, hooks:
-  CommitHooks)`, `CommitHooks` is `Off` or `On`.
-  - `Off` is question 30 as it is today (Tao): `--no-verify` and `core.hooksPath=/dev/null`, no hook runs.
-  - `On` (Wuji) runs plain `git commit` with neither, so the repository's own hooks and `core.hooksPath` apply and
-    git runs pre-commit and commit-msg itself. A commit-msg hook's edit to the message is in the commit, as git does
-    it. With `On` the run has no time limit (`GitLimit::Unlimited`), since a hook's length is the repository's.
-  - A refusal with `On` (a hook exits non-zero, so git does not commit) is `Failed` whose message carries git's
-    stdout and stderr (a hook's output arrives on stderr), with git's exit code. The caller decides what it means; the
-    library does not tell a hook's refusal from another failure.
-- W4 as Designer-Mortar first asked it (checks without a commit, a temporary index, then question 54) is not built.
-  A Wuji commit that needs the hooks sets the index (61) and commits it with `On`.
+- **74. `commit_with_hooks(dir, tree: &Revision, parents: &[Revision], message: &str, author: Option<Person>,
+  committer: Option<Person>) -> HookedCommit`** (W4). The commit question 54 makes of the same arguments, made only
+  once the repository's pre-commit and commit-msg hooks have run on it and neither refused, with the message as
+  commit-msg left it. `HookedCommit` is `Committed { commit: Revision, message: String }` (the message as committed,
+  so the caller can read its trailers) or `Refused { hook: CommitHook, exit: i32, output: String }`; `CommitHook` is
+  `PreCommit` or `CommitMsg`.
+  1. **Before anything runs:** question 54's refusals (a tree or parent not a full id, a person refused, a message
+     holding NUL).
+  2. **The private index.** A temporary index (as questions 57 and 59 use one, named by an absolute path, removed on
+     every return) is set to `tree` as question 61 sets an index: a `tree` that is not a tree's id is `Failed` before
+     anything is written; then the read, and in a partial copy (`core.sparseCheckout` true) `sparse-checkout
+     reapply`, so the paths outside the cone are skip-worktree, with a sparse index or without, and a hook's `git
+     status` shows none of them deleted. A bare repository gets the read only. `dir`'s own index and files are not
+     written: checked on git 2.56, the reapply against a private index changed neither, and left an out-of-cone file
+     present on disk where it was.
+  3. **pre-commit:** `git hook run --ignore-missing pre-commit` in `dir`, with `GIT_INDEX_FILE` naming the private
+     index. Git finds the hook (`core.hooksPath`, relative or not, else the common store's `hooks/`), skips one that is
+     missing or not executable, and runs it at the top of the working copy (a bare repository: its git dir) with no
+     stdin, so a hook that reads the staged files reads `tree`'s. HEAD stays `dir`'s own.
+  4. **commit-msg:** `message`, byte for byte, in a temporary file (named by an absolute path, removed on every
+     return), then `git hook run --ignore-missing commit-msg -- <file>` the same way. The message is then the file as
+     the hook left it, byte for byte, with no cleanup by git; a file that cannot be read back, is not UTF-8 or holds a
+     NUL is `Failed`.
+  5. **A refusal:** a hook run that exits non-zero is `Refused` naming its hook, with git's exit code, which is the
+     hook's own (a hook killed by a signal is 128 plus the signal, and git adds a "died of signal" line to the output),
+     and the output: the run's stdout, then its stderr, as text, any bytes that are not UTF-8 replaced. `git hook run`
+     sends a hook's stdout to its stderr, so both arrive there in the order the hook wrote them. Nothing is committed,
+     and after a refusing pre-commit, commit-msg does not run. A hook run that ends with no exit code is `Failed`.
+  6. **The commit:** otherwise `commit-tree` as question 54 (bounded, signing off, no hook) makes the commit of `tree`
+     and `parents` with the hooked message, `author` and `committer`, and the answer is `Committed`.
+  - **What it never does.** It moves no ref, writes no index and no file of `dir`'s, and runs no other hook (no
+    prepare-commit-msg, no post-commit; commit-tree moves no ref, so no reference-transaction). The commit holds
+    `tree`, whatever a hook does: unlike `git commit`, which commits the index as pre-commit left it, a hook's `git add`
+    to the private index or edit to the files is not in the commit. What a hook writes is the hook's own doing.
+  - **The hooks' environment.** The two hook runs give the hooks what `git commit -m` gives them, not the library's
+    reading settings: the removal of inherited git variables every run gets, `GIT_TERMINAL_PROMPT=0`,
+    `CCVCSLIB_IN_GIT=1` (section 6.3), `GIT_INDEX_FILE` and the private index's own settings, and `GIT_EDITOR=:`
+    (git commit's own for a message given on its command line; checked on 2.56). They do not get `LC_ALL=C` (the
+    caller's locale is kept: a hook's output is for a person), `GIT_OPTIONAL_LOCKS=0`, rule 9's variables or
+    `GIT_LITERAL_PATHSPECS` (section 1, rules 4 and 9): a hook reads the repository as plain git shows it, and its
+    pathspecs are its own. Wuji's own runner works the same way.
+  - **Limits and the cap.** Setting the private index and the two hook runs have no time limit
+    (`GitLimit::Unlimited`): how long a hook runs is the repository's. commit-tree is bounded, as question 54's. The
+    hook runs take no slot (section 6.3); every other run of the question takes one as usual.
+  - **Floor.** `git hook run` is older than the write floor (2.46.0, section 7), so it needs no floor of its own; the
+    caller asks question 71 once, as for every write.
+  - The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "Tests that prove it"), with: a
+    hook killed by a signal, a hook that `git add`s a file (not in the commit), and the hooks' environment above.
+    gitio `git_commit_hooks.rs`, `run_hook.rs`, `git_hook_folder.rs`; Wuji's commit-hook rules quoted at the end of
+    `ccvcslib-questions-from-wuji-2026-11-28.md`.
+- **`commit_index` (question 30) loses its switch.** `CommitHooks` goes, and `commit_index(dir, name, email,
+  message)` is question 30 as it was before question 74 (Tao's baseline: `--no-verify` and `core.hooksPath` emptied,
+  so no hook runs). A plain `git commit` with the repository's hooks is not built: a commit with hooks asks 74.
