@@ -45,6 +45,32 @@ fn a_failing_call_is_its_exit() {
 }
 
 #[test]
+fn git_run_output_keeps_stdout_on_a_failed_exit() {
+    let tmp = TempDir::new("grun-output-fail");
+    let repo = init_repo(&tmp.join("repo"));
+    let hooks = tmp.join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    let hooks_config = format!("core.hooksPath={}", hooks.display());
+    std::fs::write(repo.join("changed.txt"), "before\n").unwrap();
+    let added = git_run(&repo, &["-c", &hooks_config, "add", "--", "changed.txt"], GitEnvPolicy::Lifecycle);
+    assert!(matches!(added, GitReply::Ok(_)), "{added:?}");
+    let committed = git_run(
+        &repo,
+        &["-c", &hooks_config, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+          "-c", "commit.gpgsign=false", "commit", "-q", "-m", "initial"],
+        GitEnvPolicy::Lifecycle,
+    );
+    assert!(matches!(committed, GitReply::Ok(_)), "{committed:?}");
+    std::fs::write(repo.join("changed.txt"), "after\n").unwrap();
+    let output = crate::git_run_output::git_run_output(
+        &repo, &["diff", "--exit-code"], GitEnvPolicy::Lifecycle, &[], None, crate::git_limit::GitLimit::Bounded,
+    ).expect("git runs");
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("changed.txt"), "{stdout}");
+}
+
+#[test]
 fn a_missing_working_directory_is_unavailable() {
     let tmp = TempDir::new("grun-nodir");
     assert_eq!(git_run(&tmp.join("absent"), &["--version"], GitEnvPolicy::Lifecycle), GitReply::Unavailable);

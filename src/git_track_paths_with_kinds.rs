@@ -9,6 +9,7 @@ use super::git_run::git_run;
 use super::git_run_unlimited::git_run_unlimited;
 use super::git_run_with_input::git_run_with_input;
 use super::index_record::IndexRecord;
+use super::mode_of::mode_of;
 use super::parse_index_records::parse_index_records;
 use super::reply_bytes::reply_bytes;
 use super::{GitEnvPolicy, RevisionEntryKind, VcsError};
@@ -16,7 +17,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// Ok without running git when `paths` is empty. Refuses, before git runs, a path containing NUL, since NUL
-/// separates the paths git reads. Otherwise four git calls in `dir`: `git -c core.autocrlf=false --literal-pathspecs
+/// separates the paths git reads, then a path whose kind is Folder, which has no mode to record (`mode_of` answers
+/// none). Otherwise four git calls in `dir`: `git -c core.autocrlf=false --literal-pathspecs
 /// add -f --pathspec-from-file=- --pathspec-file-nul`, given the paths' names (relative to `dir`) joined by NUL on
 /// stdin, so each names only itself (`[id].tsx`, `a*b`) and an ignored path is added too; `git rev-parse
 /// --show-prefix` for `dir`'s folder within the working copy; `git ls-files -s -z` with no pathspec, which lists the
@@ -41,6 +43,12 @@ pub(crate) fn git_track_paths_with_kinds(
     if let Some((path, _)) = paths.iter().find(|(path, _)| path.contains('\0')) {
         return Err(VcsError::Failed(format!("path contains NUL: {path:?}").into()));
     }
+    let modes = paths
+        .iter()
+        .map(|(name, kind)| {
+            mode_of(*kind).ok_or_else(|| VcsError::Failed(format!("{name:?} cannot be recorded as Folder").into()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let names = paths.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\0");
     reply_bytes(git_run_with_input(
         dir,
@@ -54,6 +62,7 @@ pub(crate) fn git_track_paths_with_kinds(
             "--pathspec-file-nul",
         ],
         policy,
+        &[],
         Some(names.as_bytes()),
         GitLimit::Unlimited,
     ))?;
@@ -68,7 +77,7 @@ pub(crate) fn git_track_paths_with_kinds(
         listed.entry(record.path.as_slice()).or_insert(record);
     }
     let mut input = Vec::new();
-    for (name, kind) in paths {
+    for ((name, kind), mode) in paths.iter().zip(modes) {
         let record = listed
             .get(name.as_bytes())
             .ok_or_else(|| VcsError::Failed(format!("{name:?} is not in the index after it was added").into()))?;
@@ -77,7 +86,7 @@ pub(crate) fn git_track_paths_with_kinds(
                 format!("{name:?} is recorded with mode {} and cannot be recorded as {kind:?}", record.mode).into(),
             ));
         }
-        input.extend_from_slice(format!("{} {}\t", mode_of(*kind), record.object).as_bytes());
+        input.extend_from_slice(format!("{mode} {}\t", record.object).as_bytes());
         input.extend_from_slice(&prefix);
         input.extend_from_slice(name.as_bytes());
         input.push(0);
@@ -86,18 +95,9 @@ pub(crate) fn git_track_paths_with_kinds(
         dir,
         &["update-index", "-z", "--index-info"],
         policy,
+        &[],
         Some(&input),
         GitLimit::Unlimited,
     ))
     .map(drop)
-}
-
-/// The mode git records for `kind`: the inverse of `kind_of_mode`.
-fn mode_of(kind: RevisionEntryKind) -> &'static str {
-    match kind {
-        RevisionEntryKind::File => "100644",
-        RevisionEntryKind::ExecutableFile => "100755",
-        RevisionEntryKind::Link => "120000",
-        RevisionEntryKind::NestedRepository => "160000",
-    }
 }

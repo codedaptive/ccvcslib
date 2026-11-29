@@ -2,7 +2,7 @@
 
 use std::fs;
 use ccvcslib::{AddedLines, GitVcs, LineRange, Revision, Vcs};
-use crate::git_fixture::commit_all;
+use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{init_repo, TempDir};
 
 #[test]
@@ -33,4 +33,14 @@ fn added_lines_reports_ranges_and_limits_paths() {
     for (paths, expected) in [(vec![], vec![removed, edited.clone()]), (vec!["edit".into()], vec![edited])] {
         assert_eq!(GitVcs::default().added_lines(&repo.join("src"), &base, &paths), Ok(expected), "{paths:?}");
     }
+}
+
+#[test]
+fn added_lines_index_unchanged() {
+    let tmp = TempDir::new("added-lines-index");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    let before = stale_file_and_index_snapshot(&repo);
+    assert_eq!(GitVcs::default().added_lines(&repo, &base, &[]), Ok(vec![]));
+    assert_index_unchanged(&repo, before);
 }

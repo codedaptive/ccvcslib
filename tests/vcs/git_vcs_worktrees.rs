@@ -1,5 +1,5 @@
-//! `GitVcs` against real git, questions 7 and 8 and `hooks_dir`: a working copy's root, the store it shares with
-//! a linked worktree, the siblings sharing it, and where its hooks live.
+//! `GitVcs` against real git, questions 7, 8 and 38 and `hooks_dir`: a working copy's root, the store it shares
+//! with a linked worktree, the siblings sharing it with their branches, and where its hooks live.
 
 use std::path::PathBuf;
 
@@ -42,7 +42,7 @@ fn a_checkout_and_its_linked_worktree_share_one_store() {
 }
 
 #[test]
-fn sibling_working_copies_list_each_with_its_revision() {
+fn sibling_working_copies_list_each_with_its_revision_and_branch() {
     let tmp = TempDir::new("vcs-siblings");
     let repo = init_repo(&tmp.join("repo"));
     let wt = tmp.join("wt");
@@ -52,9 +52,10 @@ fn sibling_working_copies_list_each_with_its_revision() {
     git(&wt, &["commit", "-q", "-m", "wt"]);
     let (main, side) = (git_out(&repo, &["rev-parse", "HEAD"]), git_out(&wt, &["rev-parse", "HEAD"]));
     assert_ne!(main, side);
+    let main_branch = git_out(&repo, &["symbolic-ref", "HEAD"]);
     let expected = vec![
-        SiblingWorkingCopy { root: repo.clone(), revision: Some(Revision(main)) },
-        SiblingWorkingCopy { root: wt.clone(), revision: Some(Revision(side)) },
+        SiblingWorkingCopy { root: repo.clone(), revision: Some(Revision(main)), branch: Some(main_branch) },
+        SiblingWorkingCopy { root: wt.clone(), revision: Some(Revision(side)), branch: Some("refs/heads/wt".into()) },
     ];
     assert_eq!(GitVcs::default().sibling_working_copies(&wt), Ok(expected));
 }

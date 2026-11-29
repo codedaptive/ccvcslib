@@ -10,7 +10,7 @@ use std::process::Command;
 use crate::test_repo::{git, init_repo, TempDir};
 use ccvcslib::{ChangeKind, ChangedPath, Changes, ChangesSince, GitVcs, Revision, Vcs, VcsError};
 
-use crate::git_fixture::{commit_all, git_out};
+use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 
 fn changed(path: &str, kind: ChangeKind) -> ChangedPath {
     ChangedPath { path: path.into(), kind }
@@ -22,6 +22,16 @@ fn head(repo: &Path) -> Revision {
 
 fn since(revision: &Revision) -> ChangesSince {
     ChangesSince::Revision(revision.clone())
+}
+
+fn plain_patch(repo: &Path, base: &Revision) -> String {
+    let output = Command::new("git").current_dir(repo).args([
+        "--no-optional-locks", "-c", "core.quotePath=false", "diff", "--unified=0", "--inter-hunk-context=0",
+        "--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", "--relative", "--src-prefix=a/",
+        "--dst-prefix=b/", &base.0, "--",
+    ]).output().unwrap();
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).unwrap()
 }
 
 #[test]
@@ -164,6 +174,94 @@ fn changes_with_nothing_changed_are_empty_with_an_empty_patch() {
 }
 
 #[test]
+fn no_refresh_changes_touched_clean_index() {
+    let tmp = TempDir::new("changes-touched-clean");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = head(&repo);
+    let before = stale_file_and_index_snapshot(&repo);
+    assert_eq!(GitVcs::default().changes(&repo, &since(&base)),
+        Ok(Some(Changes { paths: vec![], patch: Some(String::new()) })));
+    assert_index_unchanged(&repo, before);
+}
+
+fn check_split_index(new_base: bool) {
+    let max_change = if new_base { "0" } else { "100" };
+    let tmp = TempDir::new("changes-split");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = head(&repo);
+    git(&repo, &["config", "core.splitIndex", "true"]);
+    git(&repo, &["config", "splitIndex.maxPercentChange", max_change]);
+    git(&repo, &["update-index", "--split-index"]);
+    fs::write(repo.join("src/deep/sub/leaf.ts"), "changed split index\n").unwrap();
+    let expected_patch = plain_patch(&repo, &base);
+    stale_file_and_index_snapshot(&repo);
+    let shared = || {
+        let mut names: Vec<_> = fs::read_dir(repo.join(".git")).unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .filter(|name| name.to_string_lossy().starts_with("sharedindex."))
+            .collect();
+        names.sort();
+        names
+    };
+    let before_shared = shared();
+    let shared_contents: Vec<_> = before_shared.iter()
+        .map(|name| fs::read(repo.join(".git").join(name)).unwrap()).collect();
+    let before_index = fs::read(repo.join(".git/index")).unwrap();
+    let found = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap();
+    let after_shared = shared();
+    assert_eq!(found.paths, [changed("src/deep/sub/leaf.ts", ChangeKind::Changed)], "max={max_change}");
+    assert_eq!(found.patch, Some(expected_patch), "max={max_change}");
+    assert_eq!(after_shared, before_shared);
+    for (name, contents) in before_shared.iter().zip(&shared_contents) {
+        assert_eq!(&fs::read(repo.join(".git").join(name)).unwrap(), contents);
+    }
+    assert!(fs::read(repo.join(".git/index")).unwrap() == before_index, "index bytes changed, max={max_change}");
+}
+
+#[test]
+fn no_refresh_changes_split_index_existing_base() { check_split_index(false); }
+
+#[test]
+fn no_refresh_changes_split_index_new_base_writes_no_shared_base() { check_split_index(true); }
+
+#[test]
+fn no_refresh_changes_missing_index() {
+    let tmp = TempDir::new("changes-missing-index");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = head(&repo);
+    fs::remove_file(repo.join(".git/index")).unwrap();
+    let status = git_out(&repo, &["diff", "--name-status", "--find-renames", "--relative", &base.0, "--"]);
+    assert_eq!(status, "D\tREADME.md\nD\tsrc/deep/sub/leaf.ts");
+    assert!(!repo.join(".git/index").exists());
+    let expected_patch = plain_patch(&repo, &base);
+    let found = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap();
+    assert_eq!(found.paths, [changed("README.md", ChangeKind::Deleted), changed("src/deep/sub/leaf.ts", ChangeKind::Deleted)]);
+    assert_eq!(found.patch, Some(expected_patch));
+    assert!(!repo.join(".git/index").exists());
+}
+
+#[test]
+fn no_refresh_changes_sparse_index() {
+    let tmp = TempDir::new("changes-sparse-index");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir_all(repo.join("outside/deep")).unwrap();
+    fs::write(repo.join("outside/deep/file"), "outside\n").unwrap();
+    let base = Revision(commit_all(&repo, "outside"));
+    git(&repo, &["sparse-checkout", "init", "--cone", "--sparse-index"]);
+    git(&repo, &["sparse-checkout", "set", "src"]);
+    assert!(git_out(&repo, &["ls-files", "--sparse"]).lines().any(|path| path == "outside/"));
+    fs::write(repo.join("src/deep/sub/leaf.ts"), "inside changed\n").unwrap();
+    let expected_patch = plain_patch(&repo, &base);
+    let before = stale_file_and_index_snapshot(&repo);
+    let found = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap();
+    assert_eq!(found.paths, [changed("src/deep/sub/leaf.ts", ChangeKind::Changed)]);
+    assert_eq!(found.patch, Some(expected_patch));
+    assert_index_unchanged(&repo, before);
+    assert_eq!(git_out(&repo, &["diff", "--name-status", "--find-renames", "--relative", &base.0, "--"]),
+        "M\tsrc/deep/sub/leaf.ts");
+}
+
+#[test]
 fn changes_keep_the_paths_with_no_patch_when_only_the_patch_pass_fails() {
     let tmp = TempDir::new("vcs-changes-no-patch");
     let repo = init_repo(&tmp.join("repo"));
@@ -206,6 +304,23 @@ fn changes_in_the_last_revision_are_its_own_and_none_without_a_parent() {
 }
 
 #[test]
+fn tracked_changes_index_unchanged() {
+    let tmp = TempDir::new("tracked-changes-index");
+    let repo = init_repo(&tmp.join("repo"));
+    let before = stale_file_and_index_snapshot(&repo);
+    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false));
+    assert_index_unchanged(&repo, before);
+}
+
+#[test]
+fn tracked_changes_see_a_staged_rename() {
+    let tmp = TempDir::new("tracked-changes-rename");
+    let repo = init_repo(&tmp.join("repo"));
+    git(&repo, &["mv", "README.md", "RENAMED.md"]);
+    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(true));
+}
+
+#[test]
 fn tracked_changes_see_staged_and_unstaged_edits_below_the_folder_only() {
     let tmp = TempDir::new("vcs-tracked");
     let repo = init_repo(&tmp.join("repo"));
@@ -220,4 +335,30 @@ fn tracked_changes_see_staged_and_unstaged_edits_below_the_folder_only() {
     assert_eq!(tracked(&repo), Ok(true), "staged edit only");
     commit_all(&repo, "edit");
     assert_eq!(tracked(&repo), Ok(false), "committed");
+}
+
+#[test]
+fn tracked_changes_ignore_untracked_files_inside_a_submodule() {
+    let tmp = TempDir::new("vcs-tracked-submodule");
+    let repo = init_repo(&tmp.join("repo"));
+    let sub = init_repo(&repo.join("sub"));
+    let id = git_out(&sub, &["rev-parse", "HEAD"]);
+    git(&repo, &["update-index", "--add", "--cacheinfo", "160000", &id, "sub"]);
+    git(&repo, &["commit", "-q", "-m", "add submodule"]);
+    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false), "clean");
+    fs::write(sub.join("untracked"), "untracked\n").unwrap();
+    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false), "untracked in submodule");
+    fs::write(sub.join("README.md"), "changed\n").unwrap();
+    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(true), "tracked edit in submodule");
+}
+
+#[test]
+fn tracked_changes_on_an_unborn_head_see_only_staged_files() {
+    let tmp = TempDir::new("vcs-tracked-unborn");
+    git(&tmp.path, &["init", "-q"]);
+    assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(false), "empty");
+    fs::write(tmp.join("first"), "first\n").unwrap();
+    assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(false), "untracked");
+    git(&tmp.path, &["add", "first"]);
+    assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(true), "staged");
 }

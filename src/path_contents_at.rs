@@ -35,7 +35,7 @@ pub(crate) fn path_contents_at(
             .flat_map(|(path, _)| stdin_path_line(path))
             .collect();
         let args = ["hash-object", "--stdin-paths"];
-        let reply = git_run_with_input(top, &args, policy, Some(&input), GitLimit::Bounded);
+        let reply = git_run_with_input(top, &args, policy, &[], Some(&input), GitLimit::Bounded);
         // hash_ids_reply gave exactly `count` ids, one for each answer still None, so every answer is filled.
         let mut ids = hash_ids_reply(&reply_text(reply)?, count)?.into_iter();
         for answer in answers.iter_mut().filter(|answer| answer.is_none()) {
