@@ -275,13 +275,23 @@ Every write follows section 1, and also:
   one remote ref into one local ref. `Fetched`, or `MissingSource` with the local ref untouched. Remote name rules
   as question 49. gitio `git_fetch_ref.rs`, `classify_fetch_ref.rs`.
 - **69. `push_refs(dir, remote: &str, pushes: &[RefPush]) -> Vec<PushOutcome>`** (W18). `RefPush { local:
-  Option<Revision>, remote_ref: String, check: PushCheck }` (`local: None` deletes); `PushCheck` is
-  `FastForwardOnly`, `MustNotExist` or `At(Revision)`. One outcome per push, in order: `Pushed`, `UpToDate`, or
+  Option<Revision>, remote_ref: String, check: PushCheck }` (`local: None` deletes); `PushCheck` is one of:
+  - `FastForwardOnly`: makes the remote ref, or moves it only forward, as a push without force does; otherwise
+    `NotFastForward`;
+  - `MustNotExist`: makes the remote ref only where it is absent; otherwise `Stale`;
+  - `At(Revision)`: any move or delete while the remote ref is at that id; otherwise, an absent ref included, `Stale`.
+  A push of the id the remote ref already holds is `UpToDate` whatever the check, as git answers it. A delete names
+  what it deletes, so it takes `At`: a delete under `FastForwardOnly` or `MustNotExist`, or a ref given twice, is
+  `Failed` naming the ref before git runs. No pushes is an empty list with no run and nothing checked, the remote
+  name included. One outcome per push, in order: `Pushed`, `UpToDate`, or
   `Refused(PushRefusal)` where `PushRefusal` is `Stale`, `NotFastForward`, `HookDeclined` or `Other(String)` verbatim.
-  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. The push runs
-  to the remote by its name, and git also moves or deletes the local remote-tracking ref (`refs/remotes/<remote>/...`)
-  that the remote's fetch refspec maps a pushed ref to, as plain `git push` does, so it shows what the remote now
-  holds; git has no option to stop it. gitio `git_push.rs`, `read_push.rs`, `push_lease.rs`, `push_refusal.rs`.
+  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. Remote name
+  rules as question 49, so `remote` may also be a URL or a path, and the push runs to `remote` as given. Given a
+  configured remote's name, or a URL written exactly as a configured remote's URL or push URL, git also moves or
+  deletes the local remote-tracking ref (`refs/remotes/<remote>/...`) that this remote's fetch refspec maps a pushed
+  ref to, as plain `git push` does, so it shows what the remote now holds; git has no option to stop it. Any other
+  URL or path, another path to the same repository included, moves none. gitio `git_push.rs`, `read_push.rs`,
+  `push_lease.rs`, `push_refusal.rs`.
 - **70. `pack_store(dir) -> ()`** (W19). Runs git's gc maintenance; `Ok` also when another run holds the lock
   (git skips quietly). gitio `git_maintenance.rs`.
 
@@ -291,10 +301,14 @@ or setter is the only change.
 ## 6. The cap on git processes (batch 3; Bob, plan line 36)
 
 At most `min(available CPUs, 8)` git processes started by ccvcslib run at once on the machine, for the user
-running them. It applies to every git the library starts, every question, bounded or not.
+running them. It applies to every git the library starts, every question, bounded or not. When the number of CPUs
+cannot be read, N is 8.
 
-1. **Slots are lock files.** The slots are files `slot-0` .. `slot-<N-1>` in one folder,
-   `<std::env::temp_dir()>/ccvcslib-git-slots/`, made on first use. A process takes a slot by holding an exclusive
+1. **Slots are lock files.** The slots are files `slot-0` .. `slot-<N-1>` in one folder per user, made on first use:
+   `<std::env::temp_dir()>/ccvcslib-git-slots-<uid>/` on macOS and Linux (`<uid>` the user's numeric id), whose
+   `temp_dir` can be shared by every user, and `<std::env::temp_dir()>/ccvcslib-git-slots/` on Windows, whose
+   `temp_dir` is the user's own. On macOS and Linux the folder is made with owner-only permissions (`0700`), so no
+   other user can open its slot files. A process takes a slot by holding an exclusive
    lock on one of those files (`std::fs::File::try_lock`, and `lock` to wait), for exactly as long as the git it
    started runs (until it is waited for, killed or its output fully read). The operating system drops the lock when
    the holder exits, so a crash or a kill leaks no slot. No new dependency.
@@ -306,8 +320,13 @@ running them. It applies to every git the library starts, every question, bounde
    possible. The name does not start with `GIT_`, so the hook scrub (`git_env_removes`) keeps it.
 4. **The wait is not a stall.** The stuck and total limits (`git_limit_bounds`) start when git starts, after the slot
    is taken.
-5. **A slot folder that cannot be used** (not creatable, not lockable) is not a failure: the call runs without a
-   slot. The cap protects the machine; it must never be why a question gets no answer.
+5. **A slot folder or slot file that cannot be used** (not creatable, not lockable, or on macOS and Linux not the
+   user's own) is not a failure: the call runs without a slot. The folder is not the user's own when it is owned by
+   another user, open to others (any group or other permission bit), or a link, checked without following it. On
+   macOS and Linux each slot file, for a try or for the wait, is opened without following a link (`O_NOFOLLOW`) and
+   then checked on its open handle (`File::metadata`), so the file checked is the file locked: it is the user's own
+   only when it is a regular file owned by the user, open to no one else, with one link. The cap protects the
+   machine; it must never be why a question gets no answer.
 6. **Same on macOS, Linux and Windows** (charter, always true 3): `File::lock` is advisory `flock` on Unix and
    `LockFileEx` on Windows; both are dropped on exit.
 7. **No override.** No environment variable or setting changes N. A test that needs to see the cap counts held
@@ -321,7 +340,8 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
 - **71. `system_version(dir) -> SystemVersion`** (R23). `SystemVersion { found: String, meets_write_floor: bool }`:
   the version git reports (`2.46.0`, vendor suffixes kept in `found`, ignored in the comparison), and whether it is
   at least the write floor, **2.46.0**. Three reads and question 60 need a version under the write floor, so
-  `meets_write_floor` covers them: 44 needs 2.40 for `GIT_ATTR_SOURCE` (below it git ignores the variable silently
+  `meets_write_floor` true is enough for them; false does not refuse them, and a caller may compare `found` with a
+  question's own floor: 44 needs 2.40 for `GIT_ATTR_SOURCE` (below it git ignores the variable silently
   and the working copy's attributes would shape the id); 47 needs 2.31 for `rev-parse --path-format=absolute`; 48
   and 60 need 2.32 for `GIT_CONFIG_GLOBAL` (below it git ignores the variable silently and the user's own
   configuration would shape the trailers). The other reads (31-51) need no floor. None of the four checks the version
@@ -340,7 +360,8 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
   does not start with `GIT_` or `CCVCSLIB_`, and is not one of `PATH`, `HOME`, `IFS`, `SHELL`, `ENV`, `BASH_ENV`,
   `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH` or any name starting with `LD_` or
   `DYLD_`. `value` holds no NUL and no line break. Anything else is `Failed("label not allowed")` before git runs.
-  The label is checked only when the question would run git: question 52 with no moves is `Moved` whatever the label.
+  The label is checked only when the question would run git: question 52 with no moves is `Moved`, and question 69
+  with no pushes an empty list, whatever the label.
   Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one.
 
 ## 9. Commits with the repository's hooks (W4)
