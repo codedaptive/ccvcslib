@@ -188,7 +188,8 @@ reading version control, so charter "always true" 1 does not reach them.
 Every write follows section 1, and also:
 
 1. **A write touches only what its question names.** A working copy's own index and files are untouched unless the
-   question says so. Object-only writes (marked "objects only") write objects and move no ref.
+   question says so. Object-only writes (marked "objects only") write objects and move no ref. Question 69 names
+   the one write git makes beyond its question: the remote-tracking refs a push moves.
 2. **Git's own hooks.** A write that makes git run hooks of its own (reference-transaction for a ref move, pre-push
    for a push) lets git run them: that is git's behaviour, not the library running a program. No write here passes
    `--no-verify` or clears `core.hooksPath`, unlike questions 22, 29 and 30. The commit checks (W4) and the
@@ -230,15 +231,16 @@ Every write follows section 1, and also:
   `Conflicted`. Writes commits, moves no ref. **`can_replay(dir) -> bool`** answers whether this git can (the floor
   itself is batch 3). gitio `git_replay.rs`, `read_replay.rs`, `git_replay_available.rs`.
 - **57. `files_as_tree(dir, base: &Revision, excludes: &[String]) -> Revision`** (W7). Every file in `dir`'s working
-  copy (dir must be its top) as a tree, starting from `base` so paths outside a partial copy's cone stay, minus the
-  literal `excludes`. The index is untouched. gitio `git_snapshot_tree.rs`, `snapshot_tree_requests.rs`.
+  copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, as a tree,
+  starting from `base` so paths outside a partial copy's cone stay, minus the literal `excludes`. The index is untouched. gitio `git_snapshot_tree.rs`, `snapshot_tree_requests.rs`.
 - **58. `index_as_tree(dir) -> IndexTreeOutcome`** (W8). `Tree(Revision)`, or `Unmerged(Vec<String>)` when the index
   cannot be written as one tree. Works on a copy; the real index is not changed. gitio `git_index_tree.rs`.
 - **59. `tree_with_paths(dir, base: &Revision, from: &Revision, paths: &[String]) -> TreeWithPathsOutcome`** (W9).
   `Tree(Revision)`: `base`'s tree with each path taking its entry from `from`, a path `from` lacks removed; or
   `Refused(TreeWithPathsRefusal)` with gitio's five refusals (Unusable, NotAsStored, Overlap, FolderInFrom,
-  FolderInBase), each before anything runs. A temporary index, removed on every return. Empty `paths` answers base's
-  tree. gitio `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
+  FolderInBase), each before anything runs, and no others. A path that is a file in `from` while `base` holds files
+  under it is none of the five: git refuses the index write, and the answer is `Failed` with git's message. A
+  temporary index, removed on every return. Empty `paths` answers base's tree. gitio `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
 - **60. `message_with_trailers(dir, message: &str, trailers: &[(String, String)]) -> String`** (W21). Text in, text
   out, by git's trailer rules; no repository write, and no configuration read, as question 48. With no trailers git
   still runs and the answer is the message as git formats it. gitio `git_with_trailers.rs`.
@@ -272,8 +274,10 @@ Every write follows section 1, and also:
   Option<Revision>, remote_ref: String, check: PushCheck }` (`local: None` deletes); `PushCheck` is
   `FastForwardOnly`, `MustNotExist` or `At(Revision)`. One outcome per push, in order: `Pushed`, `UpToDate`, or
   `Refused(PushRefusal)` where `PushRefusal` is `Stale`, `NotFastForward`, `HookDeclined` or `Other(String)` verbatim.
-  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. gitio
-  `git_push.rs`, `read_push.rs`, `push_lease.rs`, `push_refusal.rs`.
+  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. The push runs
+  to the remote by its name, and git also moves or deletes the local remote-tracking ref (`refs/remotes/<remote>/...`)
+  that the remote's fetch refspec maps a pushed ref to, as plain `git push` does, so it shows what the remote now
+  holds; git has no option to stop it. gitio `git_push.rs`, `read_push.rs`, `push_lease.rs`, `push_refusal.rs`.
 - **70. `pack_store(dir) -> ()`** (W19). Runs git's gc maintenance; `Ok` also when another run holds the lock
   (git skips quietly). gitio `git_maintenance.rs`.
 
