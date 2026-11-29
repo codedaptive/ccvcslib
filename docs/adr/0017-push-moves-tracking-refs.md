@@ -12,7 +12,8 @@ remote-tracking ref (`refs/remotes/<remote>/...`) that the remote's fetch refspe
 ## Why
 
 `git push` to a named remote updates the matching remote-tracking refs, and it has no option to stop that. The only
-way round is pushing to a URL instead of the name, which drops the remote's `pushurl` and `insteadOf` settings and
-changes the remote name the pre-push hook is given. The tracking ref then shows what the remote holds, which is what
+way round is pushing to a URL that matches no configured remote (a push to a URL that matches one moves that
+remote's tracking refs too), which drops the remote's `pushurl` and `insteadOf` settings and changes the remote name
+the pre-push hook is given. (The parenthesis was added on Kong's note #240, through Ccvcslib-Orc #248.) The tracking ref then shows what the remote holds, which is what
 it is for and what plain `git push` leaves behind. The local ref update is a reference transaction, so section 5.2's
 hooks and the operation label apply to it as to any ref move.
