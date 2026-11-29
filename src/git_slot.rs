@@ -5,7 +5,7 @@
 //! `a_hook_inside_a_write_asks_a_question_without_waiting` in `tests/vcs/git_vcs_process_cap.rs`.
 
 /// One git's slot: `held` is the slot file, open and exclusively locked, or None when the git runs without a slot
-/// (`take_git_slot` says when). Dropping it closes the file, and closing the file drops the lock, which frees the slot.
+/// (`take_git_slot` says when; `git_hook_run` never holds one). Dropping it closes the file, and closing the file drops the lock, which frees the slot.
 pub(crate) struct GitSlot {
     #[expect(dead_code, reason = "the file is held only for its lock, which dropping it frees; it is never read")]
     pub(crate) held: Option<std::fs::File>,

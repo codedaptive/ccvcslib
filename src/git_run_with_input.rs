@@ -8,14 +8,15 @@ use super::git_limit::GitLimit;
 use super::git_reply::GitReply;
 use super::git_run_output::git_run_output;
 use super::GitEnvPolicy;
+use std::ffi::OsStr;
 use std::path::Path;
 
 /// `git_run_output` read as a `GitReply`: its stdout on exit 0, its exit code and stderr (as lossy UTF-8) on any
 /// other exit, dropping stdout, and Unavailable where `git_run_output` answers None. The environment, input and wait
 /// are `git_run_output`'s.
-pub(crate) fn git_run_with_input(
+pub(crate) fn git_run_with_input<S: AsRef<OsStr>>(
     cwd: &Path,
-    args: &[&str],
+    args: &[S],
     policy: GitEnvPolicy,
     env: &[(&str, Option<&str>)],
     input: Option<&[u8]>,

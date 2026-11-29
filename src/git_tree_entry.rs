@@ -8,30 +8,54 @@ use super::git_run_with_input::git_run_with_input;
 use super::parse_tree_entry::parse_tree_entry;
 use super::reply_bytes::reply_bytes;
 use super::{GitEnvPolicy, Revision, TreeEntry, VcsError};
+use std::ffi::OsStr;
 use std::path::Path;
 
 /// One `git ls-tree -z --full-tree --end-of-options <tree> -- <path>` in `dir`, non-recursive, read by
 /// `parse_tree_entry`: git prints the entry at `path` itself, a folder's own record included, and nothing when
 /// `tree` holds nothing there (None). A link is the link's own entry, never followed. Before git runs, `tree` must be
-/// a full id (`is_full_revision_id`), else Failed("not a revision id"), and a `path` that is empty, starts with `-`,
-/// ends with `/` or holds a NUL is Failed naming it: git would read the first as the whole tree, the third as the
-/// folder's contents, and cannot be given the last. An unknown id or one naming a blob is git's own failure, Failed
-/// with its exit code and words. Bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the
-/// subcommand, `GIT_LITERAL_PATHSPECS=1` (git reads `path` as a literal name, not a pathspec pattern) and `GIT_ENV_STORED`, so
-/// the tree is the stored one, never a replace ref's or a graft's.
+/// a full id (`is_full_revision_id`), else Failed("not a revision id"). The path is asked as its bytes on unix;
+/// elsewhere a path that is not Unicode is Failed naming it. A path whose bytes are empty, end with `/` or hold a NUL
+/// is Failed naming it: git refuses the first as an invalid pathspec, reads the second as the folder's contents
+/// rather than its entry, and cannot be given the last. A leading `-` is asked as a path, since it follows `--` under
+/// `GIT_LITERAL_PATHSPECS=1`. An unknown id or one naming a blob is git's own failure, Failed with its exit code and
+/// words. Bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand,
+/// `GIT_LITERAL_PATHSPECS=1` (git reads `path` as a literal name, not a pathspec pattern) and `GIT_ENV_STORED`, so the
+/// tree is the stored one, never a replace ref's or a graft's.
 pub(crate) fn git_tree_entry(
     policy: GitEnvPolicy,
     dir: &Path,
     tree: &Revision,
-    path: &str,
+    path: &Path,
 ) -> Result<Option<TreeEntry>, VcsError> {
     check_full_revision_id(tree)?;
-    if path.is_empty() || path.starts_with('-') || path.ends_with('/') || path.contains('\0') {
-        return Err(VcsError::Failed(format!("not a usable tree path: {path:?}").into()));
+    let unusable = || VcsError::Failed(format!("not a usable tree path: {:?}", path.as_os_str()).into());
+    let bytes = path_bytes(path).ok_or_else(unusable)?;
+    if bytes.is_empty() || bytes.ends_with(b"/") || bytes.contains(&0) {
+        return Err(unusable());
     }
-    let command = ["ls-tree", "-z", "--full-tree", "--end-of-options", &tree.0, "--", path];
-    let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
+    let command = [
+        OsStr::new("ls-tree"),
+        OsStr::new("-z"),
+        OsStr::new("--full-tree"),
+        OsStr::new("--end-of-options"),
+        OsStr::new(&tree.0),
+        OsStr::new("--"),
+        path.as_os_str(),
+    ];
+    let args: Vec<&OsStr> = GIT_READ_CONFIG.iter().map(OsStr::new).chain(command).collect();
     let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))]].concat();
     let reply = git_run_with_input(dir, &args, policy, &env, None, GitLimit::Bounded);
-    parse_tree_entry(&reply_bytes(reply)?, path)
+    parse_tree_entry(&reply_bytes(reply)?, bytes)
+}
+
+/// The bytes git is given for `path`: its own bytes on unix; elsewhere its UTF-8, None when it is not Unicode.
+#[cfg(unix)]
+fn path_bytes(path: &Path) -> Option<&[u8]> {
+    Some(std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()))
+}
+
+#[cfg(not(unix))]
+fn path_bytes(path: &Path) -> Option<&[u8]> {
+    path.to_str().map(str::as_bytes)
 }

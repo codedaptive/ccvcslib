@@ -4,7 +4,7 @@ use ccvcslib::{GitVcs, SystemVersion, Vcs};
 use crate::test_repo::{init_repo, TempDir};
 
 #[cfg(unix)]
-use ccvcslib::{CommitHooks, GitEnvPolicy};
+use ccvcslib::{GitEnvPolicy, Revision};
 #[cfg(unix)]
 use crate::git_fixture::git_out;
 #[cfg(unix)]
@@ -107,7 +107,12 @@ fn cap_child() {
     let repo = PathBuf::from(std::env::var_os("CCVCSLIB_CAP_REPO").unwrap());
     match mode.as_str() {
         "revision" => { GitVcs::default().revision(&repo).unwrap(); }
-        "commit" => { GitVcs::default().commit_index(&repo, "t", "t@t", "m", CommitHooks::On).unwrap(); }
+        "stage" => { GitVcs::default().stage_all(&repo).unwrap(); }
+        "commit" => {
+            let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+            let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+            GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "m", None, None).unwrap();
+        }
         "hook" => {
             let answer = GitVcs { policy: GitEnvPolicy::Hook }.revision(&repo).unwrap();
             fs::write(std::env::var_os("CCVCSLIB_CAP_ANSWER").unwrap(), answer.0).unwrap();
@@ -225,24 +230,29 @@ fn the_cap_holds_at_n_across_processes() {
         let repo = init_repo(&tmp.join(&format!("repo-{k}")));
         let started = tmp.join(&format!("started-{k}"));
         let release = tmp.join("release");
-        write_hook(&repo, &format!("#!/bin/sh\ntouch {}\ni=0\nwhile [ ! -e {} ]; do\n  [ \"$i\" -lt 1200 ] || exit 1\n  i=$((i + 1))\n  sleep 0.1\ndone\n", shell_quote(&started), shell_quote(&release)));
-        children.0.push(spawn_child(&tmp, &repo, "commit"));
+        let filter = tmp.join(&format!("filter-{k}"));
+        fs::write(&filter, format!("#!/bin/sh\ntouch {}\ni=0\nwhile [ ! -e {} ]; do\n  [ \"$i\" -lt 1200 ] || exit 1\n  i=$((i + 1))\n  sleep 0.1\ndone\ncat\n", shell_quote(&started), shell_quote(&release))).unwrap();
+        fs::set_permissions(&filter, fs::Permissions::from_mode(0o755)).unwrap();
+        git(&repo, &["config", "filter.wait.clean", &shell_quote(&filter)]);
+        fs::write(repo.join(".gitattributes"), "*.wait filter=wait\n").unwrap();
+        fs::write(repo.join("x.wait"), "content\n").unwrap();
+        children.0.push(spawn_child(&tmp, &repo, "stage"));
     }
     let count_started = || (0..total).filter(|k| tmp.join(&format!("started-{k}")).exists()).count();
     let until = Instant::now() + DEADLINE;
     while count_started() < n {
-        assert!(Instant::now() < until, "timed out waiting for git slots or pre-commit hooks");
+        assert!(Instant::now() < until, "timed out waiting for git slots or clean filters");
         std::thread::sleep(Duration::from_millis(100));
     }
     std::thread::sleep(Duration::from_secs(2));
-    assert_eq!(count_started(), n, "more than N git processes reached their hooks");
+    assert_eq!(count_started(), n, "more than N git processes reached their filters");
     for k in 0..n {
         let file = OpenOptions::new().read(true).write(true).open(slots(&tmp).join(format!("slot-{k}"))).unwrap();
         assert!(matches!(file.try_lock(), Err(TryLockError::WouldBlock)), "slot-{k} is not held");
     }
     fs::write(tmp.join("release"), "release").unwrap();
     for child in &mut children.0 {
-        assert!(wait_child(child).success(), "commit child failed");
+        assert!(wait_child(child).success(), "stage child failed");
     }
     assert_eq!(count_started(), total);
 }
@@ -253,13 +263,15 @@ fn a_hook_inside_a_write_asks_a_question_without_waiting() {
     let tmp = TempDir::new("cap-hook");
     let repo = init_repo(&tmp.join("repo"));
     let head = git_out(&repo, &["rev-parse", "HEAD"]);
+    git(&repo, &["config", "user.name", "t"]);
+    git(&repo, &["config", "user.email", "t@t"]);
     let folder = slots(&tmp);
     fs::create_dir(&folder).unwrap();
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
     let _held = hold_slots(&folder, slot_count() - 1);
     let answer = tmp.join("answer");
     let exe = std::env::current_exe().unwrap();
-    write_hook(&repo, &format!("#!/bin/sh\nCCVCSLIB_CAP_CHILD=hook CCVCSLIB_CAP_ANSWER={} {} --exact {} --include-ignored --nocapture --test-threads=1\n", shell_quote(&answer), shell_quote(&exe), CHILD_TEST));
+    write_hook(&repo, &format!("#!/bin/sh\nenv -u CCVCSLIB_IN_GIT CCVCSLIB_CAP_CHILD=hook CCVCSLIB_CAP_ANSWER={} {} --exact {} --include-ignored --nocapture --test-threads=1\n", shell_quote(&answer), shell_quote(&exe), CHILD_TEST));
     git(&repo, &["config", "core.hooksPath", ".git/hooks"]);
     let mut children = Children(vec![spawn_child(&tmp, &repo, "commit")]);
     assert!(wait_child(&mut children.0[0]).success(), "commit child failed or hook question deadlocked");

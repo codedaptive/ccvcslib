@@ -2,7 +2,8 @@
 //! return.
 //!
 //! No sibling unit tests: it makes and removes a real folder, which a unit test may not; its ZITs are
-//! `files_as_tree_*` and `tree_with_paths_*` in `tests/vcs/git_vcs_tree_writes.rs`, which use `make`.
+//! `files_as_tree_*` and `tree_with_paths_*` in `tests/vcs/git_vcs_tree_writes.rs` and `commit_with_hooks_*` in
+//! `tests/vcs/git_vcs_commit_writes.rs`, which use `make`.
 //! `make`, `path` and `env` stay in one impl block with the struct, against small-files rule 1, on purpose: the index
 //! path must stay inside its own `RunFolder`, and splitting them across files would make the private fields visible
 //! crate-wide (`seeded`, in src/temp_index_seeded.rs, reads no field, only `make` and `path`).
@@ -14,7 +15,7 @@ use std::path::Path;
 /// The index file `<folder>/index` inside a fresh `RunFolder`, which `make` does not create: git reads an absent index
 /// file as an empty index and writes the file (and its `index.lock`) on the first run that changes it. A run uses it by
 /// putting `env()` in its env list; `git_command` applies a run's env last, after the policy's removals and
-/// `git_env_sets`, so `GIT_INDEX_FILE` is this file whatever the caller's environment holds, and the working copy's
+/// the call's sets, so `GIT_INDEX_FILE` is this file whatever the caller's environment holds, and the working copy's
 /// real index file is never written (`TempIndex::seeded` only reads it, to copy it). `env()` also sets
 /// `core.splitIndex=false`, so git writes this index whole and nothing lands in the git dir (no `sharedindex.*`
 /// base), even in a repository with `core.splitIndex=true` (git 2.31 or later, which reads `GIT_CONFIG_COUNT`).

@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::process::Command;
-use ccvcslib::{Expected, GitVcs, IndexTreeOutcome, MergeOutcome, MoveRefsOutcome, RefMove, ReplayOutcome, Revision, TreeWithPathsOutcome, TreeWithPathsRefusal, Vcs, VcsError};
+use ccvcslib::{Exclude, Expected, GitVcs, IndexTreeOutcome, MergeOutcome, MoveRefsOutcome, RefMove, ReplayOutcome, Revision, TreeWithPathsOutcome, TreeWithPathsRefusal, Vcs, VcsError};
 use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{git, init_repo, TempDir};
 
@@ -99,11 +99,12 @@ fn files_as_tree_snapshots_files_and_literal_excludes() {
     let head = git_out(&repo, &["rev-parse", "HEAD"]);
     let index = stale_file_and_index_snapshot(&repo);
     let vcs = GitVcs::default();
-    for (excludes, expected) in [(&[][..], "README.md\na*\nab\nnew\nsrc/deep/sub/leaf.ts"), (&["a*".to_string()][..], "README.md\nab\nnew\nsrc/deep/sub/leaf.ts")] {
+    for (excludes, expected) in [(&[][..], "README.md\na*\nab\nnew\nsrc/deep/sub/leaf.ts"), (&[Exclude::Path("a*".into())][..], "README.md\nab\nnew\nsrc/deep/sub/leaf.ts")] {
         let tree = vcs.files_as_tree(&repo, &base, excludes).unwrap();
         assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]), expected);
         assert_eq!(git_out(&repo, &["show", &format!("{}:README.md", tree.0)]), "edited");
         assert_eq!(git_out(&repo, &["show", &format!("{}:new", tree.0)]), "new");
+        assert_index_unchanged(&repo, index.clone());
     }
     let objects = git_out(&repo, &["count-objects", "-v"]);
     assert!(matches!(vcs.files_as_tree(&repo.join("src"), &base, &[]), Err(VcsError::Failed(_))));
@@ -111,6 +112,58 @@ fn files_as_tree_snapshots_files_and_literal_excludes() {
     assert_eq!(refs(&repo), before_refs);
     assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
     assert_index_unchanged(&repo, index);
+}
+
+#[test]
+fn files_as_tree_excludes_folders_and_exact_paths_while_adding() {
+    let tmp = TempDir::new("files-tree-excludes");
+    let repo = init_repo(&tmp.join("repo"));
+    for path in ["node_modules/x", "a/target/y", "d/f1", "d/f2", "-out/x", "a/-out/y", "-big.bin", "b/-big.bin"] {
+        fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+        fs::write(repo.join(path), format!("base {path}")).unwrap();
+    }
+    let base = Revision(commit_all(&repo, "base"));
+    for path in ["node_modules/x", "a/target/y", "b/target/z", "nested/build/out/z", "t*/z", "tx/z", "target", "f?", "fa", "new-file", "-out/x", "a/-out/y", "-big.bin", "b/-big.bin"] {
+        fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+        fs::write(repo.join(path), format!("working {path}")).unwrap();
+    }
+    fs::remove_dir_all(repo.join("d")).unwrap();
+    fs::write(repo.join("d"), "replacing folder").unwrap();
+    let index = stale_file_and_index_snapshot(&repo);
+    let vcs = GitVcs::default();
+    type Case = (Vec<Exclude>, Vec<(&'static str, bool)>, bool, Vec<(&'static str, &'static str)>);
+    let cases: [Case; 8] = [
+        (vec![Exclude::Folder("node_modules".into()), Exclude::Folder("target".into())],
+            vec![("node_modules/x", true), ("a/target/y", true), ("b/target/z", false), ("target", true)], true, vec![]),
+        (vec![Exclude::Path("new-file".into())], vec![("new-file", false)], false, vec![]),
+        (vec![Exclude::Path("d".into())], vec![("d", false), ("d/f1", false), ("d/f2", false)], false, vec![]),
+        (vec![Exclude::Folder("build/out".into())], vec![("nested/build/out/z", false)], false, vec![]),
+        (vec![Exclude::Folder("t*".into())], vec![("t*/z", false), ("tx/z", true)], false, vec![]),
+        (vec![Exclude::Path("f?".into())], vec![("f?", false), ("fa", true)], false, vec![]),
+        (vec![Exclude::Folder("-out".into())], vec![("-out/x", true), ("a/-out/y", true)], false,
+            vec![("-out/x", "base -out/x"), ("a/-out/y", "base a/-out/y")]),
+        (vec![Exclude::Path("-big.bin".into())], vec![("-big.bin", true), ("b/-big.bin", true)], false,
+            vec![("-big.bin", "base -big.bin"), ("b/-big.bin", "working b/-big.bin")]),
+    ];
+    for (excludes, checks, preserve_base, contents) in cases {
+        let answer = vcs.files_as_tree(&repo, &base, excludes.as_slice());
+        assert!(answer.is_ok(), "{excludes:?}: {answer:?}");
+        let tree = answer.unwrap();
+        let names = git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]);
+        for (path, present) in checks {
+            assert_eq!(names.lines().any(|name| name == path), present, "{excludes:?}: {path}");
+        }
+        for (path, expected) in contents {
+            assert_eq!(git_out(&repo, &["show", &format!("{}:{path}", tree.0)]), expected, "{excludes:?}: {path}");
+        }
+        if preserve_base {
+            for path in ["node_modules/x", "a/target/y"] {
+                assert_eq!(git_out(&repo, &["rev-parse", &format!("{}:{path}", tree.0)]),
+                    git_out(&repo, &["rev-parse", &format!("{}:{path}", base.0)]), "{path}");
+            }
+        }
+        assert_index_unchanged(&repo, index.clone());
+    }
 }
 
 #[test]
