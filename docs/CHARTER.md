@@ -15,7 +15,7 @@ Loop 2, 2026-11-24. New; agreed with Bob in the chat of 2026-11-24.
 3. It carries the low-level writes Code Chi Wuji makes. They move in on Wuji's turn, through the same kind of neutral questions.
 4. Each tool pins a tagged version of it in its build file. Whoever needs a fix makes it here and tags a new version. A tool that is behind moves its pin when it chooses.
 
-**What it does not do.** Decide how a team uses version control: folders per task, join, land, publish and the guard are Code Chi Wuji's. Run programs other than the version-control system itself: each tool runs its own. Hold code for any system other than git until one is needed.
+**What it does not do.** Decide how a team uses version control: folders per task, join, land, publish and the guard are Code Chi Wuji's. Run programs other than the version-control system itself: each tool runs its own. The system's own hooks, run by the system during the operation asked for, are part of that operation; the library never finds, lists or runs a hook itself. Hold code for any system other than git until one is needed.
 
 **What is always true.**
 

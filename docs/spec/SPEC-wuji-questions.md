@@ -15,7 +15,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 |---|---|---|
 | 1 | Conventions, reads (questions 31-51) | this file |
 | 2 | Writes except W4 and W20 (questions 52-70) | this file |
-| 3 | The git-process cap, the version floor, W20 (questions 71-73); W4 waits on Bob | this file |
+| 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -70,10 +70,12 @@ Each line: number, method, signature, answer.
   `git_git_dir.rs`.
 - **35. `checked_out(dir) -> CheckedOut`** (R6). `CheckedOut { branch: Option<String>, revision: Option<Revision> }`:
   the full ref HEAD names (None when detached) and its commit (None when unborn). Read in one git run, so the two
-  stood together (gitio's two runs could disagree; this does not reproduce that). gitio `git_head.rs`.
+  stood together (gitio's two runs could disagree; this does not reproduce that). A HEAD naming a ref outside
+  `refs/heads/`, which the one run cannot show, is `Failed("HEAD names no branch git status can show")`. gitio `git_head.rs`.
 - **36. `working_copy_changes(dir) -> WorkingCopyChanges`** (R14). Three lists of paths relative to the working
   copy's top, each in git's order: `changed` (index or files differ from HEAD; a rename as its old and new path),
-  `untracked` (each file named, not folders), `conflicted`. Ignored files left out; a clean copy gives three empty
+  `untracked` (each file named, not folders, except an untracked nested repository, which is one folder entry as git
+  lists it), `conflicted` (a conflicted path is in this list only, not in `changed`). Ignored files left out; a clean copy gives three empty
   lists. gitio `git_status_paths.rs`.
 - **37. `partial_paths(dir) -> Vec<PathBuf>`** (R15). The cone folders a partial (sparse) working copy holds, in
   git's sorted order; an empty cone is an empty list. A copy that is not partial is `Failed`; one whose patterns are
@@ -286,7 +288,19 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
   `DYLD_`. `value` holds no NUL and no line break. Anything else is `Failed("label not allowed")` before git runs.
   Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one.
 
-## 9. Commit checks (W4)
+## 9. Commits with the repository's hooks (W4)
 
-Waits on Bob's answer to CCV-WUJI-HOOKS (whether the charter lets the library run git's commit hooks). Not to be
-built until this section is written.
+Bob's answer to CCV-WUJI-HOOKS (2026-11-28, through creator): git runs its own hooks as part of committing; the
+library never finds, lists or runs a hook itself.
+
+- **74. `commit_index` gains one switch** (question 30). `commit_index(dir, name, email, message, hooks:
+  CommitHooks)`, `CommitHooks` is `Off` or `On`.
+  - `Off` is question 30 as it is today (Tao): `--no-verify` and `core.hooksPath=/dev/null`, no hook runs.
+  - `On` (Wuji) runs plain `git commit` with neither, so the repository's own hooks and `core.hooksPath` apply and
+    git runs pre-commit and commit-msg itself. A commit-msg hook's edit to the message is in the commit, as git does
+    it. With `On` the run has no time limit (`GitLimit::Unlimited`), since a hook's length is the repository's.
+  - A refusal with `On` (a hook exits non-zero, so git does not commit) is `Failed` whose message carries git's
+    stdout and stderr, which hold the hook's output, with git's exit code. The caller decides what it means; the
+    library does not tell a hook's refusal from another failure.
+- W4 as Designer-Mortar first asked it (checks without a commit, a temporary index, then question 54) is not built.
+  A Wuji commit that needs the hooks sets the index (61) and commits it with `On`.
