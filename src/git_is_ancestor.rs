@@ -1,11 +1,11 @@
 //! `git_is_ancestor`: whether one commit is reachable from another.
 
+use super::check_full_revision_id::check_full_revision_id;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_reply::GitReply;
 use super::git_run_with_input::git_run_with_input;
-use super::is_full_revision_id::is_full_revision_id;
 use super::reply_error::reply_error;
 use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
@@ -16,9 +16,8 @@ use std::path::Path;
 /// revision id") before git runs. Bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the
 /// subcommand and `GIT_ENV_STORED`, so the ancestry is the stored one.
 pub(crate) fn git_is_ancestor(policy: GitEnvPolicy, dir: &Path, a: &Revision, b: &Revision) -> Result<bool, VcsError> {
-    if !is_full_revision_id(&a.0) || !is_full_revision_id(&b.0) {
-        return Err(VcsError::Failed("not a revision id".into()));
-    }
+    check_full_revision_id(a)?;
+    check_full_revision_id(b)?;
     let command = ["merge-base", "--is-ancestor", "--end-of-options", &a.0, &b.0];
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
     match git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded) {

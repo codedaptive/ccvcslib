@@ -4,6 +4,7 @@
 //! No sibling unit tests: it runs git, which a unit test may not; its ZITs are the readers over it, `git_run`'s in
 //! `src/git_run_tests.rs`, and the commit's in `tests/vcs/git_vcs_commit_writes.rs`.
 
+use super::git_abandon::git_abandon;
 use super::git_limit::GitLimit;
 use super::git_spawn::git_spawn;
 use super::git_wait::git_wait;
@@ -19,7 +20,8 @@ use std::thread::JoinHandle;
 /// stderr are each read on a thread, so a chatty git cannot fill either pipe and stall while this thread waits for its
 /// exit. `limit` sets `git_wait`'s wait. Some with git's exit status,
 /// stdout and stderr whatever the exit; None when `git_spawn` answers None (no git, or git cannot be spawned), a pipe
-/// cannot be read, or `git_wait` answers None.
+/// cannot be read (`git_abandon` then kills git, waits for it and gives back its slot), or `git_wait` answers
+/// None.
 pub(crate) fn git_run_output(
     cwd: &Path,
     args: &[&str],
@@ -31,6 +33,7 @@ pub(crate) fn git_run_output(
     let stdin = if input.is_some() { Stdio::piped() } else { Stdio::null() };
     let (mut child, slot) = git_spawn(cwd, args, policy, env, stdin)?;
     let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        git_abandon(child, slot);
         return None;
     };
     let feeder = child.stdin.take().zip(input).map(|(stdin, bytes)| feed(stdin, bytes.to_vec()));

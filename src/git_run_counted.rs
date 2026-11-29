@@ -4,6 +4,7 @@
 //! No sibling unit tests: it runs git, which a unit test may not; its ZIT is `listing_size`'s in
 //! `tests/vcs/git_vcs_tree_and_misc_reads.rs`.
 
+use super::git_abandon::git_abandon;
 use super::git_limit::GitLimit;
 use super::git_spawn::git_spawn;
 use super::git_wait::git_wait;
@@ -19,8 +20,10 @@ const CHUNK: usize = 64 * 1024;
 /// Runs `git_spawn`'s `git <args>` in `cwd` under `policy` with this run's `env`, stdin closed, its slot taken before
 /// the spawn and given back when `git_wait` returns. Stdout is read on a thread in chunks of at most `CHUNK` bytes,
 /// each counted by `utf8_character_count` and dropped; stderr is read whole on a thread of its own, so neither pipe can
-/// fill and stall git while this thread waits for its exit. `limit` sets `git_wait`'s wait. Some with git's exit status, stdout's character count and stderr whatever the exit; None when
-/// `git_spawn` answers None (no git, or git cannot be spawned), a pipe cannot be read, or `git_wait` answers None.
+/// fill and stall git while this thread waits for its exit. `limit` sets `git_wait`'s wait. Some with git's exit
+/// status, stdout's character count and stderr whatever the exit; None when `git_spawn` answers None (no git, or git
+/// cannot be spawned), a pipe cannot be read (`git_abandon` then kills git, waits for it and gives back its slot), or
+/// `git_wait` answers None.
 pub(crate) fn git_run_counted(
     cwd: &Path,
     args: &[&str],
@@ -30,6 +33,7 @@ pub(crate) fn git_run_counted(
 ) -> Option<(ExitStatus, u64, Vec<u8>)> {
     let (mut child, slot) = git_spawn(cwd, args, policy, env, Stdio::null())?;
     let (Some(stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        git_abandon(child, slot);
         return None;
     };
     let counter = std::thread::spawn(move || count(stdout));

@@ -1,10 +1,10 @@
 //! `git_merge_base`: the best common ancestor of two given commits.
 
+use super::check_full_revision_id::check_full_revision_id;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run_with_input::git_run_with_input;
-use super::is_full_revision_id::is_full_revision_id;
 use super::optional_revision_reply::optional_revision_reply;
 use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
@@ -20,9 +20,8 @@ pub(crate) fn git_merge_base(
     a: &Revision,
     b: &Revision,
 ) -> Result<Option<Revision>, VcsError> {
-    if !is_full_revision_id(&a.0) || !is_full_revision_id(&b.0) {
-        return Err(VcsError::Failed("not a revision id".into()));
-    }
+    check_full_revision_id(a)?;
+    check_full_revision_id(b)?;
     let args = [GIT_READ_CONFIG.as_slice(), &["merge-base", "--end-of-options", &a.0, &b.0]].concat();
     optional_revision_reply(git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))
 }

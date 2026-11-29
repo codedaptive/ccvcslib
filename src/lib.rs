@@ -82,6 +82,7 @@ mod git_revision_distance;
 mod git_run;
 mod git_run_output;
 mod git_run_counted;
+mod git_abandon;
 mod git_command;
 mod git_wait;
 mod git_slot;

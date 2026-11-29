@@ -1,7 +1,9 @@
 //! Ref transactions and working-copy HEAD writes against real git.
 
 use std::fs;
-use ccvcslib::{Expected, GitVcs, MoveRefsOutcome, OperationLabel, RefMove, Revision, Vcs, VcsError};
+use ccvcslib::{Expected, GitVcs, MoveRefsOutcome, RefMove, Revision, Vcs, VcsError};
+#[cfg(unix)]
+use ccvcslib::OperationLabel;
 use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};
 
@@ -9,6 +11,7 @@ fn movement(name: &str, expected: Expected, new: Option<Revision>) -> RefMove {
     RefMove { name: name.into(), expected, new }
 }
 
+#[cfg(unix)]
 fn failed<T: std::fmt::Debug>(result: Result<T, VcsError>, status: Option<i32>, message: Option<&str>) {
     let Err(VcsError::Failed(failure)) = result else { panic!("expected Failed, got {result:?}") };
     assert_eq!(failure.exit_status, status);
