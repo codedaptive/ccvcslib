@@ -13,7 +13,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.3.0" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.4.0" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).

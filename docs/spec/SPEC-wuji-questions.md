@@ -36,7 +36,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
    question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
    Question 46 takes a path starting with `-` as it is: its path goes after `--` with `GIT_LITERAL_PATHSPECS=1`,
-   where git reads it as a path whatever its first character, and a file named `-x` is one git stores.
+   where git reads it as a path whatever its first character, and a file named `-x` is one git stores. Question 57
+   takes an exclude starting with `-` as it is: each exclude goes after `--` inside a `:(exclude,glob)` pathspec, so
+   the argument git reads starts with `:`.
 5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
    breaking or an answer that cannot be used. Git's own errors (exit 128 for an unknown commit) are `Failed` with the
    exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
@@ -116,7 +118,8 @@ Each line: number, method, signature, answer.
     is left out of the date; a line with no `<` is three empty fields. Such a commit cannot be rebuilt by 54 anyway.
   - `message` is every byte after the headers' blank line, exactly (leading blank lines and trailing spaces kept).
     A commit whose headers run to the end of the object, ending in a newline with no blank line after them, has an
-    empty message, as `git log` reads it.
+    empty message, whatever its `encoding` header. (Git 2.56's `git log` prints the empty message for such a commit
+    with no `encoding` header, but prints its `encoding` line, less the first byte, as the body when it has one.)
   - A commit whose `encoding` header names an encoding other than UTF-8 has its message and person lines re-encoded
     to UTF-8 from it, as `git log --encoding=UTF-8` gives them. Where git cannot convert (an encoding name it does
     not know), the bytes stay as stored. Which encodings convert is what the machine's git converts (its iconv), so
@@ -268,8 +271,9 @@ Every write follows section 1, and also:
 - **57. `files_as_tree(dir, base: &Revision, excludes: &[Exclude]) -> Revision`** (W7). Every file in `dir`'s working
   copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, taken into a
   tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries; the excludes are left
-  out while the files are taken, never removed after. Nothing under an excluded path is taken from the disk or
-  hashed, and every entry `base` holds under an excluded path stays as `base` has it, on disk or not. `Exclude` is:
+  out while the files are taken, never removed after. Nothing under an excluded folder, and nothing at an excluded
+  path, is taken from the disk or hashed, and every entry `base` holds there stays as `base` has it, on disk or not.
+  `Exclude` is:
   - `Folder(String)`: a folder named by one or more path parts (`target`, `node_modules`, `build/out`), at the top of
     the working copy and at any depth below it, with everything under it. A file of that name is not a folder and is
     taken.
@@ -278,13 +282,18 @@ Every write follows section 1, and also:
     files, gone from disk, go from the tree.
 
   Each exclude is literal: no character in it is a pattern, `*`, `?`, `[` and `\` included. An exclude with an
-  empty, `.` or `..` part, a leading or trailing `/`, a leading `-` or a NUL is `Failed("not a usable exclude: ...")`
+  empty, `.` or `..` part, a leading or trailing `/`, or a NUL is `Failed("not a usable exclude: ...")`
   before git runs. The index is untouched. Checked on git 2.56: on a temporary index read from `base`, `add -A -- .`
-  with `:(exclude,glob)**/<folder>/**` for each folder and `:(exclude,glob)\<path>` for each path, each `\`, `*`, `?`
-  and `[` in them escaped with a `\`, takes exactly this, and hashes nothing under an exclude (section 1, rule 4: no
-  `GIT_LITERAL_PATHSPECS` on this run). The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`,
-  "The second change"). gitio `git_snapshot_tree.rs`, `snapshot_tree_requests.rs`; Wuji's excludes, mortar
-  `crates/snapshot/src/snapshot_excludes.rs` and `literal_exclude.rs`.
+  with `:(exclude,glob)**/<folder>/**` for each folder and `:(exclude,glob)\<path>` for each path, takes exactly
+  this, and hashes nothing under an exclude (section 1, rule 4: no `GIT_LITERAL_PATHSPECS` on this run). Each `\`,
+  `*`, `?` and `[` in a folder is escaped with a `\`. In a path, the leading `\` is the escape of its first
+  character, whatever that character is, so a first `\`, `*`, `?` or `[` is escaped once, not twice; each one after
+  the first is escaped with a `\`. An exclude starting with `-` is taken as it is (section 1, rule 4); checked on
+  2.56, `Folder("-out")` left out `-out/x` and `a/-out/y`, and `Path("-big.bin")` left out the top `-big.bin` only,
+  keeping `b/-big.bin`. The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "The second
+  change"), with an exclude of each kind starting with `-`. gitio `git_snapshot_tree.rs`,
+  `snapshot_tree_requests.rs`; Wuji's excludes, mortar `crates/snapshot/src/snapshot_excludes.rs` and
+  `literal_exclude.rs`.
 - **58. `index_as_tree(dir) -> IndexTreeOutcome`** (W8). `Tree(Revision)`, or `Unmerged(Vec<String>)` when the index
   cannot be written as one tree. Works on a copy; the real index is not changed. gitio `git_index_tree.rs`.
 - **59. `tree_with_paths(dir, base: &Revision, from: &Revision, paths: &[String]) -> TreeWithPathsOutcome`** (W9).
@@ -457,13 +466,14 @@ making the commit. It replaces the plain `git commit` this section first had.
   6. **The commit:** otherwise `commit-tree` as question 54 (bounded, signing off, no hook) makes the commit of `tree`
      and `parents` with the hooked message, `author` and `committer`, and the answer is `Committed`.
   - **What it never does.** It moves no ref, writes no index and no file of `dir`'s, and runs no other hook (no
-    prepare-commit-msg, no post-commit; commit-tree moves no ref, so no reference-transaction). The commit holds
+    prepare-commit-msg, no post-commit; no post-index-change, since the private index is set with hooks off;
+    commit-tree moves no ref, so no reference-transaction). The commit holds
     `tree`, whatever a hook does: unlike `git commit`, which commits the index as pre-commit left it, a hook's `git add`
     to the private index or edit to the files is not in the commit. What a hook writes is the hook's own doing.
-  - **The hooks' environment.** The two hook runs give the hooks what `git commit -m` gives them, not the library's
-    reading settings: the removal of inherited git variables every run gets, `GIT_TERMINAL_PROMPT=0`,
-    `CCVCSLIB_IN_GIT=1` (section 6.3), `GIT_INDEX_FILE` and the private index's own settings, and `GIT_EDITOR=:`
-    (git commit's own for a message given on its command line; checked on 2.56). They do not get `LC_ALL=C` (the
+  - **The hooks' environment.** The two hook runs give the hooks the environment below, not the library's reading
+    settings: the removal of inherited git variables every run gets, `GIT_TERMINAL_PROMPT=0`, `CCVCSLIB_IN_GIT=1`
+    (section 6.3), `GIT_INDEX_FILE` and the private index's own settings, and `GIT_EDITOR=:`, which is what
+    `git commit -m` gives its hooks for a message given on its command line (checked on 2.56). They do not get `LC_ALL=C` (the
     caller's locale is kept: a hook's output is for a person), `GIT_OPTIONAL_LOCKS=0`, rule 9's variables or
     `GIT_LITERAL_PATHSPECS` (section 1, rules 4 and 9): a hook reads the repository as plain git shows it, and its
     pathspecs are its own. Wuji's own runner works the same way.
