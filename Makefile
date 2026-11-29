@@ -4,9 +4,9 @@ CARGO ?= cargo
 GROUP ?= unit
 .PHONY: check test-one test clippy clean
 
-# Type-check: the push gate and the zone check.
+# Type-check and lint together: the push gate and the zone check (one crate, so clippy covers what check does).
 check:
-	$(CARGO) check --offline --all-targets
+	$(CARGO) clippy --offline --all-targets -- -D warnings
 
 # Tests of one part, by DIR:
 #   DIR=src or DIR=src/<module>       unit tests (GROUP=unit), the module's by name (filter: CARGO_TEST_ARGS)
