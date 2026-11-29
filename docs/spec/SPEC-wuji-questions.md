@@ -106,17 +106,26 @@ Each line: number, method, signature, answer.
 
 - **39. `commit_details(dir, commit: &Revision) -> CommitDetails`** (R7). `CommitDetails { tree: Revision, parents:
   Vec<Revision>, author: Person, committer: Person, message: String }`, parents in order. Every commit git itself
-  reads is answered:
+  reads is answered, except the `git fsck` errors named `Failed` below:
   - `Person { name, email, date }` is each line as git's own reader splits it, what `git log --date=raw` prints for
-    `%an`, `%ae`, `%ad` (and `%cn`, `%ce`, `%cd`), never rewritten by `.mailmap`. For a well-formed line these are its
-    bytes as stored, so passing them back to the commit write (54) rebuilds the same id. A line git reads leniently
-    is answered as git reads it, never refused: no date is an empty date; a missing space before `<` or after `>`
-    is read past; text after the zone is left out of the date; a line with no `<` is three empty fields. Such a
-    commit cannot be rebuilt by 54 anyway.
+    `%an`, `%ae`, `%ad` (and `%cn`, `%ce`, `%cd`), never rewritten by `.mailmap`. For a line in the form git writes
+    (`<name> <<email>> <seconds> <+|-hhmm>`), these are its bytes as stored, so passing them back to the commit write
+    (54) rebuilds the same id. Git's reader normalises other forms (`-0000`, a short offset, zero-padded seconds,
+    extra spaces before `<`), and those do not round-trip. A line git reads leniently is answered as git reads it,
+    never refused: no date is an empty date; a missing space before `<` or after `>` is read past; text after the zone
+    is left out of the date; a line with no `<` is three empty fields. Such a commit cannot be rebuilt by 54 anyway.
   - `message` is every byte after the headers' blank line, exactly (leading blank lines and trailing spaces kept).
+    A commit whose headers run to the end of the object, ending in a newline with no blank line after them, has an
+    empty message, as `git log` reads it.
   - A commit whose `encoding` header names an encoding other than UTF-8 has its message and person lines re-encoded
     to UTF-8 from it, as `git log --encoding=UTF-8` gives them. Where git cannot convert (an encoding name it does
-    not know), the bytes stay as stored.
+    not know), the bytes stay as stored. Which encodings convert is what the machine's git converts (its iconv), so
+    the answer can differ between platforms for the same commit.
+  - `Failed`, each a `git fsck` error that git's own writes never make:
+    - a commit with no `author` line or no `committer` line (`missingAuthor`, `missingCommitter`);
+    - headers that do not end in a newline (`unterminatedHeader`);
+    - a message holding a NUL under an `encoding` header other than UTF-8, whether git knows the encoding or not
+      (`nulInCommit`; `git log` stops at the NUL, so git gives no whole message to answer).
   - A name, email, date or message that is still not UTF-8 is `Failed`; Wuji refuses those too.
   - An id that names no commit (a tag, a tree) is `Failed`, never peeled.
 
