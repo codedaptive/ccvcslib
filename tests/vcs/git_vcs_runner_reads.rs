@@ -2,7 +2,7 @@
 
 use std::fs;
 use ccvcslib::{GitVcs, NestedPin, Revision, Vcs, VcsError, VcsFailure};
-use crate::git_fixture::git_out;
+use crate::git_fixture::{assert_index_unchanged, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[test]
@@ -63,4 +63,13 @@ fn uncommitted_diff_covers_head_unborn_clean_and_non_repository() {
     assert!(diff.contains("+first\n"), "{diff}");
     // Outside a repository rev-parse exits 128, and the failure carries that code.
     assert!(matches!(vcs.uncommitted_diff(&tmp.path), Err(VcsError::Failed(VcsFailure { exit_status: Some(128), .. }))));
+}
+
+#[test]
+fn uncommitted_diff_index_unchanged() {
+    let tmp = TempDir::new("uncommitted-diff-index");
+    let repo = init_repo(&tmp.join("repo"));
+    let before = stale_file_and_index_snapshot(&repo);
+    assert_eq!(GitVcs::default().uncommitted_diff(&repo), Ok(vec![]));
+    assert_index_unchanged(&repo, before);
 }

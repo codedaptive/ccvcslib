@@ -1,14 +1,14 @@
-//! No git hook runs in a repository the crate makes, stages or commits in, even one the user's global config names
-//! (Orc-Temperare #18433, #18442 wording). Its own test binary: it points `GIT_CONFIG_GLOBAL` at a file for the whole
-//! process, which the vcs binary's parallel tests must not see.
+//! No git hook runs in a repository the crate makes, stages or commits in with CommitHooks::Off, even one the user's
+//! global config names (Orc-Temperare #18433, #18442 wording). Its own test binary: it points `GIT_CONFIG_GLOBAL` at a
+//! file for the whole process, which the vcs binary's parallel tests must not see.
 
-use ccvcslib::{GitVcs, Vcs};
+use ccvcslib::{CommitHooks, GitVcs, Vcs};
 use std::fs;
 use std::path::PathBuf;
 
 #[cfg(unix)]
 #[test]
-fn a_global_hooks_path_runs_no_hook_in_make_repository_stage_all_or_commit_index() {
+fn a_global_hooks_path_runs_no_hook_in_make_repository_stage_all_or_commit_index_with_off() {
     use std::os::unix::fs::PermissionsExt;
     let root = std::env::temp_dir().join(format!("ccvcslib-global-hooks-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
@@ -30,7 +30,7 @@ fn a_global_hooks_path_runs_no_hook_in_make_repository_stage_all_or_commit_index
     assert_eq!(vcs.make_repository(&repo), Ok(()));
     fs::write(repo.join("a.txt"), "a").unwrap();
     assert_eq!(vcs.stage_all(&repo), Ok(()));
-    vcs.commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline").unwrap();
+    vcs.commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline", CommitHooks::Off).unwrap();
 
     assert!(!marker.exists(), "a hook ran: {}", fs::read_to_string(&marker).unwrap_or_default());
     let _ = fs::remove_dir_all(&root);
