@@ -42,6 +42,11 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    no configuration: they run `git interpret-trailers` in an empty temporary folder, removed on every return, with
    `GIT_CEILING_DIRECTORIES` set to that folder's parent (so no repository is found), `GIT_CONFIG_NOSYSTEM=1` and
    `GIT_CONFIG_GLOBAL=/dev/null`; `dir` is not used for the run.
+9. **What is stored, not what is replaced.** Every question from 31 on, and questions 1 (`resolve_revision`), 2
+   (`changed_between`) and 14 (`stored_contents`), which section 2 gives Wuji for R1, R13 and R16, run git with
+   `GIT_NO_REPLACE_OBJECTS=1` and `GIT_GRAFT_FILE=/dev/null`, so the ids, trees, parents and contents they read or
+   write are the stored ones, never a replace ref's or a graft's. The exception is question 51, which counts what
+   plain git would print for the user. The other questions from 1 to 30 keep their behaviour.
 
 ## 2. Reads already answered (no new question)
 
@@ -194,8 +199,11 @@ Every write follows section 1, and also:
 - **52. `move_refs(dir, moves: &[RefMove]) -> MoveRefsOutcome`** (W1). `RefMove { name: String, expected:
   Expected, new: Option<Revision> }`; `Expected` is `MustNotExist` or `At(Revision)`; `new: None` deletes. All move or
   none does (one transaction). Answers `Moved`, or `Stale { name }` naming the first ref, in the order given, that was
-  not at its expected value, with nothing moved. gitio `git_update_refs.rs`, `update_refs_stdin.rs`,
-  `classify_update_refs.rs`.
+  not at its expected value, with nothing moved. When git refuses the transaction, the refs are read in the order
+  given and the first not at its expected value is the `Stale` one; if every ref is at its expected value by then
+  (git refused for another reason, such as a held lock or a hook), the answer is `Failed` with git's message, never
+  `Stale`. No moves is `Moved` without running git. A name given twice, or `new: None` with `MustNotExist`, is
+  `Failed` before git runs. gitio `git_update_refs.rs`, `update_refs_stdin.rs`, `classify_update_refs.rs`.
 - **53. `put_on_branch(dir, branch: &str) -> ()`** (W2). Points `dir`'s working copy's HEAD at the existing full ref
   `branch`; files and index untouched. A ref that does not exist is `Failed` before anything moves. mortar
   `crates/folders/src/make/attach_head_request.rs`.
@@ -204,7 +212,9 @@ Every write follows section 1, and also:
 
 - **54. `commit_tree(dir, tree: &Revision, parents: &[Revision], message: &str, author: Option<Person>, committer:
   Option<Person>) -> Revision`** (W3). The new commit; parents in order; no hook, no ref moved. `Person` is question
-  39's: a date passed back exactly as read keeps the id. An absent person is git's configured identity. gitio
+  39's: a date passed back exactly as read keeps the id. An absent person is git's configured identity; author
+  and committer are each given or absent on their own. A name or email holding `<`, `>`, a line break or a NUL is
+  `Failed` before git runs. Commit signing is always off, since signing starts a program other than git. gitio
   `git_commit_tree.rs`, `commit_tree_request.rs`, `person.rs`.
 - **55. `merge_trees(dir, ours: &Revision, theirs: &Revision, base: Option<Revision>, attributes_from: &Revision) ->
   MergeOutcome`** (W5). `Clean { tree }` or `Conflicted { tree, paths }`. Merge attributes are read from
@@ -225,8 +235,8 @@ Every write follows section 1, and also:
   FolderInBase), each before anything runs. A temporary index, removed on every return. Empty `paths` answers base's
   tree. gitio `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
 - **60. `message_with_trailers(dir, message: &str, trailers: &[(String, String)]) -> String`** (W21). Text in, text
-  out, by git's trailer rules; no repository write, and no configuration read, as question 48. gitio
-  `git_with_trailers.rs`.
+  out, by git's trailer rules; no repository write, and no configuration read, as question 48. With no trailers git
+  still runs and the answer is the message as git formats it. gitio `git_with_trailers.rs`.
 
 ### Working copies
 
@@ -310,7 +320,7 @@ The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.8
 
 - **72. `OperationLabel { name: String, value: String }`.** One environment variable the library sets on the git a
   write starts, so the hooks git runs during it can read it. Questions 52, 53 and 69 take `label: Option<&OperationLabel>`
-  as their last argument.
+  as their last argument. `None` sets nothing and removes nothing: the library knows no label name.
 - **73. Which names are allowed.** `name` is 1 to 64 characters of `A-Z`, `0-9` and `_`, starting with a letter, and
   does not start with `GIT_` or `CCVCSLIB_`, and is not one of `PATH`, `HOME`, `IFS`, `SHELL`, `ENV`, `BASH_ENV`,
   `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH` or any name starting with `LD_` or
