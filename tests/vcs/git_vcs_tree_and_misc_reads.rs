@@ -15,7 +15,7 @@ fn tree_entry() {
     let tmp = TempDir::new("tree-entry");
     let repo = init_repo(&tmp.join("repo"));
     fs::create_dir_all(repo.join("a/b")).unwrap();
-    for (path, content) in [("file", "file\n"), ("exec", "exec\n"), ("a/b/f", "nested\n"), ("link-source", "file")] {
+    for (path, content) in [("file", "file\n"), ("-x", "dash\n"), ("exec", "exec\n"), ("a/b/f", "nested\n"), ("link-source", "file")] {
         fs::write(repo.join(path), content).unwrap();
     }
     let pinned = git_out(&repo, &["rev-parse", "HEAD"]);
@@ -24,12 +24,27 @@ fn tree_entry() {
     git(&repo, &["update-index", "--chmod=+x", "exec"]);
     git(&repo, &["update-index", "--add", "--cacheinfo", &format!("120000,{link},link")]);
     git(&repo, &["update-index", "--add", "--cacheinfo", &format!("160000,{pinned},sub")]);
+    #[cfg(unix)]
+    let (non_utf8, blob) = {
+        use std::ffi::{OsStr, OsString};
+        use std::os::unix::ffi::OsStrExt;
+        let name = OsStr::from_bytes(b"caf\xe9");
+        let blob = git_out(&repo, &["hash-object", "-w", "file"]);
+        let mut entry = OsString::from(format!("100644,{blob},"));
+        entry.push(name);
+        let out = Command::new("git").args(["update-index", "--add", "--cacheinfo"]).arg(entry)
+            .current_dir(&repo).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE").env_remove("GIT_COMMON_DIR").output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        (name, blob)
+    };
     git(&repo, &["commit", "-q", "-m", "entries"]);
     let commit = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
     let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
     let id = |path: &str| Revision(git_out(&repo, &["rev-parse", &format!("HEAD:{path}")]));
     let rows = [
         ("file", Some(TreeEntry { id: id("file"), kind: File })),
+        ("-x", Some(TreeEntry { id: id("-x"), kind: File })),
         ("exec", Some(TreeEntry { id: id("exec"), kind: ExecutableFile })),
         ("link", Some(TreeEntry { id: Revision(link), kind: Link })),
         ("sub", Some(TreeEntry { id: Revision(pinned), kind: NestedRepository })),
@@ -37,12 +52,15 @@ fn tree_entry() {
         ("a/b/f", Some(TreeEntry { id: id("a/b/f"), kind: File })),
         ("absent", None),
     ];
+    let rows = rows.into_iter().map(|(path, expected)| (Path::new(path), expected));
+    #[cfg(unix)]
+    let rows = rows.chain(std::iter::once((Path::new(non_utf8), Some(TreeEntry { id: Revision(blob), kind: File }))));
     for (path, expected) in rows {
         for root in [&commit, &tree] {
-            assert_eq!(GitVcs::default().tree_entry(&repo, root, path), Ok(expected.clone()), "{path}, {root:?}");
+            assert_eq!(GitVcs::default().tree_entry(&repo, root, path), Ok(expected.clone()), "{path:?}, {root:?}");
         }
     }
-    let Err(VcsError::Failed(failure)) = GitVcs::default().tree_entry(&repo, &Revision("0000000000000000000000000000000000000000".into()), "file") else { panic!("unknown id was not rejected") };
+    let Err(VcsError::Failed(failure)) = GitVcs::default().tree_entry(&repo, &Revision("0000000000000000000000000000000000000000".into()), Path::new("file")) else { panic!("unknown id was not rejected") };
     assert_eq!(failure.exit_status, Some(128));
 }
 

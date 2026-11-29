@@ -124,6 +124,69 @@ fn commit_details() {
 }
 
 #[test]
+fn commit_details_answers_every_commit_git_reads() {
+    let tmp = TempDir::new("commit-details-lenient");
+    let repo = init_repo(&tmp.join("repo"));
+    let t = tree(&repo, &[("file", "content\n")]);
+    let parent = commit(&repo, &t, &[], b"parent\n", false);
+    let author = b"author A <a@x> 1 +0000\n".as_slice();
+    let committer = b"committer C <c@x> 1 +0000\n".as_slice();
+    type Identity<'a> = (&'a str, &'a str, &'a str);
+    type Expected<'a> = Result<(Identity<'a>, Identity<'a>, &'a str), &'a str>;
+    type Row<'a> = (&'a str, &'a [u8], &'a [u8], &'a [u8], &'a [u8], Expected<'a>);
+    let rows: &[Row<'_>] = &[
+        ("author without date", b"author A <a@x>\n", committer, b"", b"m\n", Ok((("A", "a@x", ""), ("C", "c@x", "1 +0000"), "m\n"))),
+        ("committer without space before <", author, b"committer C<c@x> 1 +0000\n", b"", b"m\n", Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "m\n"))),
+        ("author without space after > and extra date text", b"author A <a@x>1 +0000 junk\n", committer, b"", b"m\n", Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "m\n"))),
+        ("author without email", b"author A 1 +0000\n", committer, b"", b"m\n", Ok((("", "", ""), ("C", "c@x", "1 +0000"), "m\n"))),
+        ("empty author name and email", b"author  <> 0 +0000\n", committer, b"", b"m\n", Ok((("", "", "0 +0000"), ("C", "c@x", "1 +0000"), "m\n"))),
+        ("committer with nested angle bracket", author, b"committer Odd <Name <x> 1 -0100\n", b"", b"m\n", Ok((("A", "a@x", "1 +0000"), ("Odd", "Name <x", "1 -0100"), "m\n"))),
+        ("Latin-1 name and message", b"author Jos\xe9 <a@x> 1 +0000\n", committer, b"encoding ISO-8859-1\n", b"caf\xe9\n", Ok((("José", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "café\n"))),
+        ("unknown encoding with UTF-8", author, committer, b"encoding x-nonsense\n", "café\n".as_bytes(), Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "café\n"))),
+        ("unknown encoding with non-UTF-8", author, committer, b"encoding x-nonsense\n", b"caf\xe9\n", Err("commit message is not UTF-8")),
+        ("stored leading newline and trailing spaces", author, committer, b"", b"\nlead  \n", Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "\nlead  \n"))),
+        ("stored NUL", author, committer, b"", b"a\0b\n", Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "a\0b\n"))),
+        ("UTF-8 header stored NUL", author, committer, b"encoding UTF-8\n", b"a\0b\n", Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "a\0b\n"))),
+        ("utf8 stored NUL", author, committer, b"encoding utf8\n", b"a\0b\n", Ok((("A", "a@x", "1 +0000"), ("C", "c@x", "1 +0000"), "a\0b\n"))),
+        ("ISO-8859-1 stored NUL", author, committer, b"encoding ISO-8859-1\n", b"lead\0tail\n", Err("commit message holds a NUL byte")),
+    ];
+    let mut failures = Vec::new();
+    for &(label, author_line, committer_line, encoding, message, expected) in rows {
+        let object = [format!("tree {}\nparent {}\n", t.0, parent.0).as_bytes(), author_line, committer_line, encoding, b"\n", message].concat();
+        let id = output_id(run_git(&repo, &["hash-object", "-t", "commit", "--literally", "-w", "--stdin"], &object, &[]));
+        let actual = GitVcs::default().commit_details(&repo, &id);
+        match (actual, expected) {
+            (Ok(details), Ok((a, c, message))) => {
+                let actual = (details.tree, details.parents, details.author, details.committer, details.message);
+                let expected = (t.clone(), vec![parent.clone()],
+                    Person { name: a.0.into(), email: a.1.into(), date: a.2.into() },
+                    Person { name: c.0.into(), email: c.1.into(), date: c.2.into() }, message.into());
+                if actual != expected { failures.push(format!("{label}: got {actual:?}, expected {expected:?}")); }
+            }
+            (Err(VcsError::Failed(failure)), Err(expected)) => {
+                if failure.message != expected { failures.push(format!("{label}: got {:?}, expected {expected:?}", failure.message)); }
+            }
+            (actual, expected) => failures.push(format!("{label}: got {actual:?}, expected {expected:?}")),
+        }
+    }
+    for (label, encoding) in [
+        ("headers-only no encoding", ""),
+        ("headers-only with encoding UTF-8", "encoding UTF-8\n"),
+        ("headers-only with encoding ISO-8859-1", "encoding ISO-8859-1\n"),
+    ] {
+        let object = format!("tree {}\nparent {}\nauthor A <a@x> 1 +0000\ncommitter C <c@x> 1 +0000\n{encoding}", t.0, parent.0);
+        let id = output_id(run_git(&repo, &["hash-object", "-t", "commit", "--literally", "-w", "--stdin"], object.as_bytes(), &[]));
+        let actual = GitVcs::default().commit_details(&repo, &id)
+            .map(|d| (d.tree, d.parents, d.author, d.committer, d.message));
+        let expected = Ok((t.clone(), vec![parent.clone()],
+            Person { name: "A".into(), email: "a@x".into(), date: "1 +0000".into() },
+            Person { name: "C".into(), email: "c@x".into(), date: "1 +0000".into() }, String::new()));
+        if actual != expected { failures.push(format!("{label}: got {actual:?}, expected {expected:?}")); }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
 fn commits_between() {
     let tmp = TempDir::new("commits-between");
     let repo = init_repo(&tmp.join("repo"));

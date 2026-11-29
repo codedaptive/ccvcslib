@@ -1,10 +1,9 @@
-//! Stage-all and commit-index writes to real git repositories: Tao's baseline record (`Off`) and the commit with the
-//! repository's hooks (`On`).
+//! Stage-all, hook-free commit-index and tree commits with repository hooks in real git repositories.
 
 use std::fs;
-use ccvcslib::{CommitHooks, GitVcs, Vcs};
+use ccvcslib::{GitVcs, Vcs};
 #[cfg(unix)]
-use ccvcslib::VcsError;
+use ccvcslib::{CommitHook, HookedCommit, Person, Revision};
 use crate::git_fixture::git_out;
 use crate::test_repo::{init_repo, TempDir};
 
@@ -39,76 +38,12 @@ fn commit_index_records_the_given_author_runs_no_hook_and_allows_an_empty_commit
         write_hook(&repo.join(".git/hooks").join(name), "#!/bin/sh\necho ran >> hook-marker\nexit 1\n");
     }
     let vcs = GitVcs::default();
-    let first = vcs.commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline", CommitHooks::Off).unwrap();
+    let first = vcs.commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline").unwrap();
     assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), first.0);
     assert_eq!(git_out(&repo, &["log", "-1", "--format=%an <%ae>|%cn|%s"]), "Tao Baseline <tao@example.invalid>|Tao Baseline|baseline");
-    let second = vcs.commit_index(&repo, "Tao Baseline", "tao@example.invalid", "again", CommitHooks::Off).unwrap();
+    let second = vcs.commit_index(&repo, "Tao Baseline", "tao@example.invalid", "again").unwrap();
     assert_ne!(first, second);
     assert!(!repo.join("hook-marker").exists());
-}
-
-#[cfg(unix)]
-#[test]
-fn commit_index_on_reports_pre_commit_refusal() {
-    let tmp = TempDir::new("commit-pre-refuse");
-    let repo = init_repo(&tmp.join("repo"));
-    let head = git_out(&repo, &["rev-parse", "HEAD"]);
-    write_hook(&repo.join(".git/hooks/pre-commit"), "#!/bin/sh\necho ran >> pre-marker\necho pre-stdout\necho pre-stderr >&2\nexit 1\n");
-    let result = GitVcs::default().commit_index(&repo, "Author", "author@example.invalid", "message", CommitHooks::On);
-    let Err(VcsError::Failed(failure)) = result else { panic!("expected Failed: {result:?}") };
-    assert_eq!(failure.exit_status, Some(1));
-    // Git sends hook stdout to its stderr; git_run_output retaining git's stdout is tested in src/git_run_tests.rs.
-    assert!(failure.message.contains("pre-stdout"), "{}", failure.message);
-    assert!(failure.message.contains("pre-stderr"), "{}", failure.message);
-    assert!(repo.join("pre-marker").exists());
-    assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
-}
-
-#[cfg(unix)]
-#[test]
-fn commit_index_on_reports_commit_msg_refusal() {
-    let tmp = TempDir::new("commit-msg-refuse");
-    let repo = init_repo(&tmp.join("repo"));
-    let head = git_out(&repo, &["rev-parse", "HEAD"]);
-    write_hook(&repo.join(".git/hooks/commit-msg"), "#!/bin/sh\necho ran >> msg-marker\necho msg-stdout\necho msg-stderr >&2\nexit 1\n");
-    let result = GitVcs::default().commit_index(&repo, "Author", "author@example.invalid", "message", CommitHooks::On);
-    let Err(VcsError::Failed(failure)) = result else { panic!("expected Failed: {result:?}") };
-    assert_eq!(failure.exit_status, Some(1));
-    // Git sends hook stdout to its stderr; git_run_output retaining git's stdout is tested in src/git_run_tests.rs.
-    assert!(failure.message.contains("msg-stdout"), "{}", failure.message);
-    assert!(failure.message.contains("msg-stderr"), "{}", failure.message);
-    assert!(repo.join("msg-marker").exists());
-    assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
-}
-
-#[cfg(unix)]
-#[test]
-fn commit_index_on_keeps_commit_msg_hook_edits() {
-    let tmp = TempDir::new("commit-msg-edit");
-    let repo = init_repo(&tmp.join("repo"));
-    write_hook(&repo.join(".git/hooks/commit-msg"), "#!/bin/sh\necho hook-added-line >> \"$1\"\necho ran >> edit-marker\nexit 0\n");
-    let revision = GitVcs::default().commit_index(&repo, "Author", "author@example.invalid", "original message", CommitHooks::On).unwrap();
-    let message = git_out(&repo, &["log", "-1", "--format=%B"]);
-    assert!(message.contains("original message"), "{message}");
-    assert!(message.contains("hook-added-line"), "{message}");
-    assert!(repo.join("edit-marker").exists());
-    assert_eq!(revision.0, git_out(&repo, &["rev-parse", "HEAD"]));
-}
-
-#[cfg(unix)]
-#[test]
-fn commit_index_on_uses_repository_local_hooks_path() {
-    let tmp = TempDir::new("commit-hooks-path");
-    let repo = init_repo(&tmp.join("repo"));
-    let hooks = repo.join("custom-hooks");
-    fs::create_dir(&hooks).unwrap();
-    write_hook(&hooks.join("pre-commit"), "#!/bin/sh\necho ran >> custom-marker\nexit 0\n");
-    write_hook(&repo.join(".git/hooks/pre-commit"), "#!/bin/sh\necho ran >> default-marker\nexit 0\n");
-    crate::test_repo::git(&repo, &["config", "core.hooksPath", hooks.to_str().unwrap()]);
-    let revision = GitVcs::default().commit_index(&repo, "Author", "author@example.invalid", "message", CommitHooks::On).unwrap();
-    assert_eq!(revision.0, git_out(&repo, &["rev-parse", "HEAD"]));
-    assert!(repo.join("custom-marker").exists());
-    assert!(!repo.join("default-marker").exists());
 }
 
 /// Set only for the child process `commit_index_ignores_the_callers_git_identity_variables` spawns.
@@ -127,15 +62,13 @@ fn child_commit_index_records_the_given_identity_dated_when_it_runs() {
     let repo = init_repo(&tmp.join("repo"));
     // Whole seconds, as git records them: a commit dated when it runs is dated at or after this.
     let before = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    for hooks in [CommitHooks::Off, CommitHooks::On] {
-        GitVcs::default().commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline", hooks).unwrap();
-        let recorded = git_out(&repo, &["log", "-1", "--format=%an <%ae>|%cn <%ce>|%at|%ct"]);
-        let fields: Vec<&str> = recorded.split('|').collect();
-        assert_eq!(fields[..2], ["Tao Baseline <tao@example.invalid>", "Tao Baseline <tao@example.invalid>"], "{hooks:?}: {recorded}");
-        for (what, field) in [("author", fields[2]), ("committer", fields[3])] {
-            let seconds: u64 = field.parse().unwrap();
-            assert!(seconds >= before, "{hooks:?}: {what} date {seconds} is before the commit ran ({before}): {recorded}");
-        }
+    GitVcs::default().commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline").unwrap();
+    let recorded = git_out(&repo, &["log", "-1", "--format=%an <%ae>|%cn <%ce>|%at|%ct"]);
+    let fields: Vec<&str> = recorded.split('|').collect();
+    assert_eq!(fields[..2], ["Tao Baseline <tao@example.invalid>", "Tao Baseline <tao@example.invalid>"], "{recorded}");
+    for (what, field) in [("author", fields[2]), ("committer", fields[3])] {
+        let seconds: u64 = field.parse().unwrap();
+        assert!(seconds >= before, "{what} date {seconds} is before the commit ran ({before}): {recorded}");
     }
 }
 
@@ -163,4 +96,260 @@ fn commit_index_ignores_the_callers_git_identity_variables() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
     assert!(stdout.contains("2 passed"), "{stdout}");
+}
+
+#[cfg(unix)]
+fn hook_repo(tmp: &TempDir) -> (std::path::PathBuf, Revision, Revision) {
+    let repo = init_repo(&tmp.join("repo"));
+    crate::test_repo::git(&repo, &["config", "user.name", "Test User"]);
+    crate::test_repo::git(&repo, &["config", "user.email", "test@example.invalid"]);
+    let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+    (repo, head, tree)
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files() {
+    let mut failed = Vec::new();
+    for (case, pre, msg, expected_hook, exit) in [
+        ("committed", "exit 0", "exit 0", None, 0),
+        ("pre", "echo first; echo second >&2; exit 7", "exit 0", Some(CommitHook::PreCommit), 7),
+        ("message", "exit 0", "echo first; echo second >&2; exit 9", Some(CommitHook::CommitMsg), 9),
+        ("signal", "kill -9 $$", "exit 0", Some(CommitHook::PreCommit), 137),
+    ] {
+        let result = std::panic::catch_unwind(|| {
+        let tmp = TempDir::new("hook-outcome");
+        let (repo, head, tree) = hook_repo(&tmp);
+        let index_path = tmp.join("private-index");
+        let msg_path = tmp.join("message-path");
+        let pre_script = format!("#!/bin/sh\nprintf '%s' \"$GIT_INDEX_FILE\" > '{}'\n{pre}\n", index_path.display());
+        let msg_script = format!("#!/bin/sh\nprintf '%s' \"$1\" > '{}'\n{msg}\n", msg_path.display());
+        write_hook(&repo.join(".git/hooks/pre-commit"), &pre_script);
+        write_hook(&repo.join(".git/hooks/commit-msg"), &msg_script);
+        let index = fs::read(repo.join(".git/index")).unwrap();
+        let file = fs::read(repo.join("README.md")).unwrap();
+        let objects = git_out(&repo, &["count-objects"]);
+        let answer = GitVcs::default().commit_with_hooks(&repo, &tree, std::slice::from_ref(&head), "message", None, None).unwrap();
+        match (expected_hook, answer) {
+            (None, HookedCommit::Committed { message, .. }) => assert_eq!(message, "message", "{case}"),
+            (Some(expected), HookedCommit::Refused { hook, exit: actual, output }) => {
+                assert_eq!(hook, expected, "{case}");
+                assert_eq!(actual, exit, "{case}");
+                if case == "signal" { assert!(output.contains("died of signal"), "{output}"); }
+                else { assert!(output.contains("first\nsecond\n"), "{output}"); }
+                assert_eq!(git_out(&repo, &["count-objects"]), objects, "{case}: a commit was written");
+            }
+            (_, answer) => panic!("{case}: {answer:?}"),
+        }
+        assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head.0, "{case}");
+        assert_eq!(fs::read(repo.join(".git/index")).unwrap(), index, "{case}");
+        assert_eq!(fs::read(repo.join("README.md")).unwrap(), file, "{case}");
+        let private_index = fs::read_to_string(index_path).unwrap();
+        assert!(std::path::Path::new(&private_index).is_absolute());
+        assert!(!std::path::Path::new(&private_index).exists(), "{case}");
+        if matches!(expected_hook, Some(CommitHook::PreCommit)) {
+            assert!(!msg_path.exists(), "{case}: commit-msg ran");
+        } else {
+            let private_message = fs::read_to_string(msg_path).unwrap();
+            assert!(std::path::Path::new(&private_message).is_absolute());
+            assert!(!std::path::Path::new(&private_message).exists(), "{case}");
+        }
+        });
+        if result.is_err() { eprintln!("{case}: FAILED"); failed.push(case); }
+        else { eprintln!("{case}: passed"); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_uses_edited_message_byte_for_byte() {
+    let tmp = TempDir::new("hook-message");
+    let (repo, head, tree) = hook_repo(&tmp);
+    let marker = tmp.join("pre-commit-ran");
+    write_hook(&repo.join(".git/hooks/pre-commit"), &format!("#!/bin/sh\necho ran > '{}'\n", marker.display()));
+    write_hook(&repo.join(".git/hooks/commit-msg"), "#!/bin/sh\nprintf '\\nEdited: yes\\n\\n' >> \"$1\"\n");
+    let author = Person { name: "Hook Author".into(), email: "author@example.invalid".into(), date: "1700000000 +0100".into() };
+    let committer = Person { name: "Hook Committer".into(), email: "committer@example.invalid".into(), date: "1700000000 +0100".into() };
+    let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "original", Some(author), Some(committer)).unwrap();
+    let HookedCommit::Committed { commit, message } = answer else { panic!("{answer:?}") };
+    assert_eq!(fs::read_to_string(marker).unwrap(), "ran\n");
+    assert_eq!(message, "original\nEdited: yes\n\n");
+    let object = std::process::Command::new("git").args(["cat-file", "commit", &commit.0]).current_dir(&repo).output().unwrap();
+    assert!(object.status.success());
+    let split = object.stdout.windows(2).position(|bytes| bytes == b"\n\n").unwrap() + 2;
+    let headers = std::str::from_utf8(&object.stdout[..split]).unwrap();
+    assert!(headers.lines().any(|line| line == "author Hook Author <author@example.invalid> 1700000000 +0100"), "{headers}");
+    assert!(headers.lines().any(|line| line == "committer Hook Committer <committer@example.invalid> 1700000000 +0100"), "{headers}");
+    assert_eq!(&object.stdout[split..], b"original\nEdited: yes\n\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_respects_relative_hooks_path_and_skips_missing_or_nonexecutable_hooks() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut failed = Vec::new();
+    for case in ["relative", "missing", "nonexecutable"] {
+        let result = std::panic::catch_unwind(|| {
+        let tmp = TempDir::new("hook-discovery");
+        let (repo, head, tree) = hook_repo(&tmp);
+        let hooks = repo.join("custom-hooks");
+        fs::create_dir(&hooks).unwrap();
+        crate::test_repo::git(&repo, &["config", "core.hooksPath", "custom-hooks"]);
+        if case != "missing" {
+            let hook = hooks.join("pre-commit");
+            write_hook(&hook, "#!/bin/sh\necho ran > marker\nexit 0\n");
+            if case == "nonexecutable" { fs::set_permissions(hook, fs::Permissions::from_mode(0o644)).unwrap(); }
+        }
+        let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "message", None, None).unwrap();
+        assert!(matches!(answer, HookedCommit::Committed { .. }), "{case}: {answer:?}");
+        assert_eq!(repo.join("marker").exists(), case == "relative", "{case}");
+        });
+        if result.is_err() { eprintln!("{case}: FAILED"); failed.push(case); }
+        else { eprintln!("{case}: passed"); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_gives_hooks_the_given_tree_and_commits_it_despite_git_add() {
+    let tmp = TempDir::new("hook-index");
+    let (repo, head, tree) = hook_repo(&tmp);
+    fs::write(repo.join("index-only"), "staged").unwrap();
+    crate::test_repo::git(&repo, &["add", "index-only"]);
+    fs::write(repo.join("added-by-hook"), "untracked").unwrap();
+    let marker = tmp.join("staged");
+    write_hook(&repo.join(".git/hooks/pre-commit"), &format!("#!/bin/sh\ngit ls-files > '{}'\ngit add added-by-hook\n", marker.display()));
+    let index = fs::read(repo.join(".git/index")).unwrap();
+    let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "message", None, None).unwrap();
+    let HookedCommit::Committed { commit, .. } = answer else { panic!("{answer:?}") };
+    assert_eq!(fs::read_to_string(marker).unwrap(), "README.md\nsrc/deep/sub/leaf.ts\n");
+    assert_eq!(git_out(&repo, &["rev-parse", &format!("{}^{{tree}}", commit.0)]), tree.0);
+    assert_eq!(fs::read(repo.join(".git/index")).unwrap(), index);
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_partial_copy_keeps_outside_cone_entries() {
+    let mut failed = Vec::new();
+    for (case, sparse_index, present) in [
+        ("absent, full index", false, false),
+        ("absent, sparse index", true, false),
+        ("present on disk, full index", false, true),
+        ("present on disk, sparse index", true, true),
+    ] {
+        let result = std::panic::catch_unwind(|| {
+        let tmp = TempDir::new("hook-sparse");
+        let (repo, _, _) = hook_repo(&tmp);
+        fs::create_dir(repo.join("outside")).unwrap();
+        fs::write(repo.join("outside/file"), "outside\n").unwrap();
+        crate::test_repo::git(&repo, &["add", "outside/file"]);
+        crate::test_repo::git(&repo, &["commit", "-m", "outside"]);
+        let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+        let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+        let init = if sparse_index { vec!["sparse-checkout", "init", "--cone", "--sparse-index"] } else { vec!["sparse-checkout", "init", "--cone"] };
+        crate::test_repo::git(&repo, &init);
+        crate::test_repo::git(&repo, &["sparse-checkout", "set", "src"]);
+        assert!(!repo.join("outside/file").exists(), "{case}");
+        if present {
+            fs::create_dir_all(repo.join("outside")).unwrap();
+            fs::write(repo.join("outside/file"), "outside on disk\n").unwrap();
+        }
+        let index = fs::read(repo.join(".git/index")).unwrap();
+        let marker = tmp.join("status");
+        let script = if present { "#!/bin/sh\nexit 0\n".to_string() } else { format!("#!/bin/sh\ngit status --porcelain > '{}'\n", marker.display()) };
+        write_hook(&repo.join(".git/hooks/pre-commit"), &script);
+        let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "message", None, None).unwrap();
+        assert!(matches!(answer, HookedCommit::Committed { .. }), "{case}: {answer:?}");
+        if present {
+            assert_eq!(fs::read_to_string(repo.join("outside/file")).unwrap(), "outside on disk\n", "{case}");
+        } else {
+            assert_eq!(fs::read_to_string(marker).unwrap(), "", "{case}");
+            assert!(!repo.join("outside/file").exists(), "{case}");
+        }
+        assert_eq!(fs::read(repo.join(".git/index")).unwrap(), index, "{case}");
+        });
+        if result.is_err() { eprintln!("{case}: FAILED"); failed.push(case); }
+        else { eprintln!("{case}: passed"); }
+    }
+    assert!(failed.is_empty(), "failed sparse-index rows: {failed:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_does_not_run_post_index_change() {
+    let mut failed = Vec::new();
+    for partial in [false, true] {
+        let result = std::panic::catch_unwind(|| {
+        let tmp = TempDir::new("hook-post-index-change");
+        let (repo, head, tree) = hook_repo(&tmp);
+        if partial {
+            crate::test_repo::git(&repo, &["sparse-checkout", "init", "--cone"]);
+            crate::test_repo::git(&repo, &["sparse-checkout", "set", "src"]);
+        }
+        let marker = tmp.join("post-index-change");
+        write_hook(&repo.join(".git/hooks/post-index-change"), &format!("#!/bin/sh\necho ran >> '{}'\n", marker.display()));
+        write_hook(&repo.join(".git/hooks/pre-commit"), "#!/bin/sh\nexit 0\n");
+        let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "message", None, None).unwrap();
+        assert!(matches!(answer, HookedCommit::Committed { .. }), "partial: {partial}: {answer:?}");
+        assert!(!marker.exists(), "partial: {partial}: post-index-change ran");
+        });
+        if result.is_err() { eprintln!("partial {partial}: FAILED"); failed.push(partial); }
+        else { eprintln!("partial {partial}: passed"); }
+    }
+    assert!(failed.is_empty(), "failed partial-copy rows: {failed:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_runs_hooks_in_bare_repository() {
+    let tmp = TempDir::new("hook-bare");
+    let (repo, head, tree) = hook_repo(&tmp);
+    let bare = tmp.join("bare.git");
+    crate::test_repo::git(&repo, &["clone", "--bare", repo.to_str().unwrap(), bare.to_str().unwrap()]);
+    crate::test_repo::git(&bare, &["config", "user.name", "Test User"]);
+    crate::test_repo::git(&bare, &["config", "user.email", "test@example.invalid"]);
+    write_hook(&bare.join("hooks/pre-commit"), "#!/bin/sh\npwd > bare-marker\n");
+    let answer = GitVcs::default().commit_with_hooks(&bare, &tree, &[head], "message", None, None).unwrap();
+    assert!(matches!(answer, HookedCommit::Committed { .. }), "{answer:?}");
+    assert_eq!(fs::canonicalize(fs::read_to_string(bare.join("bare-marker")).unwrap().trim()).unwrap(), fs::canonicalize(bare).unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn commit_with_hooks_preserves_caller_locale_and_scrubs_hook_environment() {
+    const CHILD: &str = "CCVCSLIB_HOOK_ENV_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let caller_index = std::env::temp_dir().join("ccvcslib-caller-index-do-not-use");
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "git_vcs_commit_writes::commit_with_hooks_preserves_caller_locale_and_scrubs_hook_environment"])
+            .env(CHILD, "1")
+            .env("LC_ALL", "en_US.UTF-8")
+            .env("GIT_LITERAL_PATHSPECS", "1")
+            .env("GIT_INDEX_FILE", &caller_index)
+            .output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && stdout.contains("1 passed"), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
+        return;
+    }
+    let tmp = TempDir::new("hook-env");
+    let (repo, head, tree) = hook_repo(&tmp);
+    let marker = tmp.join("env");
+    write_hook(&repo.join(".git/hooks/pre-commit"), &format!("#!/bin/sh\nenv > '{}'\n", marker.display()));
+    let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "message", None, None).unwrap();
+    assert!(matches!(answer, HookedCommit::Committed { .. }), "{answer:?}");
+    let env = fs::read_to_string(marker).unwrap();
+    let vars: std::collections::HashMap<_, _> = env.lines().filter_map(|line| line.split_once('=')).collect();
+    assert_eq!(vars.get("GIT_TERMINAL_PROMPT"), Some(&"0"));
+    assert_eq!(vars.get("CCVCSLIB_IN_GIT"), Some(&"1"));
+    assert_eq!(vars.get("GIT_EDITOR"), Some(&":"));
+    assert_eq!(vars.get("LC_ALL"), Some(&"en_US.UTF-8"));
+    let private_index = vars.get("GIT_INDEX_FILE").unwrap();
+    assert!(!private_index.is_empty());
+    assert_ne!(std::path::Path::new(private_index), std::path::Path::new(&std::env::var_os("GIT_INDEX_FILE").unwrap()));
+    for absent in ["GIT_OPTIONAL_LOCKS", "GIT_NO_REPLACE_OBJECTS", "GIT_GRAFT_FILE", "GIT_ADVICE", "GIT_LITERAL_PATHSPECS"] {
+        assert!(!vars.contains_key(absent), "{absent}: {env}");
+    }
 }

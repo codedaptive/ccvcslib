@@ -1,4 +1,5 @@
-//! `git_env_sets`: the variables every git call of the crate sets, after the inherited ones are removed.
+//! `git_env_sets`: the variables every git call of the crate but a hook run (`git_hook_run`) sets, after the inherited ones
+//! are removed.
 
 use super::GitEnvPolicy;
 

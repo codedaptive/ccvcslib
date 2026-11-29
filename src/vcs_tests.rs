@@ -113,7 +113,7 @@ fn commit_and_history_questions_default_to_unavailable() {
 fn tree_hooks_trailer_and_size_questions_default_to_unavailable() {
     let dir = Path::new("/any");
     let id = Revision("a".repeat(40));
-    assert_eq!(UnsupportedVcs.tree_entry(dir, &id, "file"), Err(VcsError::Unavailable), "tree_entry");
+    assert_eq!(UnsupportedVcs.tree_entry(dir, &id, Path::new("file")), Err(VcsError::Unavailable), "tree_entry");
     assert_eq!(UnsupportedVcs.hooks_folder(dir), Err(VcsError::Unavailable), "hooks_folder");
     assert_eq!(UnsupportedVcs.message_trailers(dir, "subject\n\nKey: value\n"), Err(VcsError::Unavailable), "message_trailers");
     assert_eq!(UnsupportedVcs.bytes_only_reached_by(dir, &["refs/heads/main".into()]), Err(VcsError::Unavailable), "bytes_only_reached_by");
@@ -137,6 +137,7 @@ fn object_write_questions_default_to_unavailable() {
     let dir = Path::new("/any");
     let id = Revision("a".repeat(40));
     assert_eq!(UnsupportedVcs.commit_tree(dir, &id, &[], "m", None, None), Err(VcsError::Unavailable), "commit_tree");
+    assert_eq!(UnsupportedVcs.commit_with_hooks(dir, &id, &[], "m", None, None), Err(VcsError::Unavailable), "commit_with_hooks");
     assert_eq!(UnsupportedVcs.message_with_trailers(dir, "m", &[]), Err(VcsError::Unavailable), "message_with_trailers");
 }
 

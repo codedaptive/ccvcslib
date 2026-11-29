@@ -5,15 +5,13 @@
 use super::check_full_revision_id::check_full_revision_id;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
+use super::git_person_vars::GIT_PERSON_VARS;
 use super::git_run_with_input::git_run_with_input;
 use super::is_full_revision_id::is_full_revision_id;
 use super::person_env::person_env;
 use super::reply_line::reply_line;
 use super::{GitEnvPolicy, Person, Revision, VcsError};
 use std::path::Path;
-
-const AUTHOR: [&str; 3] = ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE"];
-const COMMITTER: [&str; 3] = ["GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE"];
 
 /// Writes the commit of `tree` with `parents` in order, `message` exactly as given and `author` and `committer`
 /// (`person_env` each: a given person's name, email and date set, an absent one's removed so git uses its configured
@@ -36,7 +34,8 @@ pub(crate) fn git_commit_tree(
     committer: Option<&Person>,
 ) -> Result<Revision, VcsError> {
     std::iter::once(tree).chain(parents).try_for_each(check_full_revision_id)?;
-    let (author, committer) = (person_env(AUTHOR, author)?, person_env(COMMITTER, committer)?);
+    let [author_vars, committer_vars] = GIT_PERSON_VARS;
+    let (author, committer) = (person_env(author_vars, author)?, person_env(committer_vars, committer)?);
     let env = [GIT_ENV_STORED.as_slice(), &author, &committer].concat();
     if message.contains('\0') {
         return Err(VcsError::Failed("message contains NUL".into()));

@@ -18,6 +18,7 @@ use super::git_changes::git_changes;
 use super::git_checked_out::git_checked_out;
 use super::git_commit_details::git_commit_details;
 use super::git_commit_index::git_commit_index;
+use super::git_commit_with_hooks::git_commit_with_hooks;
 use super::git_commit_tree::git_commit_tree;
 use super::git_commits_between::git_commits_between;
 use super::git_common_ancestor::git_common_ancestor;
@@ -91,12 +92,12 @@ use super::RevisionEntryKind;
 use super::Listing;
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove};
 use super::{MergeOutcome, ReplayOutcome};
-use super::{FetchOutcome, PushOutcome, RefPush, SystemVersion};
+use super::{Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion};
 use super::TrackedEntry;
 use super::TreeEntry;
 use super::TreeWithPathsOutcome;
 use super::{
-    ChangedPath, Changes, ChangesSince, CheckedOut, CommitDetails, CommitHooks, GitVcs, OwnRepository, RefValue, Revision,
+    ChangedPath, Changes, ChangesSince, CheckedOut, CommitDetails, GitVcs, HookedCommit, OwnRepository, RefValue, Revision,
     SeriesRange, SiblingWorkingCopy, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles,
 };
 use std::path::{Path, PathBuf};
@@ -285,17 +286,9 @@ impl Vcs for GitVcs {
         git_stage_all(self.policy, dir)
     }
 
-    /// `git_commit_index`; the commit with no time limit, its hooks off or run by git as `hooks` says; answers Tao's
-    /// cli recording a baseline (Off) and Wuji committing with the repository's hooks (On).
-    fn commit_index(
-        &self,
-        dir: &Path,
-        name: &str,
-        email: &str,
-        message: &str,
-        hooks: CommitHooks,
-    ) -> Result<Revision, VcsError> {
-        git_commit_index(self.policy, dir, name, email, message, hooks)
+    /// `git_commit_index`; the commit with no time limit and no hook run; answers Tao's cli recording a baseline.
+    fn commit_index(&self, dir: &Path, name: &str, email: &str, message: &str) -> Result<Revision, VcsError> {
+        git_commit_index(self.policy, dir, name, email, message)
     }
 
     /// `git_ref_value`: the id one full ref points at.
@@ -333,7 +326,7 @@ impl Vcs for GitVcs {
         git_partial_paths(self.policy, dir)
     }
 
-    /// `git_commit_details`: what one commit stores, read from the object itself.
+    /// `git_commit_details`: what one commit stores, read from the object itself, and from git's own log for its persons and for a re-encoded message.
     fn commit_details(&self, dir: &Path, commit: &Revision) -> Result<CommitDetails, VcsError> {
         git_commit_details(self.policy, dir, commit)
     }
@@ -369,7 +362,7 @@ impl Vcs for GitVcs {
     }
 
     /// `git_tree_entry`: the entry at one path from the root of a tree or commit.
-    fn tree_entry(&self, dir: &Path, tree: &Revision, path: &str) -> Result<Option<TreeEntry>, VcsError> {
+    fn tree_entry(&self, dir: &Path, tree: &Revision, path: &Path) -> Result<Option<TreeEntry>, VcsError> {
         git_tree_entry(self.policy, dir, tree, path)
     }
 
@@ -508,8 +501,8 @@ impl Vcs for GitVcs {
         git_pack_store(self.policy, dir)
     }
 
-    /// `git_files_as_tree`: the working copy's files from its top as a tree, on a temporary index started at `base`.
-    fn files_as_tree(&self, dir: &Path, base: &Revision, excludes: &[String]) -> Result<Revision, VcsError> {
+    /// `git_files_as_tree`: the copy's files from its top, excludes left out, as a tree on a temp index from `base`.
+    fn files_as_tree(&self, dir: &Path, base: &Revision, excludes: &[Exclude]) -> Result<Revision, VcsError> {
         git_files_as_tree(self.policy, dir, base, excludes)
     }
 
@@ -565,5 +558,19 @@ impl Vcs for GitVcs {
     /// `git_system_version`: one bounded `git version`, read against the write floor 2.46.0.
     fn system_version(&self, dir: &Path) -> Result<SystemVersion, VcsError> {
         git_system_version(self.policy, dir)
+    }
+
+    /// `git_commit_with_hooks`: the private index set, pre-commit and commit-msg run through `git hook run` with no
+    /// slot, then one bounded `commit-tree`.
+    fn commit_with_hooks(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<HookedCommit, VcsError> {
+        git_commit_with_hooks(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
     }
 }

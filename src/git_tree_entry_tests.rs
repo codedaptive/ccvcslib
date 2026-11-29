@@ -9,12 +9,11 @@ fn git_tree_entry_refuses_before_git_runs() {
         ("name", Revision("HEAD".into()), "file", "not a revision id"),
         ("option id", Revision("--all".into()), "file", "not a revision id"),
         ("empty path", full.clone(), "", "not a usable tree path: \"\""),
-        ("option path", full.clone(), "-x", "not a usable tree path: \"-x\""),
         ("folder path", full.clone(), "a/", "not a usable tree path: \"a/\""),
         ("nul path", full.clone(), "a\0b", "not a usable tree path: \"a\\0b\""),
     ] {
         assert_eq!(
-            GitVcs::default().tree_entry(Path::new("/nonexistent"), &tree, path),
+            GitVcs::default().tree_entry(Path::new("/nonexistent"), &tree, Path::new(path)),
             Err(VcsError::Failed(message.into())),
             "{label}"
         );

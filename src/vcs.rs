@@ -2,11 +2,11 @@
 //! Past the charter's 150 lines because the trait is one declaration: its questions cannot be split across files.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
-use super::{CheckedOut, CommitDetails, CommitHooks, RefValue, RevisionEntryKind, SeriesRange, WorkingCopyChanges};
+use super::{CheckedOut, CommitDetails, HookedCommit, RefValue, RevisionEntryKind, SeriesRange, WorkingCopyChanges};
 use super::{HooksFolder, Listing, SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError};
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use super::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
-use super::{FetchOutcome, PushOutcome, RefPush, SystemVersion};
+use super::{Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion};
 use std::path::{Path, PathBuf};
 
 /// The questions of R-24.5 / S-98: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files
@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 /// Code Chi Wuji asks (docs/spec/SPEC-wuji-questions.md): 31 to 37 and 39 to 51 (38 is a field of question 7's
 /// answer), the ref writes 52 and 53, the commit object write 54, the tree writes 55 to 59, the
 /// trailer formatting 60, the working-copy writes 61 to 67, and the remote writes 68 and 69 and packing 70, and the
-/// system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no method), and 74 is
-/// `commit_index`'s hooks switch.
+/// system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no method); and 74,
+/// `commit_with_hooks`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -323,24 +323,14 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
-    /// 30 and 74. Commits what `dir`'s index holds, with `name` and `email` as author and committer and `message` as
-    /// the message, signing nothing and allowing a commit with no change; answers the new commit. With `hooks` Off no
-    /// hook runs; with On the repository's hooks and its hooks path apply and the system runs them as part of
-    /// committing (a commit-msg hook's edit to the message is in the commit); the library never finds, lists or runs
-    /// a hook itself. A refusal with On (a hook exits non-zero, so nothing is committed) is Failed carrying the
-    /// system's stdout and stderr, which hold the hook's output, and its exit code. Refused before anything runs
-    /// (Failed) for an empty name or email, one with a line break, or a message with NUL. Runs with no time limit
-    /// either way: a write, whose hooks take as long as the repository's take. A system that cannot answer keeps this
-    /// default, Unavailable. Answers what Tao's cli asks when it records a baseline (Off) and what Wuji asks to commit
-    /// with the repository's hooks (On).
-    fn commit_index(
-        &self,
-        _dir: &Path,
-        _name: &str,
-        _email: &str,
-        _message: &str,
-        _hooks: CommitHooks,
-    ) -> Result<Revision, VcsError> {
+    /// 30. Commits what `dir`'s index holds, with `name` and `email` as author and committer and `message` as the
+    /// message, signing nothing and allowing a commit with no change; answers the new commit. No hook runs, whatever
+    /// hooks path the repository or the user's config sets; a commit with the repository's hooks asks
+    /// `commit_with_hooks`. Refused before anything runs (Failed) for an empty name or email, one with a line break
+    /// or NUL, or a message with NUL. A system refusal is Failed carrying its output and exit code. Runs with no time
+    /// limit: a write. A system that cannot answer keeps this default, Unavailable. Answers what Tao's cli asks when it
+    /// records a baseline.
+    fn commit_index(&self, _dir: &Path, _name: &str, _email: &str, _message: &str) -> Result<Revision, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -400,10 +390,17 @@ pub trait Vcs {
     }
 
     /// 39. What `commit` stores: its tree, its parents in order, its author and committer (name, email and date as
-    /// raw strings exactly as stored, never rewritten by `.mailmap`, so passing them back to a commit write rebuilds
-    /// the same id) and its message. An id that names no commit is Failed. `commit` must be a full id, 40 or 64 hex
-    /// digits, else Failed("not a revision id") before anything runs. A system that cannot answer keeps this
-    /// default, Unavailable.
+    /// git's own reader splits each line, never rewritten by `.mailmap`) and its message. The message is the stored
+    /// bytes after the headers' blank line (NUL kept); headers that run to the end of an object ending in a newline,
+    /// with no blank line, give an empty message, and headers not ending in a newline are Failed. With a blank line and
+    /// an `encoding` header naming an encoding other than UTF-8 (`utf-8` or `utf8`, any case, is UTF-8), the message
+    /// is git's log body, re-encoded to UTF-8 where git knows the encoding, and such a message holding a NUL is Failed.
+    /// A line in git's own shape (`name <email> seconds +hhmm`, one space each, seconds without leading zeros, a
+    /// four-digit offset other than `-0000`) with no encoding header naming a non-UTF-8 encoding gives its stored
+    /// bytes, so passing them back to a commit write rebuilds the same id. A commit with no author or committer line
+    /// is Failed; a name, email, date or message that is still not UTF-8 is Failed; an id that names no commit is
+    /// Failed. `commit` must be a full id, 40 or 64 hex digits, else Failed("not a revision id") before anything runs.
+    /// A system that cannot answer keeps this default, Unavailable.
     fn commit_details(&self, _dir: &Path, _commit: &Revision) -> Result<CommitDetails, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -461,10 +458,11 @@ pub trait Vcs {
 
     /// 46. The entry at `path` from the root of `tree` (a tree or commit id), with its id and kind, `Folder` included;
     /// None when `tree` holds nothing at `path`. A link is not followed: the entry is the link itself. `tree` must be a
-    /// full id, 40 or 64 hex digits, else Failed("not a revision id"), and a `path` that is empty, ends in `/`, starts
-    /// with `-` or holds a NUL is Failed, both before anything runs; an unknown id is the system's own failure, Failed
-    /// with its exit code. A system that cannot answer keeps this default, Unavailable.
-    fn tree_entry(&self, _dir: &Path, _tree: &Revision, _path: &str) -> Result<Option<TreeEntry>, VcsError> {
+    /// full id, 40 or 64 hex digits, else Failed("not a revision id"), and a `path` that is empty, ends in `/`, holds
+    /// a NUL or (where paths are not bytes) is not Unicode is Failed, both before anything runs; a leading `-` is asked
+    /// as a path. An unknown id is the system's own failure, Failed with its exit code. A system that cannot answer
+    /// keeps this default, Unavailable.
+    fn tree_entry(&self, _dir: &Path, _tree: &Revision, _path: &Path) -> Result<Option<TreeEntry>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -603,13 +601,17 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
-    /// 57. Every file `dir`'s working copy holds that git does not ignore (tracked files, and untracked files not
-    /// ignored) written as a tree, starting from `base` so paths outside a partial copy's cone stay as in `base`,
-    /// minus the literal paths `excludes`; the index and files are untouched. A `base`
-    /// not 40 or 64 hex digits is Failed("not a revision id"), an exclude that is empty, starts with `-` or holds NUL
-    /// is Failed, and a `dir` that is not the top of its working copy is Failed("not the top of a working copy"), all
-    /// before anything is written. A system that cannot answer keeps this default, Unavailable.
-    fn files_as_tree(&self, _dir: &Path, _base: &Revision, _excludes: &[String]) -> Result<Revision, VcsError> {
+    /// 57. Every file `dir`'s working copy holds that the system does not ignore (tracked files, and untracked files
+    /// not ignored) written as a tree, starting from `base` so paths outside a partial copy's cone stay as in `base`,
+    /// with `excludes` left out while the files are taken: nothing under an excluded path is read from disk, every
+    /// entry `base` holds under an excluded folder stays as `base` has it, and a Path leaves out only its own path, so
+    /// `base`'s entries under a folder it replaced go. The index and files are untouched. A `base` not 40
+    /// or 64 hex digits is Failed("not a revision id"); an exclude that is empty, has an empty, `.` or `..` part, a
+    /// leading or trailing `/` or a NUL is Failed("not a usable exclude: ..."), and one starting with `-` is taken as
+    /// it is; a `dir` that is not the top of its working copy is Failed("not the top of a working copy"); all before
+    /// anything is written.
+    /// A system that cannot answer keeps this default, Unavailable.
+    fn files_as_tree(&self, _dir: &Path, _base: &Revision, _excludes: &[Exclude]) -> Result<Revision, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -771,6 +773,28 @@ pub trait Vcs {
     /// `meets_write_floor`, whether it is at least 2.46.0, the write floor, with the suffixes ignored. A version that
     /// cannot be read is Failed. Bounded. A system that cannot answer keeps this default, Unavailable.
     fn system_version(&self, _dir: &Path) -> Result<SystemVersion, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 74. The commit question 54 makes of the same arguments, made only once the repository's pre-commit and
+    /// commit-msg hooks have run on it and neither refused: `Committed` with the new commit and its message as
+    /// commit-msg left it, byte for byte, or `Refused` naming the hook, its exit code and its output, with nothing
+    /// committed (after pre-commit refuses, commit-msg does not run). The hooks run as the system finds them, against
+    /// a private index holding `tree` (in a partial copy, the paths outside it marked as such) with the message in a
+    /// file of its own, both removed on every return; a hook's change to that index or to the files is not in the
+    /// commit. Moves no ref, writes no index and no file of `dir`'s, and runs no other hook. Question 54's refusals
+    /// come before anything runs; a message the hook leaves unreadable, not UTF-8 or holding NUL, and a hook run with
+    /// no exit code, are Failed. The hook runs have no time limit; the commit is bounded. A system that cannot answer
+    /// keeps this default, Unavailable.
+    fn commit_with_hooks(
+        &self,
+        _dir: &Path,
+        _tree: &Revision,
+        _parents: &[Revision],
+        _message: &str,
+        _author: Option<Person>,
+        _committer: Option<Person>,
+    ) -> Result<HookedCommit, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
