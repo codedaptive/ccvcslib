@@ -16,7 +16,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 1 | Conventions, reads (questions 31-51) | this file |
 | 2 | Writes except W4 and W20 (questions 52-70) | this file |
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
-| 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57) | this file |
+| 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -35,6 +35,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `GIT_LITERAL_PATHSPECS=1`. Two runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
    question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
+   Question 46 takes a path starting with `-` as it is: its path goes after `--` with `GIT_LITERAL_PATHSPECS=1`,
+   where git reads it as a path whatever its first character, and a file named `-x` is one git stores.
 5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
    breaking or an answer that cannot be used. Git's own errors (exit 128 for an unknown commit) are `Failed` with the
    exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
@@ -103,9 +105,24 @@ Each line: number, method, signature, answer.
 ### Commits and history
 
 - **39. `commit_details(dir, commit: &Revision) -> CommitDetails`** (R7). `CommitDetails { tree: Revision, parents:
-  Vec<Revision>, author: Person, committer: Person, message: String }`, parents in order. `Person { name, email, date }`
-  as raw strings exactly as stored, never rewritten by `.mailmap`, so passing them back to the commit write
-  (batch 2) rebuilds the same id. An id that names no commit is `Failed`. gitio `git_commit_info.rs`, `person.rs`.
+  Vec<Revision>, author: Person, committer: Person, message: String }`, parents in order. Every commit git itself
+  reads is answered:
+  - `Person { name, email, date }` is each line as git's own reader splits it, what `git log --date=raw` prints for
+    `%an`, `%ae`, `%ad` (and `%cn`, `%ce`, `%cd`), never rewritten by `.mailmap`. For a well-formed line these are its
+    bytes as stored, so passing them back to the commit write (54) rebuilds the same id. A line git reads leniently
+    is answered as git reads it, never refused: no date is an empty date; a missing space before `<` or after `>`
+    is read past; text after the zone is left out of the date; a line with no `<` is three empty fields. Such a
+    commit cannot be rebuilt by 54 anyway.
+  - `message` is every byte after the headers' blank line, exactly (leading blank lines and trailing spaces kept).
+  - A commit whose `encoding` header names an encoding other than UTF-8 has its message and person lines re-encoded
+    to UTF-8 from it, as `git log --encoding=UTF-8` gives them. Where git cannot convert (an encoding name it does
+    not know), the bytes stay as stored.
+  - A name, email, date or message that is still not UTF-8 is `Failed`; Wuji refuses those too.
+  - An id that names no commit (a tag, a tree) is `Failed`, never peeled.
+
+  Checked on git 2.56 with commits written by `hash-object -t commit --literally`. gitio `git_commit_info.rs`,
+  `commit_info_request.rs`, `person.rs`; the cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`,
+  "The third change"), with the lenient lines above.
 - **40. `commits_between(dir, base: &Revision, tip: &Revision) -> Vec<Revision>`** (R8). The commits `tip` reaches and
   `base` does not, every parent before its children (topological, oldest first). Empty when `base` is or holds
   `tip`. gitio `git_rev_list.rs`.
@@ -140,9 +157,13 @@ Each line: number, method, signature, answer.
 
 ### Trees
 
-- **46. `tree_entry(dir, tree: &Revision, path: &str) -> Option<TreeEntry>`** (R16). The entry at `path` from the
+- **46. `tree_entry(dir, tree: &Revision, path: &Path) -> Option<TreeEntry>`** (R16). The entry at `path` from the
   root of `tree` (a tree or commit id): None when absent. `TreeEntry { id: Revision, kind: RevisionEntryKind }`
-  using the existing kinds (file, link, nested repository) plus folder. A link is not followed. gitio
+  using the existing kinds (file, link, nested repository) plus folder. A link is not followed. Any path a tree can
+  hold can be asked: `path` is bytes on macOS and Linux, so a name that is not UTF-8 is asked as stored (elsewhere a
+  path that is not Unicode is `Failed` before git runs), and a path starting with `-` is asked as it is (section 1,
+  rule 4). An empty path, one ending in `/` or one holding a NUL is still `Failed` before git runs. The cases to
+  test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "The third change"). gitio
   `git_tree_entry_typed.rs`, `git_path_kind.rs`.
 
 ### Hooks, messages, remotes, disk
