@@ -13,7 +13,10 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.2.1" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.3.0" }
+
+The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
+At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
 
 ## Building and testing
 
@@ -21,3 +24,6 @@ Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
 The tests that run git make a throwaway repository in a temporary folder and remove it. `tensile.toml` declares the
 same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
+
+The tests run on macOS and Linux. On Windows the library builds, but its tests are not run there yet, so the cap on
+git processes is untested on Windows.
