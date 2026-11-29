@@ -1,0 +1,292 @@
+# Spec: the questions Code Chi Wuji asks (milestone 1, Wuji step 2)
+
+Owner: Ccvcslib-Designer. Changes to this file are recorded in `docs/adr/`. Build to this text.
+
+Source of the asks: Designer-Mortar's `ccvcslib-questions-from-wuji-2026-11-28.md` (labels R1-R23, W1-W21, section C).
+Today each one is done by mortar's `gitio` crate (`~/devlop/mortar/crates/gitio/src/git_<name>.rs`), named on each
+question so the builder can read how it is done today and borrow its test cases. gitio is not a reference for what
+to build: this spec is. Where this spec is silent, ask Ccvcslib-Designer, who answers in this spec.
+
+The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the existing 30 (`src/vcs.rs`).
+
+## Status of the batches
+
+| Batch | Content | State |
+|---|---|---|
+| 1 | Conventions, reads (questions 31-51) | this file |
+| 2 | Writes except W4 and W20 (questions 52-70) | this file |
+| 3 | The git-process cap, the version floor, W20 (questions 71-73); W4 waits on Bob | this file |
+
+## 1. Conventions every new question keeps
+
+1. **Where it lives.** Each question is a method on `Vcs` with a default body answering `Err(VcsError::Unavailable)`
+   (as questions 10-30 do), and `GitVcs` answers it in its own `git_<name>.rs` file, one public symbol per file,
+   unit tests in a `_tests.rs` sibling, integration tests under `tests/vcs/` against real git.
+2. **Plain values only** (charter, always true 2). Ids are `Revision` (a full object id, sha1 or sha256 length).
+   Refs are `String` full names (`refs/heads/x`). Paths are `PathBuf` or `String` as the existing questions use.
+   New answer types are plain structs or enums of those, one per file.
+3. **Full ids and full ref names.** A revision argument that must be an id is checked with `is_revision_id` before
+   git runs; failing that is `Failed("not a revision id")`. A ref argument must start with `refs/`; it is never looked
+   up as a short name; failing that is `Failed("not a full ref name")` before git runs.
+4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
+   before git runs. Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
+   `GIT_LITERAL_PATHSPECS=1`.
+5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
+   breaking or an answer that cannot be used. Git's own errors (exit 128 for an unknown commit) are `Failed` with the
+   exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
+6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0`, writes no index and no ref.
+7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
+8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
+   for the repository `dir` is in, from any of its working copies.
+
+## 2. Reads already answered (no new question)
+
+| Ask | Answered by | Note |
+|---|---|---|
+| R1 commit a revision expression names, peeled | 1, `resolve_revision` | Already peels with `^{commit}` and answers None for a name starting with `-`. |
+| R13 paths differing between two revisions, renames off | 2, `changed_between` | Already `--no-renames`; a rename is a deletion and an addition. |
+| R16 blob bytes | 14, `stored_contents` | |
+
+## 3. Reads to build
+
+Each line: number, method, signature, answer.
+
+### Refs
+
+- **31. `ref_value(dir, name: &str) -> Option<Revision>`** (R2). The id the full ref `name` points at (a symbolic ref
+  answers its target's id), None when absent. A corrupt ref reads as None (git cannot tell it from absent). gitio
+  `git_read_ref.rs`.
+- **32. `refs_under(dir, prefix: &str) -> Vec<RefValue>`** (R3). Every ref whose full name starts with `prefix`
+  (every ref when empty), in git's order, an annotated tag left unpeeled. `RefValue { name: String, id: Revision }`.
+  A non-empty prefix must start with `refs/`. gitio `git_list_refs.rs`.
+- **33. `is_valid_ref_name(dir, name: &str) -> bool`** (R4). Whether `name` is a well-formed full ref name by git's
+  rules. A malformed name is `Ok(false)`, not an error. Section 1.3 does not apply: a name outside `refs/`, empty,
+  starting with `-`, or holding a NUL is `Ok(false)` with no git run. gitio `git_check_ref_format.rs`.
+
+### Working copies
+
+- **34. `own_store(dir) -> PathBuf`** (R5). The absolute path of `dir`'s working copy's own store folder: the main
+  working copy's `.git`, a linked one's `.git/worktrees/<name>`. The shared store stays question 7. gitio
+  `git_git_dir.rs`.
+- **35. `checked_out(dir) -> CheckedOut`** (R6). `CheckedOut { branch: Option<String>, revision: Option<Revision> }`:
+  the full ref HEAD names (None when detached) and its commit (None when unborn). Read in one git run, so the two
+  stood together (gitio's two runs could disagree; this does not reproduce that). gitio `git_head.rs`.
+- **36. `working_copy_changes(dir) -> WorkingCopyChanges`** (R14). Three lists of paths relative to the working
+  copy's top, each in git's order: `changed` (index or files differ from HEAD; a rename as its old and new path),
+  `untracked` (each file named, not folders), `conflicted`. Ignored files left out; a clean copy gives three empty
+  lists. gitio `git_status_paths.rs`.
+- **37. `partial_paths(dir) -> Vec<PathBuf>`** (R15). The cone folders a partial (sparse) working copy holds, in
+  git's sorted order; an empty cone is an empty list. A copy that is not partial is `Failed`; one whose patterns are
+  not cone mode is `Failed("not cone mode")`. gitio `git_sparse_list.rs`.
+- **38. `sibling_working_copies` gains the branch** (R20). `SiblingWorkingCopy` adds `branch: Option<String>` (the
+  full ref, None when detached or bare). Question 7's method and order stay; this is a field added to its answer.
+
+### Commits and history
+
+- **39. `commit_details(dir, commit: &Revision) -> CommitDetails`** (R7). `CommitDetails { tree: Revision, parents:
+  Vec<Revision>, author: Person, committer: Person, message: String }`, parents in order. `Person { name, email, date }`
+  as raw strings exactly as stored, never rewritten by `.mailmap`, so passing them back to the commit write
+  (batch 2) rebuilds the same id. An id that names no commit is `Failed`. gitio `git_commit_info.rs`, `person.rs`.
+- **40. `commits_between(dir, base: &Revision, tip: &Revision) -> Vec<Revision>`** (R8). The commits `tip` reaches and
+  `base` does not, every parent before its children (topological, oldest first). Empty when `base` is or holds
+  `tip`. gitio `git_rev_list.rs`.
+- **41. `first_parent_line(dir, base: &Revision, tip: &Revision) -> Vec<Revision>`** (R8). The commits on `tip`'s
+  first-parent line that `base` cannot reach, oldest first. Empty when `base` is or holds `tip`. A `base` that is
+  not an ancestor is still an answer. gitio `git_first_parent_list.rs`.
+- **42. `merge_base(dir, a: &Revision, b: &Revision) -> Option<Revision>`** (R9). The best common ancestor of two
+  given ids, None when their histories share none. Question 9's `common_ancestor` stays as it is. gitio
+  `git_merge_base.rs`.
+- **43. `is_ancestor(dir, a: &Revision, b: &Revision) -> bool`** (R10). True when `a` is reachable from `b`,
+  `a == b` included. An unknown commit is `Failed`, never false. gitio `git_is_ancestor.rs`.
+- **44. `change_identity(dir, commit: &Revision) -> Option<String>`** (R11). The stable patch id of `commit`'s change
+  against its first parent (a root against the empty tree). The same change on any base gives the same id; message,
+  author and dates never change it. None when the change is empty. Runs with the user's diff configuration
+  neutralised as gitio does (its tests list the hostile cases). gitio `git_patch_id.rs`.
+- **45. `series_comparison(dir, old: SeriesRange, new: SeriesRange) -> String`** (R12). Git's range-diff of two
+  series as text for a reviewer, no colour, non-UTF-8 bytes as U+FFFD. `SeriesRange { base: Revision, tip:
+  Revision }`; one shared base is the same base in both. gitio `git_range_diff.rs`, `git_range_diff_ranges.rs`.
+
+### Trees
+
+- **46. `tree_entry(dir, tree: &Revision, path: &str) -> Option<TreeEntry>`** (R16). The entry at `path` from the
+  root of `tree` (a tree or commit id): None when absent. `TreeEntry { id: Revision, kind: RevisionEntryKind }`
+  using the existing kinds (file, link, nested repository) plus folder. A link is not followed. gitio
+  `git_tree_entry_typed.rs`, `git_path_kind.rs`.
+
+### Hooks, messages, remotes, disk
+
+- **47. `hooks_folder(dir) -> HooksFolder`** (R17). `HooksFolder { folder: PathBuf, configured: Option<String> }`:
+  the absolute folder git runs this repository's hooks from (the shared store's `hooks` unless `core.hooksPath`
+  sets one; a relative value resolved against the working copy's top, bare: its store), and the `core.hooksPath`
+  value as written, for a caller that refuses a relative one. The refusal stays the caller's. gitio
+  `git_hooks_path.rs`; mortar `crates/land/src/guard/check_hooks_path.rs`.
+- **48. `message_trailers(dir, message: &str) -> Vec<(String, String)>`** (R18). The trailers of `message` in order,
+  folded values unfolded, by git's rules, except that a `---` line does not end the message. Runs no repository
+  read. gitio `git_trailers.rs`.
+- **49. `remote_refs(dir, remote: &str, patterns: &[String]) -> Vec<RefValue>`** and **`remote_push_urls(dir,
+  remote: &str) -> Vec<String>`** (R19). The remote's refs matching the patterns (all for none), as git lists them, `HEAD` included when git lists it; the
+  peeled `^{}` lines of annotated tags are dropped, since they name no ref (tags stay unpeeled, as in 32); the push URLs as git
+  resolves them (a remote with no url answers its own name, so a non-empty list is never "no URLs"). An unknown remote
+  is `Failed`: `remote_push_urls` with git's exit code 2, `remote_refs` with git's exit code 128. A remote name that is empty, starts with `-` or holds a NUL is refused before git
+  runs. `remote_refs` makes a network call and runs with no time limit (`GitLimit::Unlimited`, as questions 19 and 25),
+  with `GIT_TERMINAL_PROMPT=0` so it cannot wait on a prompt; `remote_push_urls` is bounded. gitio
+  `git_ls_remote.rs`, `git_remote_push_urls.rs`.
+- **50. `bytes_only_reached_by(dir, refs: &[String]) -> u64`** (R21). The disk bytes of the objects only `refs`
+  reach, an upper bound exactly as gitio documents it; an empty list is 0 without running git; an unknown ref is
+  `Failed` naming it. gitio `git_disk_usage_only.rs`.
+- **51. `listing_size(dir, listing: Listing) -> u64`** (R22). How many characters a listing would print, counted as
+  read and never held whole: `Listing` is one of `LogWithPatches { revision, paths }`, `Diff { from, to, paths }`,
+  `DiffToWorkingCopy { paths }`, `Status`. Leaves the index byte-identical. gitio `git_output_chars.rs`,
+  `baseline_query.rs`.
+
+R23 (the version and floor) is batch 3.
+
+## 4. What stays out
+
+Wuji's test fixtures keep running git directly to build throwaway repositories: they are test setup, not a tool
+reading version control, so charter "always true" 1 does not reach them.
+
+## 5. Writes (batch 2: W1-W21 except W4 and W20)
+
+Every write follows section 1, and also:
+
+1. **A write touches only what its question names.** A working copy's own index and files are untouched unless the
+   question says so. Object-only writes (marked "objects only") write objects and move no ref.
+2. **Git's own hooks.** A write that makes git run hooks of its own (reference-transaction for a ref move, pre-push
+   for a push) lets git run them: that is git's behaviour, not the library running a program. No write here passes
+   `--no-verify` or clears `core.hooksPath`, unlike questions 22, 29 and 30. The commit checks (W4) and the
+   label hooks read (W20) are batch 3.
+3. **Limits.** A write of objects or refs is bounded. A write of a working copy's files (61-67), the network
+   writes (68, 69) and packing (70) run with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
+   the crate has two modes, bounded and unlimited, and no third. The network writes run with
+   `GIT_TERMINAL_PROMPT=0`.
+4. **Outcomes are enums.** Each named outcome is a variant of one answer enum, one per file.
+
+### Refs
+
+- **52. `move_refs(dir, moves: &[RefMove]) -> MoveRefsOutcome`** (W1). `RefMove { name: String, expected:
+  Expected, new: Option<Revision> }`; `Expected` is `MustNotExist` or `At(Revision)`; `new: None` deletes. All move or
+  none does (one transaction). Answers `Moved`, or `Stale { name }` naming the first ref, in the order given, that was
+  not at its expected value, with nothing moved. gitio `git_update_refs.rs`, `update_refs_stdin.rs`,
+  `classify_update_refs.rs`.
+- **53. `put_on_branch(dir, branch: &str) -> ()`** (W2). Points `dir`'s working copy's HEAD at the existing full ref
+  `branch`; files and index untouched. A ref that does not exist is `Failed` before anything moves. mortar
+  `crates/folders/src/make/attach_head_request.rs`.
+
+### Commits and trees (objects only)
+
+- **54. `commit_tree(dir, tree: &Revision, parents: &[Revision], message: &str, author: Option<Person>, committer:
+  Option<Person>) -> Revision`** (W3). The new commit; parents in order; no hook, no ref moved. `Person` is question
+  39's: a date passed back exactly as read keeps the id. An absent person is git's configured identity. gitio
+  `git_commit_tree.rs`, `commit_tree_request.rs`, `person.rs`.
+- **55. `merge_trees(dir, ours: &Revision, theirs: &Revision, base: Option<Revision>, attributes_from: &Revision) ->
+  MergeOutcome`** (W5). `Clean { tree }` or `Conflicted { tree, paths }`. Merge attributes are read from
+  `attributes_from`, so `merge=union` is honoured from the right commit. A conflicted path may be absent from the
+  tree (rename/rename). Without `base`, git's own merge base. gitio `git_merge_tree.rs`, `read_merge_tree.rs`.
+- **56. `replay_onto(dir, base: &Revision, tip_ref: &str, onto: &Revision, attributes_from: &Revision) ->
+  ReplayOutcome`** (W6). Replays `base..tip_ref` onto `onto`; answers `Moves(Vec<RefMove>)`, ready for question 52, or
+  `Conflicted`. Writes commits, moves no ref. **`can_replay(dir) -> bool`** answers whether this git can (the floor
+  itself is batch 3). gitio `git_replay.rs`, `read_replay.rs`, `git_replay_available.rs`.
+- **57. `files_as_tree(dir, base: &Revision, excludes: &[String]) -> Revision`** (W7). Every file in `dir`'s working
+  copy (dir must be its top) as a tree, starting from `base` so paths outside a partial copy's cone stay, minus the
+  literal `excludes`. The index is untouched. gitio `git_snapshot_tree.rs`, `snapshot_tree_requests.rs`.
+- **58. `index_as_tree(dir) -> IndexTreeOutcome`** (W8). `Tree(Revision)`, or `Unmerged(Vec<String>)` when the index
+  cannot be written as one tree. Works on a copy; the real index is not changed. gitio `git_index_tree.rs`.
+- **59. `tree_with_paths(dir, base: &Revision, from: &Revision, paths: &[String]) -> TreeWithPathsOutcome`** (W9).
+  `Tree(Revision)`: `base`'s tree with each path taking its entry from `from`, a path `from` lacks removed; or
+  `Refused(TreeWithPathsRefusal)` with gitio's five refusals (Unusable, NotAsStored, Overlap, FolderInFrom,
+  FolderInBase), each before anything runs. A temporary index, removed on every return. Empty `paths` answers base's
+  tree. gitio `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
+- **60. `message_with_trailers(dir, message: &str, trailers: &[(String, String)]) -> String`** (W21). Text in, text
+  out, by git's trailer rules; no repository write. gitio `git_with_trailers.rs`.
+
+### Working copies
+
+- **61. `set_index(dir, tree: &Revision) -> ()`** (W10). Sets `dir`'s index to `tree`, files untouched; a partial
+  copy keeps its skip-worktree bits; a repeat is safe. gitio `git_set_index.rs`, `sparse_reapply_requests.rs`.
+- **62. `move_working_copy(dir, from: &Revision, to: &Revision) -> MoveOutcome`** (W11). Moves index and files from
+  tree `from` to tree `to`, keeping local edits to paths the move leaves alone. `Moved`, or `Refused(paths in the
+  way)` with nothing changed. HEAD never moves. gitio `git_folder_move.rs`, `read_folder_move.rs`.
+- **63. `write_paths_from(dir, tree: &Revision, paths: &[String]) -> ()`** (W12). Writes the named paths from `tree`
+  into `dir`'s index and files, over local edits. gitio `git_write_blob_paths.rs`.
+- **64. `make_empty_working_copy(dir, into: &Path, revision: &Revision, branch: Option<&str>) -> ()`** (W13). A new
+  working copy at `into` (must not exist, its parent must) at `revision`, on a new branch `branch` (a full ref) or
+  detached, with no files written so its paths can be chosen first (66). gitio `git_worktree_add.rs`.
+- **65. `fill_working_copy(dir) -> ()`** (W14). Writes every file of `dir`'s checked-out revision, whatever its
+  partial settings. gitio `git_worktree_fill.rs`.
+- **66. `choose_paths(dir, paths: &[String]) -> ()`** and **`add_paths(dir, paths: &[String]) -> ()`** (W15). Sets
+  (cone mode) or extends the folders a partial copy holds, and writes them. An empty path or one with a line break is
+  `Failed` before anything runs. gitio `git_sparse_set.rs`, `git_sparse_add.rs`.
+- **67. `remove_working_copy(dir, copy: &Path, even_with_changes: bool) -> ()`** (W16). Removes a working copy and
+  its folder. gitio `git_worktree_remove.rs`.
+
+### Remotes and the store
+
+- **68. `fetch_ref(dir, remote: &str, remote_ref: &str, local_ref: &str) -> FetchOutcome`** (W17). Forced fetch of
+  one remote ref into one local ref. `Fetched`, or `MissingSource` with the local ref untouched. Remote name rules
+  as question 49. gitio `git_fetch_ref.rs`, `classify_fetch_ref.rs`.
+- **69. `push_refs(dir, remote: &str, pushes: &[RefPush]) -> Vec<PushOutcome>`** (W18). `RefPush { local:
+  Option<Revision>, remote_ref: String, check: PushCheck }` (`local: None` deletes); `PushCheck` is
+  `FastForwardOnly`, `MustNotExist` or `At(Revision)`. One outcome per push, in order: `Pushed`, `UpToDate`, or
+  `Refused(PushRefusal)` where `PushRefusal` is `Stale`, `NotFastForward`, `HookDeclined` or `Other(String)` verbatim.
+  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. gitio
+  `git_push.rs`, `read_push.rs`, `push_lease.rs`, `push_refusal.rs`.
+- **70. `pack_store(dir) -> ()`** (W19). Runs git's gc maintenance; `Ok` also when another run holds the lock
+  (git skips quietly). gitio `git_maintenance.rs`.
+
+Questions 52, 53 and 69 gain an optional operation label in batch 3 (W20); build them so a later added argument
+or setter is the only change.
+
+## 6. The cap on git processes (batch 3; Bob, plan line 36)
+
+At most `min(available CPUs, 8)` git processes started by ccvcslib run at once on the machine, for the user
+running them. It applies to every git the library starts, every question, bounded or not.
+
+1. **Slots are lock files.** The slots are files `slot-0` .. `slot-<N-1>` in one folder,
+   `<std::env::temp_dir()>/ccvcslib-git-slots/`, made on first use. A process takes a slot by holding an exclusive
+   lock on one of those files (`std::fs::File::try_lock`, and `lock` to wait), for exactly as long as the git it
+   started runs (until it is waited for, killed or its output fully read). The operating system drops the lock when
+   the holder exits, so a crash or a kill leaks no slot. No new dependency.
+2. **Taking a slot.** Try each slot once without waiting, starting at a slot chosen from the process id, so callers
+   spread out. If all are held, wait on one slot (the one chosen) until it frees. N is read once per process.
+3. **Calls from inside git do not take a slot.** The library sets `CCVCSLIB_IN_GIT=1` in the environment of every git
+   it starts. A process that finds `CCVCSLIB_IN_GIT` in its own environment starts its git without a slot. Hooks
+   inherit it, so a guard hook's own questions never wait on the slots their parent write holds, and no deadlock is
+   possible. The name does not start with `GIT_`, so the hook scrub (`git_env_removes`) keeps it.
+4. **The wait is not a stall.** The stuck and total limits (`git_limit_bounds`) start when git starts, after the slot
+   is taken.
+5. **A slot folder that cannot be used** (not creatable, not lockable) is not a failure: the call runs without a
+   slot. The cap protects the machine; it must never be why a question gets no answer.
+6. **Same on macOS, Linux and Windows** (charter, always true 3): `File::lock` is advisory `flock` on Unix and
+   `LockFileEx` on Windows; both are dropped on exit.
+7. **No override.** No environment variable or setting changes N. A test that needs to see the cap counts held
+   slots by trying the lock files.
+
+The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.89); `Cargo.toml` states
+`rust-version = "1.89"`.
+
+## 7. The version floor (batch 3)
+
+- **71. `system_version(dir) -> SystemVersion`** (R23). `SystemVersion { found: String, meets_write_floor: bool }`:
+  the version git reports (`2.46.0`, vendor suffixes kept in `found`, ignored in the comparison), and whether it is
+  at least the write floor, **2.46.0**. Reads (31-51) need no floor. Writes 55, 56 and the label reaching
+  reference-transaction hooks (73) need it: 2.43 for merge attributes from a commit, 2.44 for replay with them,
+  2.46.0 for git sending a symbolic-ref write to the reference-transaction hook. A version string that cannot be read
+  is `Failed`. A write does not check the floor itself; the caller asks 71 once. gitio `version_floor.rs`,
+  `version_require_floor.rs`.
+
+## 8. The operation label (batch 3, W20)
+
+- **72. `OperationLabel { name: String, value: String }`.** One environment variable the library sets on the git a
+  write starts, so the hooks git runs during it can read it. Questions 52, 53 and 69 take `label: Option<&OperationLabel>`
+  as their last argument.
+- **73. Which names are allowed.** `name` is 1 to 64 characters of `A-Z`, `0-9` and `_`, starting with a letter, and
+  does not start with `GIT_` or `CCVCSLIB_`, and is not one of `PATH`, `HOME`, `IFS`, `SHELL`, `ENV`, `BASH_ENV`,
+  `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH` or any name starting with `LD_` or
+  `DYLD_`. `value` holds no NUL and no line break. Anything else is `Failed("label not allowed")` before git runs.
+  Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one.
+
+## 9. Commit checks (W4)
+
+Waits on Bob's answer to CCV-WUJI-HOOKS (whether the charter lets the library run git's commit hooks). Not to be
+built until this section is written.
