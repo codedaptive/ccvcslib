@@ -7,7 +7,7 @@
 /// overlap, a folder in `from`, a folder in `base`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TreeWithPathsRefusal {
-    /// `path` is empty, holds a NUL or starts with `-`.
+    /// `path` is empty or holds a NUL.
     Unusable { path: String },
     /// `path` is not written as a tree stores it: a leading or trailing `/`, or an empty, `.` or `..` part.
     NotAsStored { path: String },

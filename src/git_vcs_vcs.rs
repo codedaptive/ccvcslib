@@ -522,8 +522,8 @@ impl Vcs for GitVcs {
         git_tree_with_paths(self.policy, dir, base, from, paths)
     }
 
-    /// `git_move_working_copy`: two tree checks and `read-tree -m -u`; when git refuses, three reads list every path
-    /// in the way.
+    /// `git_move_working_copy`: two tree checks, a refresh, a dry-run check and `read-tree -m -u`; when git refuses,
+    /// three reads list every path in the way.
     fn move_working_copy(&self, dir: &Path, from: &Revision, to: &Revision) -> Result<MoveOutcome, VcsError> {
         git_move_working_copy(self.policy, dir, from, to)
     }
@@ -538,7 +538,7 @@ impl Vcs for GitVcs {
         git_message_with_trailers(self.policy, message, trailers)
     }
 
-    /// `git_set_index`: the tree check, `read-tree -m`, the sparse setting read and, on a partial copy, reapply.
+    /// `git_set_index`: the tree check, `read-tree --reset`, the sparse setting read and, on a partial copy, reapply.
     fn set_index(&self, dir: &Path, tree: &Revision) -> Result<(), VcsError> {
         git_set_index(self.policy, dir, tree)
     }

@@ -296,6 +296,32 @@ fn index_as_tree_with_missing_index_is_empty() {
 }
 
 #[test]
+fn tree_with_paths_adds_and_removes_a_leading_dash_path() {
+    let tmp = TempDir::new("tree-dash-path");
+    let repo = init_repo(&tmp.join("repo"));
+    let without = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    fs::write(repo.join("-x"), "dash contents\n").unwrap();
+    let with = Revision(commit_all(&repo, "with dash path"));
+    let mut failed = Vec::new();
+    for (label, base, from, expected) in [
+        ("add", &without, &with, "-x"),
+        ("remove", &with, &without, ""),
+    ] {
+        let row = std::panic::catch_unwind(|| {
+            let answer = GitVcs::default().tree_with_paths(&repo, base, from, &["-x".into()]);
+            assert!(matches!(answer, Ok(TreeWithPathsOutcome::Tree(_))), "{label}: {answer:?}");
+            let Ok(TreeWithPathsOutcome::Tree(tree)) = answer else { unreachable!() };
+            assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0, "--", "-x"]), expected, "{label}");
+            if label == "add" {
+                assert_eq!(git_out(&repo, &["show", &format!("{}:-x", tree.0)]), "dash contents");
+            }
+        });
+        if row.is_err() { failed.push(label); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[test]
 fn tree_with_paths_selects_literal_entries_and_refuses_invalid_paths() {
     let tmp = TempDir::new("tree-paths");
     let repo = init_repo(&tmp.join("repo"));

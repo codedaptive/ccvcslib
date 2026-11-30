@@ -11,9 +11,10 @@
 //! read-tree, and in a working copy the config read and sparse-checkout reapply only on a partial copy, then the
 //! pre-commit and commit-msg hook runs, then commit-tree; none on a refusal before any run), `index_as_tree`, up to four (rev-parse for the index path, write-tree, and only
 //! when write-tree fails rev-parse --show-toplevel and ls-files), `tree_with_paths`, up to five (up to two ls-tree
-//! reads, read-tree, update-index, write-tree; none on a refusal), `set_index`, up to four (cat-file, read-tree -m,
-//! the config read and sparse-checkout reapply only on a partial copy), `move_working_copy`, three when it moves (two
-//! cat-file tree checks, read-tree -m -u) and six on a refusal (plus diff, diff-index and ls-files),
+//! reads, read-tree, update-index, write-tree; none on a refusal), `set_index`, up to four (cat-file,
+//! read-tree --reset, the config read and sparse-checkout reapply only on a partial copy), `move_working_copy`, five
+//! when it moves (two cat-file tree checks, update-index --refresh, the read-tree -n dry-run check, read-tree -m -u),
+//! seven when the check refuses and eight when the move refuses (each refusal adds diff, diff-index and ls-files),
 //! `write_paths_from`, three (cat-file, ls-tree, restore; the cat-file alone with no paths, cat-file and ls-tree when
 //! a path is missing), `make_empty_working_copy` one,
 //! `fill_working_copy` two (read-tree --reset, checkout-index), `choose_paths` up to three (sparse-checkout set,
