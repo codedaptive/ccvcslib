@@ -16,8 +16,9 @@ use std::path::Path;
 
 /// Sets the index `env` names (a `GIT_INDEX_FILE` in it), else `dir`'s own, to `tree`, its files untouched; a repeat
 /// gives the same index. Before anything is written, `git_check_tree` refuses a `tree` that is not the full id of a
-/// tree. Then `read-tree -m --end-of-options <tree>`, a one-tree merge: unlike a plain `read-tree`, it keeps the stat
-/// data and skip-worktree bits of entries that match. Then
+/// tree. Then `read-tree --reset --end-of-options <tree>`, no `-u`: it never looks at the files, so local edits never
+/// stop it and an unmerged index is set too, and unlike a plain `read-tree` it keeps the stat data and skip-worktree
+/// bit of each entry `tree` leaves unchanged. Then
 /// `git -c diff.autoRefreshIndex=false config --type=bool --get core.sparseCheckout` says whether the copy is partial
 /// ("true"; exit 1, git's answer for a key that is not set, is not partial; any other failure is `reply_error`'s), and
 /// only a partial copy gets `sparse-checkout reapply`, which marks the paths outside its cone skip-worktree again (on a
@@ -35,7 +36,7 @@ pub(crate) fn git_set_index_file(
     let run = |args: &[&str]| {
         git_run_with_input(dir, &[config, args].concat(), policy, env, None, GitLimit::Unlimited)
     };
-    reply_bytes(run(&["read-tree", "-m", "--end-of-options", &tree.0]))?;
+    reply_bytes(run(&["read-tree", "--reset", "--end-of-options", &tree.0]))?;
     let read = [GIT_READ_CONFIG.as_slice(), &["config", "--type=bool", "--get", "core.sparseCheckout"]].concat();
     let partial = match run(&read) {
         GitReply::Ok(out) => String::from_utf8_lossy(&out).trim() == "true",

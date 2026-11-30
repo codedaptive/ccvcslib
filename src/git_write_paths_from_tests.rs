@@ -11,7 +11,6 @@ fn git_write_paths_from_refuses_before_any_run() {
         ("abc123", vec!["file"], "not a revision id"),
         ("abc123", vec![], "not a revision id"),
         (full.as_str(), vec!["file", ""], "not a usable path: \"\""),
-        (full.as_str(), vec!["-p"], "not a usable path: \"-p\""),
         (full.as_str(), vec!["a\0b"], "not a usable path: \"a\\0b\""),
     ] {
         let paths: Vec<String> = paths.into_iter().map(String::from).collect();

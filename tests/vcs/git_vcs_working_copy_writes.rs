@@ -62,6 +62,71 @@ fn set_index_replaces_index_preserves_files_and_sparse_state() {
 }
 
 #[test]
+fn set_index_reset_preserves_unstaged_edit_in_full_copy() {
+    let tmp = TempDir::new("set-index-edit");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::write(repo.join("README.md"), "version one\n").unwrap();
+    let target = tree(&repo, &commit_all(&repo, "version one"));
+    fs::write(repo.join("README.md"), "version two\n").unwrap();
+    commit_all(&repo, "version two");
+    fs::write(repo.join("README.md"), "local edit\n").unwrap();
+
+    assert_eq!(GitVcs::default().set_index(&repo, &target), Ok(()));
+    assert_eq!(git_out(&repo, &["write-tree"]), target.0);
+    assert_eq!(fs::read(repo.join("README.md")).unwrap(), b"local edit\n");
+}
+
+#[test]
+fn set_index_reset_preserves_unstaged_edit_and_cone() {
+    let tmp = TempDir::new("set-index-sparse-edit");
+    let repo = init_repo(&tmp.join("repo"));
+    let target = tree(&repo, &add_cone_files(&repo).0);
+    fs::write(repo.join("d/file"), "new d contents\n").unwrap();
+    fs::write(repo.join("e/file"), "new e contents\n").unwrap();
+    commit_all(&repo, "new cone files");
+    git(&repo, &["sparse-checkout", "set", "--cone", "d"]);
+    fs::write(repo.join("d/file"), "local edit\n").unwrap();
+
+    assert_eq!(GitVcs::default().set_index(&repo, &target), Ok(()));
+    assert_eq!(git_out(&repo, &["write-tree"]), target.0);
+    assert_eq!(git_out(&repo, &["ls-files", "-t", "d/file"]), "H d/file");
+    assert_eq!(git_out(&repo, &["ls-files", "-t", "e/file"]), "S e/file");
+    assert!(!repo.join("e/file").exists());
+    assert_eq!(fs::read(repo.join("d/file")).unwrap(), b"local edit\n");
+}
+
+#[test]
+fn set_index_reset_resolves_unmerged_index_without_touching_file() {
+    let tmp = TempDir::new("set-index-unmerged");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::write(repo.join("README.md"), "base\n").unwrap();
+    let base = commit_all(&repo, "base");
+    git(&repo, &["checkout", "-b", "other"]);
+    fs::write(repo.join("README.md"), "theirs\n").unwrap();
+    commit_all(&repo, "theirs");
+    git(&repo, &["checkout", "--detach", &base]);
+    fs::write(repo.join("README.md"), "ours\n").unwrap();
+    let target = tree(&repo, &commit_all(&repo, "ours"));
+    let merge = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "--no-edit", "other"])
+        .current_dir(&repo)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_COMMON_DIR")
+        .output().unwrap();
+    assert_eq!(merge.status.code(), Some(1));
+    assert_eq!(git_out(&repo, &["ls-files", "-u"]).lines().count(), 3);
+    let markers = fs::read(repo.join("README.md")).unwrap();
+    assert!(markers.windows(7).any(|part| part == b"<<<<<<<"));
+
+    assert_eq!(GitVcs::default().set_index(&repo, &target), Ok(()));
+    assert_eq!(git_out(&repo, &["ls-files", "-u"]), "");
+    assert_eq!(git_out(&repo, &["write-tree"]), target.0);
+    assert_eq!(fs::read(repo.join("README.md")).unwrap(), markers);
+}
+
+#[test]
 fn move_working_copy_moves_or_reports_every_blocker() {
     for case in ["moved", "two blockers", "staged change to a path the move deletes", "subfolder", "unstaged and staged blockers", "deleted and untracked"] {
         let tmp = TempDir::new("move-working-copy");
@@ -124,6 +189,94 @@ fn move_working_copy_moves_or_reports_every_blocker() {
         }
         assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), from_commit, "{case}");
     }
+}
+
+#[test]
+fn move_working_copy_refuses_untracked_in_and_outside_cone() {
+    let mut failed = Vec::new();
+    for path in ["a/new.txt", "b/new.txt"] {
+        let row = std::panic::catch_unwind(|| {
+            let tmp = TempDir::new("move-sparse-untracked");
+            let repo = init_repo(&tmp.join("repo"));
+            fs::create_dir_all(repo.join("a")).unwrap();
+            fs::write(repo.join("a/keep"), "keep\n").unwrap();
+            let head = commit_all(&repo, "from");
+            let from = tree(&repo, &head);
+            fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+            fs::write(repo.join(path), "tree value\n").unwrap();
+            let to = tree(&repo, &commit_all(&repo, "to"));
+            git(&repo, &["reset", "--hard", &head]);
+            git(&repo, &["sparse-checkout", "set", "--cone", "a"]);
+            fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+            fs::write(repo.join(path), "untracked value\n").unwrap();
+            let index = git_out(&repo, &["ls-files", "-s"]);
+            let outcome = GitVcs::default().move_working_copy(&repo, &from, &to);
+            assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head, "{path}");
+            assert_eq!(outcome, Ok(MoveOutcome::Refused { paths: vec![path.into()] }), "{path}");
+            assert_eq!(fs::read(repo.join(path)).unwrap(), b"untracked value\n", "{path}");
+            assert_eq!(git_out(&repo, &["ls-files", "-s"]), index, "{path}");
+        });
+        if row.is_err() { failed.push(path); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[test]
+fn move_working_copy_refreshes_a_touched_tracked_file() {
+    let tmp = TempDir::new("move-touched");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir_all(repo.join("a")).unwrap();
+    fs::write(repo.join("a/x"), "before\n").unwrap();
+    let head = commit_all(&repo, "from");
+    let from = tree(&repo, &head);
+    fs::write(repo.join("a/x"), "after\n").unwrap();
+    let to = tree(&repo, &commit_all(&repo, "to"));
+    git(&repo, &["reset", "--hard", &head]);
+    fs::File::open(repo.join("a/x")).unwrap().set_times(
+        fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(4_070_908_800)),
+    ).unwrap();
+    let outcome = GitVcs::default().move_working_copy(&repo, &from, &to);
+    assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
+    assert_eq!(outcome, Ok(MoveOutcome::Moved));
+    assert_eq!(git_out(&repo, &["write-tree"]), to.0);
+}
+
+#[test]
+fn move_working_copy_overwrites_an_ignored_file() {
+    let tmp = TempDir::new("move-ignored");
+    let repo = init_repo(&tmp.join("repo"));
+    let head = git_out(&repo, &["rev-parse", "HEAD"]);
+    let from = tree(&repo, &head);
+    fs::write(repo.join("new.txt"), "tree value\n").unwrap();
+    let to = tree(&repo, &commit_all(&repo, "to"));
+    git(&repo, &["reset", "--hard", &head]);
+    fs::write(repo.join(".git/info/exclude"), "new.txt\n").unwrap();
+    fs::write(repo.join("new.txt"), "ignored value\n").unwrap();
+    let outcome = GitVcs::default().move_working_copy(&repo, &from, &to);
+    assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
+    assert_eq!(outcome, Ok(MoveOutcome::Moved));
+    assert_eq!(fs::read(repo.join("new.txt")).unwrap(), b"tree value\n");
+    assert_eq!(git_out(&repo, &["write-tree"]), to.0);
+}
+
+#[test]
+fn write_paths_from_writes_leading_dash_paths() {
+    let tmp = TempDir::new("write-dash-paths");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir_all(repo.join("a")).unwrap();
+    for (path, contents) in [("-x", "root tree\n"), ("a/-y", "nested tree\n")] {
+        fs::write(repo.join(path), contents).unwrap();
+    }
+    let source = tree(&repo, &commit_all(&repo, "source"));
+    for path in ["-x", "a/-y"] { fs::write(repo.join(path), "later\n").unwrap(); }
+    let head = commit_all(&repo, "later");
+    let result = GitVcs::default().write_paths_from(&repo, &source, &["-x".into(), "a/-y".into()]);
+    assert_eq!(result, Ok(()));
+    for (path, contents) in [("-x", "root tree\n"), ("a/-y", "nested tree\n")] {
+        assert_eq!(fs::read_to_string(repo.join(path)).unwrap(), contents, "{path}");
+        assert_eq!(git_out(&repo, &["show", &format!(":{path}")]), contents.trim_end(), "{path}");
+    }
+    assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
 }
 
 #[test]

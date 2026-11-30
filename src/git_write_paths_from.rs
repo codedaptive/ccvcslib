@@ -12,19 +12,20 @@ use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
 /// Writes each of `paths` from `tree` into `dir`'s index and files, over local edits, and removes no file. Before any
-/// run, the first path that is empty, starts with `-` or holds a NUL is Failed naming it; then `git_check_tree` refuses
-/// a `tree` that is not the full id of a tree. No paths is Ok with no further run. Then, before anything is written,
+/// run, the first path that is empty or holds a NUL is Failed naming it; then `git_check_tree` refuses a `tree` that
+/// is not the full id of a tree. No paths is Ok with no further run. Then, before anything is written,
 /// `refuse_missing` checks every path; the first `tree` lacks is Failed `not in tree: <path>`. Then one run,
 /// `restore --overlay --source=<tree> --staged --worktree -- <paths...>`: `--overlay` is what keeps the files `tree`
 /// lacks (restore's default is no-overlay). `GIT_LITERAL_PATHSPECS=1` makes each path name only itself (`a*` is not a
-/// pattern). All runs have `GIT_ENV_STORED` and no time limit.
+/// pattern), and after `--` a path starting with `-` is written as it is. All runs have `GIT_ENV_STORED` and no time
+/// limit.
 pub(crate) fn git_write_paths_from(
     policy: GitEnvPolicy,
     dir: &Path,
     tree: &Revision,
     paths: &[String],
 ) -> Result<(), VcsError> {
-    if let Some(path) = paths.iter().find(|path| path.is_empty() || path.starts_with('-') || path.contains('\0')) {
+    if let Some(path) = paths.iter().find(|path| path.is_empty() || path.contains('\0')) {
         return Err(VcsError::Failed(format!("not a usable path: {path:?}").into()));
     }
     git_check_tree(policy, dir, tree)?;

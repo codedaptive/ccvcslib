@@ -1,4 +1,4 @@
-//! `read_move_refusal`: the path git names when `read-tree -m -u` refuses to move a working copy.
+//! `read_move_refusal`: the path git names when `read-tree -m -u`, or its dry run, refuses to move a working copy.
 
 /// The line shapes of `read-tree -m -u <from> <to>`'s refusal that name a path in the way, as prefix and suffix
 /// around the path (git 2.56, `LC_ALL=C`, which `git_env_sets` gives every git call): a tracked file changed against the index, an index

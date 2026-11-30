@@ -15,11 +15,15 @@ use std::path::Path;
 
 /// Moves `dir`'s working copy's index and files from tree `from` to tree `to`, keeping local edits to paths the move
 /// leaves alone; HEAD never moves. Before anything else: `git_check_tree` on `from`, then on `to` (Failed("not a
-/// revision id") before any run, Failed("not a tree id") for an id of anything but a tree). Then one run, the gate
-/// and the move together: `read-tree -m -u --end-of-options <from> <to>` with `GIT_ENV_STORED` and no time limit.
-/// Exit 0 is Moved. A refusal (exit 128) whose stderr `read_move_refusal` reads a path from changes nothing and is
-/// Refused with every path in the way (`git_move_refusal_paths`): git stops at the first blocker, so its refusal is
-/// only the gate. Any other failure is `reply_error`'s. Three runs when Moved, six when Refused.
+/// revision id") before any run, Failed("not a tree id") for an id of anything but a tree). Then three runs in `dir`,
+/// each with `GIT_ENV_STORED` and no time limit. The refresh, `update-index -q --unmerged --refresh`, writes only the
+/// index's stat data, so a file only touched (same bytes, new mtime) is not taken for a local edit; its failure is
+/// `reply_error`'s. The check, `read-tree --no-sparse-checkout -n -m -u --end-of-options <from> <to>`, is a dry run
+/// with git's plain check whatever the partial settings: in a partial copy the move alone only warns about an
+/// untracked, not ignored file at a path it adds in the cone and writes over it, and leaves one outside the cone;
+/// the check refuses such a file in either place. The move is `read-tree -m -u --end-of-options <from> <to>`; exit 0
+/// is Moved. A refusal of the check or the move is `read_tree`'s. Five runs when Moved; when Refused,
+/// seven (refused by the check) or eight (by the move).
 pub(crate) fn git_move_working_copy(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -28,7 +32,28 @@ pub(crate) fn git_move_working_copy(
 ) -> Result<MoveOutcome, VcsError> {
     git_check_tree(policy, dir, from)?;
     git_check_tree(policy, dir, to)?;
-    let args = ["read-tree", "-m", "-u", "--end-of-options", &from.0, &to.0];
+    let refresh = ["update-index", "-q", "--unmerged", "--refresh"];
+    match git_run_with_input(dir, &refresh, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited) {
+        GitReply::Ok(_) => {}
+        failed => return Err(reply_error(failed)),
+    }
+    match read_tree(policy, dir, from, to, &["--no-sparse-checkout", "-n", "-m", "-u"])? {
+        MoveOutcome::Moved => read_tree(policy, dir, from, to, &["-m", "-u"]),
+        refused => Ok(refused),
+    }
+}
+
+/// One `read-tree <flags> --end-of-options <from> <to>` run in `dir`. Exit 0 is Moved. A refusal (exit 128) whose
+/// stderr `read_move_refusal` reads a path from is Refused with every path in the way (`git_move_refusal_paths`, three
+/// reads): git stops at the first blocker, so its refusal names only that one. Any other failure is `reply_error`'s.
+fn read_tree(
+    policy: GitEnvPolicy,
+    dir: &Path,
+    from: &Revision,
+    to: &Revision,
+    flags: &[&str],
+) -> Result<MoveOutcome, VcsError> {
+    let args = [["read-tree"].as_slice(), flags, &["--end-of-options", &from.0, &to.0]].concat();
     let reply = git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
     if let GitReply::Exit { status: Some(128), stderr } = &reply {
         if let Some(named) = read_move_refusal(stderr) {

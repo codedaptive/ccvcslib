@@ -624,9 +624,10 @@ pub trait Vcs {
     }
 
     /// 59. `base`'s tree with each of `paths` taking its entry from `from`, a path `from` lacks removed, written as
-    /// Tree; no `paths` answers `base`'s tree. Refused, with nothing written, for the first path that is unusable or
-    /// not as a tree stores it, else the first overlapping another, else the first that is a folder in `from`, else
-    /// the first absent from `from` and a folder in `base`. A `base` or `from` not 40 or 64 hex digits is Failed("not a revision id") before anything runs. Works
+    /// Tree; no `paths` answers `base`'s tree. Refused, with nothing written, for the first path that is unusable
+    /// (empty or holding a NUL) or not as a tree stores it, else the first overlapping another, else the first that is
+    /// a folder in `from`, else the first absent from `from` and a folder in `base`; a path starting with `-` is taken
+    /// as it is. A `base` or `from` not 40 or 64 hex digits is Failed("not a revision id") before anything runs. Works
     /// on a temporary index removed on every return; the working copy's index and files are untouched. A system that
     /// cannot answer keeps this default, Unavailable.
     fn tree_with_paths(
@@ -653,9 +654,10 @@ pub trait Vcs {
     }
 
     /// 61. Sets `dir`'s working copy's index to `tree`, its files untouched; a partial copy keeps its skip-worktree
-    /// bits, and a repeat is safe. A `tree` not 40 or 64 hex digits is Failed("not a revision id") before anything
-    /// runs, and one that is not a tree's id Failed ("not a tree id" for another object, git's words for an unknown id)
-    /// before anything is written. A system that cannot answer keeps this default, Unavailable.
+    /// bits, and a repeat is safe. Local edits to the files never stop it, and an unmerged index is set to `tree` too.
+    /// A `tree` not 40 or 64 hex digits is Failed("not a revision id") before anything runs, and one that is not a
+    /// tree's id Failed ("not a tree id" for another object, git's words for an unknown id) before anything is written.
+    /// A system that cannot answer keeps this default, Unavailable.
     fn set_index(&self, _dir: &Path, _tree: &Revision) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -669,11 +671,12 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
-    /// 63. Writes each of `paths` from `tree` into `dir`'s working copy's index and files, over local edits, and removes
-    /// no file; a path `tree` lacks is Failed `not in tree: <path>` before anything is written. A path that is empty,
-    /// starts with `-` or holds NUL is Failed before anything runs (it is refused first); then a `tree` not 40 or 64 hex digits is Failed("not a revision id") before
-    /// anything runs, and one that is not a tree's id Failed ("not a tree id" for another object, git's words for an
-    /// unknown id) before anything is written. A system that cannot answer keeps this default, Unavailable.
+    /// 63. Writes each of `paths` from `tree` into `dir`'s working copy's index and files, over local edits, and
+    /// removes no file; a path `tree` lacks is Failed `not in tree: <path>` before anything is written. A path that is
+    /// empty or holds NUL is Failed before anything runs (it is refused first); then a `tree` not 40 or 64 hex digits
+    /// is Failed("not a revision id") before anything runs, and one that is not a tree's id Failed ("not a tree id"
+    /// for another object, git's words for an unknown id) before anything is written. A path starting with `-` is
+    /// written as it is. A system that cannot answer keeps this default, Unavailable.
     fn write_paths_from(&self, _dir: &Path, _tree: &Revision, _paths: &[String]) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
