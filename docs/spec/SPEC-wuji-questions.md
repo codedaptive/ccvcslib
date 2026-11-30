@@ -17,7 +17,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 2 | Writes except W4 and W20 (questions 52-70) | this file |
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
-| 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63) | this file |
+| 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -32,7 +32,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `is_revision_id`, which accepts shorter ids; this rule is for questions 31 and later.) A ref argument must start with `refs/`; it is never looked
    up as a short name; failing that is `Failed("not a full ref name")` before git runs.
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
-   before git runs. Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
+   before git runs, except the paths of questions 46, 59 and 63 and the excludes of question 57, which are taken as
+   they are (below). Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
    `GIT_LITERAL_PATHSPECS=1`. Two runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
    question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
@@ -315,7 +316,21 @@ Every write follows section 1, and also:
 ### Working copies
 
 - **61. `set_index(dir, tree: &Revision) -> ()`** (W10). Sets `dir`'s index to `tree`, files untouched; a partial
-  copy keeps its skip-worktree bits; a repeat is safe. gitio `git_set_index.rs`, `sparse_reapply_requests.rs`.
+  copy keeps its skip-worktree bits; a repeat is safe. Local edits to the files never stop it, and an unmerged index
+  is set to `tree` too. The read is `read-tree --reset --end-of-options <tree>`, with no `-u`. It never looks at the
+  files, and it keeps the stat data and skip-worktree bit of each entry `tree` leaves unchanged. Then, in a partial
+  copy, `sparse-checkout reapply` marks the other paths outside the cone skip-worktree.
+
+  Checked on git 2.56, with an unstaged edit to a file that `tree` changes:
+  - `read-tree -m` refused it: `Entry '<p>' not uptodate. Cannot merge.`
+  - `--reset` set the index and left the edit in the file. Only that file was stat-dirty after it.
+  - A plain `read-tree` (no `-m`) also set the index, but left every file stat-dirty.
+  - On an unmerged index, `-m` refused (`You need to resolve your current index first`), and `--reset` set it.
+  - In a cone partial copy, after `--reset` and the reapply, an added path outside the cone was skip-worktree, and
+    no file was written.
+
+  The cases to test include Designer-Mortar's (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 3), with an unmerged
+  index. gitio `git_set_index.rs`, `sparse_reapply_requests.rs`.
 - **62. `move_working_copy(dir, from: &Revision, to: &Revision) -> MoveOutcome`** (W11). Moves index and files from
   tree `from` to tree `to`, keeping local edits to paths the move leaves alone. `Moved`, or `Refused(paths in the
   way)` with nothing changed. HEAD never moves. Three runs in `dir`, each with no time limit:
@@ -482,7 +497,10 @@ making the commit. It replaces the plain `git commit` this section first had.
      every return) is set to `tree` as question 61 sets an index: a `tree` that is not a tree's id is `Failed` before
      anything is written; then the read, and in a partial copy (`core.sparseCheckout` true) `sparse-checkout
      reapply`, so the paths outside the cone are skip-worktree, with a sparse index or without, and a hook's `git
-     status` shows none of them deleted. A bare repository gets the read only. `dir`'s own index and files are not
+     status` shows none of them deleted. A bare repository gets a plain `read-tree --end-of-options <tree>` only:
+     `--reset` and `-m` each need a working copy (on git 2.56, in a bare repository, each exited 128 with `this
+     operation must be run in a work tree`), and a fresh private index has no stat data to keep. `dir`'s own index
+     and files are not
      written: checked on git 2.56, the reapply against a private index changed neither, and left an out-of-cone file
      present on disk where it was.
   3. **pre-commit:** `git hook run --ignore-missing pre-commit` in `dir`, with `GIT_INDEX_FILE` naming the private
