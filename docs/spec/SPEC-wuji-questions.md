@@ -17,6 +17,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 2 | Writes except W4 and W20 (questions 52-70) | this file |
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
+| 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -35,8 +36,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `GIT_LITERAL_PATHSPECS=1`. Two runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
    question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
-   Question 46 takes a path starting with `-` as it is: its path goes after `--` with `GIT_LITERAL_PATHSPECS=1`,
-   where git reads it as a path whatever its first character, and a file named `-x` is one git stores. Question 57
+   Questions 46, 59 and 63 take a path starting with `-` as it is: their paths go after `--` with
+   `GIT_LITERAL_PATHSPECS=1` (and question 59's also on stdin to `update-index --index-info`), where git reads each as
+   a path whatever its first character, and a file named `-x` is one git stores. Question 57
    takes an exclude starting with `-` as it is: each exclude goes after `--` inside a `:(exclude,glob)` pathspec, so
    the argument git reads starts with `:`.
 5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
@@ -301,7 +303,11 @@ Every write follows section 1, and also:
   `Refused(TreeWithPathsRefusal)` with gitio's five refusals (Unusable, NotAsStored, Overlap, FolderInFrom,
   FolderInBase), each before anything runs, and no others. A path that is a file in `from` while `base` holds files
   under it is none of the five: git refuses the index write, and the answer is `Failed` with git's message. A
-  temporary index, removed on every return. Empty `paths` answers base's tree. gitio `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
+  temporary index, removed on every return. Empty `paths` answers base's tree. Unusable is a path that is empty or
+  holds a NUL; a path starting with `-` is taken as it is (section 1, rule 4). Checked on git 2.56: `-x` and `a/-y`
+  are read by `ls-tree` after `--` and written or removed through `update-index -z --index-info` as paths. The cases
+  to test include Designer-Mortar's (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 2). gitio
+  `git_tree_with_paths_typed.rs`, `tree_with_paths_refusal.rs`.
 - **60. `message_with_trailers(dir, message: &str, trailers: &[(String, String)]) -> String`** (W21). Text in, text
   out, by git's trailer rules; no repository write, and no configuration read, as question 48. With no trailers git
   still runs and the answer is the message as git formats it. gitio `git_with_trailers.rs`.
@@ -312,10 +318,39 @@ Every write follows section 1, and also:
   copy keeps its skip-worktree bits; a repeat is safe. gitio `git_set_index.rs`, `sparse_reapply_requests.rs`.
 - **62. `move_working_copy(dir, from: &Revision, to: &Revision) -> MoveOutcome`** (W11). Moves index and files from
   tree `from` to tree `to`, keeping local edits to paths the move leaves alone. `Moved`, or `Refused(paths in the
-  way)` with nothing changed. HEAD never moves. gitio `git_folder_move.rs`, `read_folder_move.rs`.
+  way)` with nothing changed. HEAD never moves. Three runs in `dir`, each with no time limit:
+  1. **The refresh:** `update-index -q --unmerged --refresh`. It writes only the index's stat data, which records no
+     change, so a file only touched (same bytes, new mtime) is not taken for a local edit. `--unmerged` keeps it at
+     exit 0 on an unmerged index, which the check then reports.
+  2. **The check:** `read-tree --no-sparse-checkout -n -m -u --end-of-options <from> <to>`, a dry run that writes
+     neither the index nor a file, with git's plain check whatever the partial settings. Its refusal is `Refused` with
+     every path in the way, and the move does not run.
+  3. **The move:** `read-tree -m -u --end-of-options <from> <to>`. A refusal here is `Refused` as the check's is.
+
+  Why the check: in a partial copy, git's move only warns about an untracked, not ignored file at a path it adds in
+  the cone, then exits 0 having written over it. With the check, an untracked, not ignored file at a path the move
+  adds is in the way, in the cone or outside it (where the move itself would have left it). An ignored file at such
+  a path is written over, as git does. A path outside the cone that the move changes, with no file on disk, is not in
+  the way. Checked on git 2.56:
+  - The cone holds `a`, and `a/new.txt` is untracked and not on the move's `from`:
+    - The move alone printed `error: Path 'a/new.txt' already present; will not overwrite with sparse update.`,
+      exited 0 and wrote over the file.
+    - The check exited 128 with `error: Untracked working tree file 'a/new.txt' would be overwritten by merge.`
+  - The same file at `b/new.txt`, outside the cone: the check exited 128 naming it, and the move alone left it.
+  - A tracked file only touched: the check and the move each exited 128 with `Entry '<p>' not uptodate`. After the
+    refresh, the check passed.
+  - An ignored file at an added path: the check passed and the move wrote over it.
+  - A path outside the cone that the move changes: the check passed.
+
+  The cases to test are Designer-Mortar's (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 1). gitio
+  `git_folder_move.rs`, `folder_move_requests.rs`, `read_folder_move.rs`.
 - **63. `write_paths_from(dir, tree: &Revision, paths: &[String]) -> ()`** (W12). Writes the named paths from `tree`
   into `dir`'s index and files, over local edits. A path `tree` lacks is `Failed` naming it, and then nothing is
-  written: the question writes what the tree holds and never removes a file. gitio `git_write_blob_paths.rs`.
+  written: the question writes what the tree holds and never removes a file. An empty path, or one holding a NUL, is
+  `Failed` before anything runs. A path starting with `-` is written as it is (section 1, rule 4). Checked on git 2.56:
+  `ls-tree` and `restore --overlay --source=<tree> --staged --worktree` after `--` wrote `-x` and `a/-y` to the files
+  and the index as the tree has them. The cases to test include Designer-Mortar's
+  (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 2). gitio `git_write_blob_paths.rs`.
 - **64. `make_empty_working_copy(dir, into: &Path, revision: &Revision, branch: Option<&str>) -> ()`** (W13). A new
   working copy at `into` (must not exist, its parent must) at `revision`, on a new branch `branch` (a full ref
   starting with `refs/heads/`; anything else is `Failed` before anything runs) or detached, with no files written so
