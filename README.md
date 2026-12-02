@@ -1,14 +1,15 @@
 <div align="center">
 
-# ccvcslib
+# Code Chi VCS library (ccvcslib)
 
 ### One Rust library for the questions a tool asks of version control.
 
 </div>
 
 Tools that read git each end up with their own copy of the command lines, the output parsing and the platform
-differences. ccvcslib keeps them in one place. It is one Rust library through which a tool asks its questions of version
-control and makes its low-level changes to it. Git is the only system behind it today.
+differences. The Code Chi VCS library, ccvcslib, keeps them in one place. It is the one Rust library through which
+every Code Chi tool asks its questions of version control and makes its low-level changes to it. Git is the only
+system behind it today.
 
 [![release](https://img.shields.io/github/v/release/codedaptive/ccvcslib?label=release&color=success)](https://github.com/codedaptive/ccvcslib/releases)
 ![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)
