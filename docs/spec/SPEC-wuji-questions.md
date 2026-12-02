@@ -18,6 +18,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
+| 6 | Milestone 4 (Bob 2026-12-02, v0.4.2): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -48,7 +49,15 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`, and
    writes no index and no ref. Both settings are needed: git rewrites the index for a diff against the working copy
    even with optional locks off, unless `diff.autoRefreshIndex` is false.
+   Every read, questions 1 to 30's reads included (all but 19, 22, 23, 24, 25, 29 and 30), also runs with
+   `GIT_NO_LAZY_FETCH=1`, so in a partial clone it never fetches an object from the promisor remote: an object the
+   clone lacks is answered as one with no object (git's error is `Failed`; for question 14, an id with no object). The
+   exception is question 49's `remote_refs`, which asks the network by design. Writes do not set it: a write that
+   checks files out may need the blobs a partial clone fetches. Checked on git 2.56, in a `blob:none` clone:
+   `cat-file --batch` printed `<id> missing` for an absent blob and fetched nothing; without the variable it fetched it.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
+   Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many bytes it reads is the
+   caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
    for the repository `dir` is in, from any of its working copies. The exception is questions 48 and 60, which read
    no configuration: they run `git interpret-trailers` in an empty temporary folder, removed on every return, with
@@ -286,15 +295,26 @@ Every write follows section 1, and also:
 
   Each exclude is literal: no character in it is a pattern, `*`, `?`, `[` and `\` included. An exclude with an
   empty, `.` or `..` part, a leading or trailing `/`, or a NUL is `Failed("not a usable exclude: ...")`
-  before git runs. The index is untouched. Checked on git 2.56: on a temporary index read from `base`, `add -A -- .`
-  with `:(exclude,glob)**/<folder>/**` for each folder and `:(exclude,glob)\<path>` for each path, takes exactly
-  this, and hashes nothing under an exclude (section 1, rule 4: no `GIT_LITERAL_PATHSPECS` on this run). Each `\`,
-  `*`, `?` and `[` in a folder is escaped with a `\`. In a path, the leading `\` is the escape of its first
-  character, whatever that character is, so a first `\`, `*`, `?` or `[` is escaped once, not twice; each one after
-  the first is escaped with a `\`. An exclude starting with `-` is taken as it is (section 1, rule 4); checked on
+  before git runs. On Windows an exclude holding a `\` is `Failed("not a usable exclude: ...")` too: Git for Windows
+  reads every `\` in a pathspec as a folder separator, so no pattern can name one, and no file name there holds one.
+  The index is untouched. Checked on git 2.56: on a temporary index read from `base`, `add -A -- .` with
+  `:(exclude,glob)**/<folder>/**` for each folder and `:(exclude,glob)<path>` for each path, takes exactly this, and
+  hashes nothing under an exclude (section 1, rule 4: no `GIT_LITERAL_PATHSPECS` on this run). The pattern holds no
+  `\` as an escape, on any system: each `*`, `?` and `[` is written as a one-character bracket class, `[*]`, `[?]`
+  and `[[]`, which matches only itself; a `\` (not on Windows) is `[\\]`; every other character, `/` included, is
+  written as it is. In a path, the first character that is not `!` or `^` is written as a bracket class too
+  (`[c]`; `[]]` for a `]`), once, so the pattern has no literal prefix left and git matches it against the whole
+  path only, never as a leading folder; `!` and `^` are never bracketed, since `[!` and `[^` open a negated class.
+  Checked on 2.56: `[x]` left out the top file `x` and kept `x/y`; `a[*]b` left out `a*b` and kept `axb`;
+  `**/b[[]1]/**` left out `b[1]/f` and `c/b[1]/f` and kept `b1`; `**/w[\\]z/**` left out `w\z/f`; `big[]]` left out
+  `big]`; `![x]` left out `!x`. Two edges git's matching gives, taken as they are: a path holding only `!`, `^` and
+  `/` has nothing to bracket, so it is written as it is and also leaves out what is under a folder of that name; and
+  git compares a pattern's own text with each path before matching it, so a path whose name is the pattern text
+  itself (a top file named `[x]` beside `Path("x")`) is left out too. An exclude starting with `-` is taken as it is (section 1, rule 4); checked on
   2.56, `Folder("-out")` left out `-out/x` and `a/-out/y`, and `Path("-big.bin")` left out the top `-big.bin` only,
   keeping `b/-big.bin`. The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "The second
-  change"), with an exclude of each kind starting with `-`. gitio `git_snapshot_tree.rs`,
+  change"), with an exclude of each kind starting with `-`, and on macOS, Linux and Windows an exclude of each kind
+  holding `*`, `?`, `[`, `]`, a first `!`, and a `\` (left out on unix, `Failed` on Windows). gitio `git_snapshot_tree.rs`,
   `snapshot_tree_requests.rs`; Wuji's excludes, mortar `crates/snapshot/src/snapshot_excludes.rs` and
   `literal_exclude.rs`.
 - **58. `index_as_tree(dir) -> IndexTreeOutcome`** (W8). `Tree(Revision)`, or `Unmerged(Vec<String>)` when the index
@@ -542,3 +562,21 @@ making the commit. It replaces the plain `git commit` this section first had.
 - **`commit_index` (question 30) loses its switch.** `CommitHooks` goes, and `commit_index(dir, name, email,
   message)` is question 30 as it was before question 74 (Tao's baseline: `--no-verify` and `core.hooksPath` emptied,
   so no hook runs). A plain `git commit` with the repository's hooks is not built: a commit with hooks asks 74.
+
+## 10. Index entries (Jin, milestone 4)
+
+Asked by Orc-Jin (codeteam-jj #23190): jin's runners run their own `git ls-files -s` for each index entry's mode and
+object id, which question 15's `TrackedEntry` does not answer. A new question, so `TrackedEntry` keeps its fields.
+
+- **75. `index_entries(dir) -> Vec<IndexEntry>`**. Every entry of the index of `dir`'s working copy, whatever folder
+  of it `dir` is, in the index's order, each as git records it: an unmerged path gives one entry per stage it has.
+  `IndexEntry { path: PathBuf, kind: RevisionEntryKind, id: Revision, stage: u8 }`: `path` relative to the top of the
+  working copy, on unix the bytes git printed as they are (as question 15's); `kind` from the entry's mode as question
+  15 reads it (100644 `File`, 100755 `ExecutableFile`, 120000 `Link`, 160000 `NestedRepository`; any other mode is
+  `Failed`); `id` the object the entry records; `stage` 0 for a merged path, 1 to 3 for an unmerged path's base, ours
+  and theirs. A read: section 1's rules 6, 7 and 9 hold. A partial copy's entries outside its cone are listed, a
+  sparse index expanded as git does for `ls-files` without `--sparse`. One run, `ls-files -s -z --full-name`, from
+  the top of the working copy. Checked on git 2.56: a conflicted path printed stages 1, 2 and 3 beside a merged
+  path's stage 0, each as `<mode> <id> <stage>\t<path>`.
+  - Tests: a file, an executable file, a link and a nested repository, each with its id; a conflicted path's three
+    stages; a partial copy's paths outside its cone; a path with a newline (unix); `dir` a folder below the top.
