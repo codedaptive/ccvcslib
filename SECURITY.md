@@ -29,8 +29,7 @@ asked about. If you find a way to break that trust, please report it privately.
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Use GitHub's "Report a vulnerability" form on this repository's Security tab. Please
-include:
+**Do not open a public issue.** Email <security@codedaptive.com>. Please include:
 
 - the part affected (the question or type),
 - the tag or commit,
