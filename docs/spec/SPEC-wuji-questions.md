@@ -18,7 +18,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
-| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13) | this file |
+| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13), atomic push, blobs and trees from bytes, signatures (14) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -35,9 +35,11 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
    before git runs, except the paths of questions 46, 59 and 63 and the excludes of question 57, which are taken as
    they are (below). Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
-   `GIT_LITERAL_PATHSPECS=1`. Two runs go without that variable: question 57's add, whose excludes need pathspec
+   `GIT_LITERAL_PATHSPECS=1`. These runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
    question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
+   Question 75's `ls-files` (and question 15's) also runs without it: its one pathspec is the library's own `:/`, the
+   top of the working copy, which is magic, and it passes git no caller path.
    Questions 46, 59 and 63 take a path starting with `-` as it is: their paths go after `--` with
    `GIT_LITERAL_PATHSPECS=1` (and question 59's also on stdin to `update-index --index-info`), where git reads each as
    a path whatever its first character, and a file named `-x` is one git stores. Question 57
@@ -55,6 +57,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    exception is question 49's `remote_refs`, which asks the network by design. Writes do not set it: a write that
    checks files out may need the blobs a partial clone fetches. Checked on git 2.56, in a `blob:none` clone:
    `cat-file --batch` printed `<id> missing` for an absent blob and fetched nothing; without the variable it fetched it.
+   A write's own reads inside it do not set it either; `GitVcs::release_tags` may set it or not (its `ls-remote`
+   fetches no object either way). Git before 2.44 ignores the variable, so there a read in a partial clone may still
+   fetch: reads keep no version floor, and none is added for this, since refusing a read on older git would stop
+   every caller that never uses a partial clone.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
    Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many bytes it reads is the
    caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
@@ -299,22 +305,23 @@ Every write follows section 1, and also:
   reads every `\` in a pathspec as a folder separator, so no pattern can name one, and no file name there holds one.
   The index is untouched. Checked on git 2.56: on a temporary index read from `base`, `add -A -- .` with
   `:(exclude,glob)**/<folder>/**` for each folder and `:(exclude,glob)<path>` for each path, takes exactly this, and
-  hashes nothing under an exclude (section 1, rule 4: no `GIT_LITERAL_PATHSPECS` on this run). The pattern holds no
-  `\` as an escape, on any system: each `*`, `?` and `[` is written as a one-character bracket class, `[*]`, `[?]`
+  hashes nothing under an exclude (section 1, rule 4: no `GIT_LITERAL_PATHSPECS` on this run). Outside a bracket class
+  the pattern holds no `\`, on any system: each `*`, `?` and `[` is written as a one-character bracket class, `[*]`, `[?]`
   and `[[]`, which matches only itself; a `\` (not on Windows) is `[\\]`; every other character, `/` included, is
-  written as it is. In a path, the first character that is not `!` or `^` is written as a bracket class too
+  written as it is. In a path, the first character that is not `!`, `^` or `/` is written as a bracket class too
   (`[c]`; `[]]` for a `]`), once, so the pattern has no literal prefix left and git matches it against the whole
-  path only, never as a leading folder; `!` and `^` are never bracketed, since `[!` and `[^` open a negated class.
+  path only, never as a leading folder; `!` and `^` are never bracketed, since `[!` and `[^` open a negated class, nor is `/`,
+  which no bracket class matches in a path (so `Path("!/x")` is `!/[x]`).
   Checked on 2.56: `[x]` left out the top file `x` and kept `x/y`; `a[*]b` left out `a*b` and kept `axb`;
-  `**/b[[]1]/**` left out `b[1]/f` and `c/b[1]/f` and kept `b1`; `**/w[\\]z/**` left out `w\z/f`; `big[]]` left out
-  `big]`; `![x]` left out `!x`. Two edges git's matching gives, taken as they are: a path holding only `!`, `^` and
+  `**/b[[]1]/**` left out `b[1]/f` and `c/b[1]/f` and kept `b1`; `**/w[\\]z/**` left out `w\z/f`; `[b]ig]` left out
+  `big]` and kept `bigx`; `![x]` left out `!x`. Two edges git's matching gives, taken as they are: a path holding only `!`, `^` and
   `/` has nothing to bracket, so it is written as it is and also leaves out what is under a folder of that name; and
   git compares a pattern's own text with each path before matching it, so a path whose name is the pattern text
   itself (a top file named `[x]` beside `Path("x")`) is left out too. An exclude starting with `-` is taken as it is (section 1, rule 4); checked on
   2.56, `Folder("-out")` left out `-out/x` and `a/-out/y`, and `Path("-big.bin")` left out the top `-big.bin` only,
   keeping `b/-big.bin`. The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "The second
   change"), with an exclude of each kind starting with `-`, and on macOS, Linux and Windows an exclude of each kind
-  holding `*`, `?`, `[`, `]`, a first `!`, and a `\` (left out on unix, `Failed` on Windows). gitio `git_snapshot_tree.rs`,
+  holding `*`, `?`, `[`, `]`, a first `!`, `Path("!/x")`, and a `\` (left out on unix, `Failed` on Windows). gitio `git_snapshot_tree.rs`,
   `snapshot_tree_requests.rs`; Wuji's excludes, mortar `crates/snapshot/src/snapshot_excludes.rs` and
   `literal_exclude.rs`.
 - **58. `index_as_tree(dir) -> IndexTreeOutcome`** (W8). `Tree(Revision)`, or `Unmerged(Vec<String>)` when the index
@@ -470,7 +477,11 @@ gits that hook's questions start (3 below); they are counted as one.
    macOS and Linux each slot file, for a try or for the wait, is opened without following a link (`O_NOFOLLOW`) and
    then checked on its open handle (`File::metadata`), so the file checked is the file locked: it is the user's own
    only when it is a regular file owned by the user, open to no one else, with one link. An inherited token naming a
-   file outside the user's slot folder is not used. The cap must never be why a question gets no answer.
+   file outside the user's slot folder is not used, and the process holds one in-process place, as for a nested file
+   it cannot use. A git that holds an in-process place, not a file, gets `CCVCSLIB_GIT_SLOT=in-process`: a process
+   that finds that value holds one in-process place for each git it starts (and passes the same value on), so its
+   hook's questions run one at a time per process, wait on nothing the parent holds, and never take a slot of the N
+   or N places of their own. The cap must never be why a question gets no answer.
 6. **Same on macOS, Linux and Windows** (charter, always true 3): `File::try_lock` is advisory `flock` on Unix and
    `LockFileEx` on Windows; both are dropped on exit.
 7. **No override.** No environment variable or setting changes N. A test that needs to see the cap counts held
@@ -621,8 +632,20 @@ Every call can be given a deadline and a cancellation handle; past either, it st
 - **When it passes, or the handle is cancelled.** The wait for a slot ends; a running git is stopped and waited for:
   on macOS and Linux it is sent `SIGTERM` first, so git removes its own lock files (`index.lock`, a ref's `.lock`) as
   it does on that signal, and is killed if it still runs one second later; on Windows it is killed. Its slot is
-  freed and the call's temporary files and indexes are removed, as on every return. The answer is
-  `Err(VcsError::Stopped(Stop))`, a new variant, never `Unavailable` or `Failed`. A call checks the deadline and the
+  freed and the call's temporary files and indexes, with their lock files, are removed, as on every return. The answer
+  is `Err(VcsError::Stopped { stop: Stop, locks_left: Vec<PathBuf> })`, a new variant, never `Unavailable` or
+  `Failed`.
+- **Lock files a stopped git leaves in the caller's repository.** A killed git (on Windows always, on macOS and Linux
+  when `SIGTERM` was not enough) can leave its `.lock` files, and the next write to that file then fails. Before
+  each git run that can write the caller's repository, the library notes which of that run's lock paths exist: the
+  `.lock` of each index it writes (`index.lock` of `dir`'s own), of each ref it moves or creates (loose ref, `HEAD`,
+  `packed-refs`) and of `shallow` for a fetch. After a stopped run is waited for, each of those lock paths that is
+  present now and was absent before the run started is the stopped git's: git makes a lock file only when none
+  exists and keeps it until it renames or removes it, and while ours held it no other git could make it. Such a lock
+  is removed only when its file was last written no earlier than the run started and no later than the stop (by
+  its modified time), which a lock taken after ours had finished with that path would fail; one that fails, or
+  cannot be removed, is not touched and is named in `locks_left`, absolute paths, so the caller can act. Locks of a
+  run that was not stopped are git's own, never touched. A remote's locks (a push) are the remote's. A call checks the deadline and the
   handle at least every 50 ms while it waits or runs.
 - **What a stopped write leaves.** What git had written before the stop stays (objects, a ref already moved, files
   already written, a push the remote already took); the answer says only that the call was stopped, so the caller
@@ -631,13 +654,15 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   is stopped, its hook is git's to stop.
 - **Tests.** A deadline that passes while waiting for a slot (all N held): `DeadlinePassed`, no git started; one that
   passes while a git runs (a slow hook or a blocked read): `DeadlinePassed`, the git gone, its slot free, no lock file
-  left on macOS and Linux; a handle cancelled from another thread: `Cancelled`; a network call against a remote that
+  left on macOS and Linux; on Windows a write killed while it holds `index.lock`: the lock removed and the next
+  write succeeds, `locks_left` empty; a lock present before the run: kept and not named; a handle cancelled from another thread: `Cancelled`; a network call against a remote that
   never answers: `DeadlinePassed`; `CallControl::default()` answers as `GitVcs` does.
 
 ## 12. Capability traits (Bob, 2026-12-02)
 
 `Vcs` keeps every method and stays what `GitVcs` implements, so every caller that names `Vcs` builds unchanged. Five
-capability traits each declare part of its methods, with the same signatures and docs, and every `Vcs` is each of
+capability traits each declare part of its methods, with the same signatures and docs, each with the default body
+`Err(VcsError::Unavailable)` that `Vcs`'s has (section 1, rule 1), so a double writes only the methods its test asks, and every `Vcs` is each of
 them (a blanket `impl<T: Vcs + ?Sized> VcsReads for T`, and so on, each method calling `Vcs`'s), so `Vcs` is their
 union. A caller that needs one capability bounds on that trait (`fn f(vcs: &impl VcsReads)`), and a test double
 implements only the capability its code uses; a double's own `impl VcsReads for Double` builds beside the blanket impl,
@@ -645,7 +670,7 @@ as `Double` is not a `Vcs` (checked with rustc 1.95 across two crates). A caller
 trait into scope together where it calls a method on a concrete `GitVcs`: both name the method, and rustc asks which.
 
 The split, by question:
-- **`VcsRemotes`:** `remote_refs`, `remote_push_urls` (49), `fetch_ref` (68), `push_refs` (69).
+- **`VcsRemotes`:** `remote_refs`, `remote_push_urls` (49), `fetch_ref` (68), `push_refs` (69), `push_refs_atomic` (69a).
 - **`VcsHooks`:** `hooks_folder` (47), `commit_with_hooks` (74).
 - **`VcsWorkingCopies`:** making and changing working copies: `make_working_copy_at` (19), `make_repository` (22),
   `copy_repository_at` (25), `set_index` (61), `move_working_copy` (62), `write_paths_from` (63),
@@ -653,9 +678,9 @@ The split, by question:
   (67).
 - **`VcsWrites`:** objects, refs and the index: `record_nested_repository` (23), `track_paths_with_kinds` (24),
   `stage_all` (29), `commit_index` (30), `move_refs` (52), `put_on_branch` (53), `commit_tree` (54), `merge_trees`
-  (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70).
+  (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77).
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
-  `message_with_trailers` (60), `system_version` (71) and `index_entries` (75).
+  `message_with_trailers` (60), `system_version` (71), `index_entries` (75) and `commit_signature` (78).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -666,3 +691,47 @@ gammaAI's WSL Ubuntu, each with its own git (2.56.1 on gammaAI). The README name
 whole suite has passed there at the tagged commit, and names the run; until then it says the system is not yet
 tested. A test that cannot hold on a system (a `\` in a file name on Windows, a link where links are off) is written
 for the systems it holds on, with the reason in the test, and the README says which.
+
+## 14. All-or-none push, blobs and trees from bytes, signatures (milestone 4; creator #555, 2026-12-02)
+
+Asked by Orc-Mortar (codeteam-jj #23402, #23434; Wuji's publish and evidence record) and Orc-Tao (codeteam-jj #23416;
+Tao's approvals by signature), through creator acting for Bob. Each is a new method, so no signature changes.
+
+- **69a. `push_refs_atomic(dir, remote: &str, pushes: &[RefPush]) -> Vec<PushOutcome>`** (`VcsRemotes`). Question 69
+  with all its rules, checks, refusals before git runs and outcomes, made as one all-or-none push (`git push
+  --atomic`): either every ref moves, or none does. When any push is refused, each push git did not refuse for its
+  own reason is `Refused(Other("atomic push failed"))`, git's words verbatim, and the remote holds what it held. A
+  remote that cannot push atomically is `Failed` with git's message, and nothing is pushed ref by ref. Checked on
+  git 2.56: with one stale lease of two, git printed `[rejected] (stale info)` for that ref and `[rejected] (atomic
+  push failed)` for the other, exited 1, and the remote kept both; with both leases good both moved; against a
+  remote with `receive.advertiseAtomic false` it exited 128 with `fatal: the receiving end does not support --atomic
+  push`. Tests: those three, and a delete under `At` beside a move.
+- **76. `write_blob(dir, bytes: &[u8]) -> Revision`** (`VcsWrites`). Stores `bytes` as a blob in `dir`'s repository,
+  exactly as given, no filter, attribute or line-ending conversion, and answers its id (`git hash-object -w
+  --no-filters --stdin`, the bytes on stdin). Empty bytes store the empty blob. Bounded, as question 54. Tests: bytes
+  with a NUL, CR LF and no final line feed read back the same through question 14.
+- **77. `tree_of_entries(dir, entries: &[TreeEntryAt]) -> Revision`** (`VcsWrites`). Writes the tree holding exactly
+  `entries`, folders made from the paths' parts, and answers its id. `TreeEntryAt { path: String, kind:
+  RevisionEntryKind, id: Revision }`; `kind` is `File`, `ExecutableFile`, `Link` or `NestedRepository` (`Folder` is
+  `Failed`), and `id` a full id (section 1, rule 3). Refused before git runs, `Failed("not a usable entry: ...")`: a
+  path that is empty, holds a NUL, has a leading or trailing `/` or an empty, `.` or `..` part; a path given twice;
+  a path that is also a folder of another entry. A path starting with `-` is taken as it is (it goes on stdin). No
+  entries answer the empty tree. Made as question 59 makes its trees: a temporary index (absolute path, removed on
+  every return), `update-index -z --index-info` with the entries on stdin, then `write-tree`; `dir`'s own index is
+  not touched. An `id` the store lacks is `Failed` with git's message (`write-tree` refuses it). Checked on 2.56:
+  `mktree` refuses a path with a `/`, so it is not used. Tests: Wuji's record (`evidence.json` and an attachment
+  under a folder), each kind, each refusal, an absent blob.
+- **78. `commit_signature(dir, commit: &Revision) -> CommitSignature`** (`VcsReads`). The verdict git gives
+  `commit`'s signature, by the repository's own settings (`gpg.program`, `gpg.ssh.allowedSignersFile` and the rest):
+  `CommitSignature { verdict: SignatureVerdict, signer: Option<String>, key: Option<String> }`, read from `git log -1
+  --no-walk --format=%G?%x00%GS%x00%GK --end-of-options <commit>` (an empty field is None). `SignatureVerdict` is
+  `Good` (`G`), `Bad` (`B`), `GoodUnknownValidity` (`U`), `GoodExpiredSignature` (`X`), `GoodExpiredKey` (`Y`),
+  `GoodRevokedKey` (`R`), `CannotCheck(String)` (`E`, with git's stderr) or `Unsigned` (`N`). Git prints `N` also
+  for a signed commit it cannot check (checked on 2.56: an ssh-signed commit with no allowed-signers file gave `N`
+  and `error: gpg.ssh.allowedSignersFile needs to be configured and exist for ssh signature verification`), so
+  `N` is `Unsigned` only when the commit holds no `gpgsig` or `gpgsig-sha256` header (as question 39 reads the
+  headers); otherwise it is `CannotCheck` with git's stderr. A read (section 1, rules 6, 7 and 9): it answers for
+  the stored commit; bounded. An unknown commit is `Failed`. Checked on 2.56: with the allowed-signers file, `G`,
+  the signer's principal and the key's `SHA256:` fingerprint. Tests: unsigned; ssh-signed and allowed (`Good`);
+  ssh-signed with no allowed-signers file (`CannotCheck`); signed by a key not allowed; a commit whose bytes were
+  changed after signing (`Bad`).
