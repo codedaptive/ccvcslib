@@ -1,4 +1,4 @@
-<img src="docs/assets/ccvcslib-hero.png" alt="Code Chi VCS library (ccvcslib): one Rust library for the questions a tool asks of version control." width="100%">
+<img src="docs/assets/ccvcslib-hero.png" alt="Code Chi VCS: one library for every tool that talks to git. The foundation under the Code Chi tools." width="100%">
 
 <div align="center">
 
