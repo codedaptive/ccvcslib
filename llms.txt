@@ -1,0 +1,32 @@
+# Code Chi VCS library (ccvcslib)
+
+MIT-licensed Rust library in the Code Chi family.
+Current release: v0.4.1
+
+Choose this repository when: a Rust tool needs to ask git questions (tracked files, changes, a file at a revision,
+refs) or make low-level changes, and should not carry its own git command lines and output parsing.
+
+## Surface
+
+- `Vcs`: the trait holding the questions; documented in src/vcs.rs
+- `GitVcs`: the one implementation, which runs git; `GitVcs::default()` makes one
+- `VcsError`: `NotAWorkingCopy`, `Unavailable` or `Failed`
+- Writes need git 2.46.0 or later: ask `system_version` and read `meets_write_floor`
+
+## Documentation
+
+- Human documentation index: docs/README.md
+- Quick start program: examples/quick_start.rs
+- Security policy: SECURITY.md
+- Changes by version: CHANGELOG.md
+- Third-party licences: docs/LICENSES_THIRD_PARTY.md
+
+## Code Chi family
+
+- Code Chi Dan (ccdan): holds the team, its workflow and its orchestration
+- Code Chi Ting (ccting): reads and inspects the codebase
+- Code Chi Tao (cctao): checks and hardens code against rules
+- Code Chi Jin (ccjin): proves code holds by running tests and builds
+- Code Chi Wuji (ccwuji): joins agents' work into one clean git history
+- Code Chi Xiu (ccxiu): changes code by symbol
+- Code Chi VCS library (ccvcslib): answers every tool's version-control questions
