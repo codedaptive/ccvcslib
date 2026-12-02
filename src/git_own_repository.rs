@@ -5,12 +5,12 @@ use super::gitdir_target::gitdir_target;
 use std::fs;
 use std::path::Path;
 
-/// The fork's `classifyGitDir` (4fdda779 src/extraction/index.ts:903-924), from the file system alone. A `.git` folder
-/// is `Embedded`. A `.git` pointer file is `OtherWorkingCopy` when its target points into some repository's
-/// `.git/worktrees/<name>` or a submodule's `.git/modules/<module>/worktrees/<name>` (either separator), and
-/// `Embedded` otherwise (a submodule checkout). A pointer that is not valid UTF-8 is decoded lossily, as the fork's
-/// `readFileSync(…, 'utf8')` does (one U+FFFD per maximal invalid subpart), and parsed on; an unreadable file is
-/// `Embedded`. `None` when `.git` is missing or neither a folder nor a file. Symbolic links are followed.
+/// Read from the file system alone. A `.git` folder is `Embedded`. A `.git` pointer file is `OtherWorkingCopy` when
+/// its target points into some repository's `.git/worktrees/<name>` or a submodule's
+/// `.git/modules/<module>/worktrees/<name>` (either separator), and `Embedded` otherwise (a submodule checkout). A
+/// pointer that is not valid UTF-8 is decoded lossily (one U+FFFD per maximal invalid subpart), and parsed on; an
+/// unreadable file is `Embedded`. `None` when `.git` is missing or neither a folder nor a file. Symbolic links are
+/// followed.
 pub(crate) fn git_own_repository(dir: &Path) -> OwnRepository {
     let git = dir.join(".git");
     let Ok(metadata) = fs::metadata(&git) else {
@@ -29,8 +29,7 @@ pub(crate) fn git_own_repository(dir: &Path) -> OwnRepository {
     }
 }
 
-/// The fork's `(^|[\\/])\.git[\\/](modules[\\/][^\\/]+[\\/])?worktrees[\\/]`: a `.git` path segment followed by
-/// `worktrees`, or by `modules`, one module name and `worktrees`.
+/// A `.git` path segment followed by `worktrees`, or by `modules`, one module name and `worktrees`.
 fn points_into_worktrees(target: &str) -> bool {
     let segments: Vec<&str> = target.split(['/', '\\']).collect();
     // `worktrees` must be followed by a separator, so it is never the last segment.

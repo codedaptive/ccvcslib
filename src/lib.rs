@@ -1,25 +1,55 @@
-//! ccvcslib, the Code Chi VCS library, copied from Tessera's crates/vcs at eb05b2ae2: a leaf crate that answers the
-//! questions Code Chi tools ask the version control system. It holds the trait `Vcs` (methods answering its
-//! questions, in neutral words) and its one implementation, `GitVcs`, whose methods each make at most three git calls
-//! but `track_paths_with_kinds`, which makes four (add, the folder's prefix, the listing, the index write: the write
-//! reads its paths from the top of the working copy, so it needs the prefix, and the listing takes no pathspec file),
-//! bounded but for the build id's two reads and the copies and writes, which have no time limit (among them
-//! `track_paths_with_kinds`' add, listing and index write; its prefix read stays bounded; `git_run` and
-//! `git_run_unlimited`, over the spawn `git_run_with_input`; `uncommitted_paths` up to three: status, top level,
-//! hash-object; `uncommitted_diff` up to three: rev-parse, hash-object, diff; `own_repository` and `mid_rewrite`
-//! none, reading the files; `track_paths_with_kinds` and `stored_contents` none when given nothing), with
-//! `GitVcs`'s own git-only methods off the trait (`hooks_dir`, `release_tags`). The spawn (`git_run_with_input`,
-//! `git_run` and `git_run_unlimited` over it), its environment (`git_env_sets`), its time limit (`GitLimit`,
-//! `git_limit_bounds`) and its no-progress wait (`wait_bounded`, `read_child_activity`) are crate-private, so no
-//! caller runs a git command of its own choosing or picks its limit. Public are the environment policy (`GitEnvPolicy`,
-//! and `git_env_removed`, which applies it to a list of names) and the types the questions answer with.
-//! Past the charter's 150 lines because it is the bridge of a flat crate: one declaration per file and nothing else.
+//! ccvcslib, the Code Chi VCS library: a leaf crate that answers the questions Code Chi tools ask the version control
+//! system. It holds the trait `Vcs` (methods answering its questions, in neutral words) and its one implementation,
+//! `GitVcs`, whose methods each make at most three git calls but `track_paths_with_kinds`, which makes four (add, the
+//! folder's prefix, the listing, the index write: the write reads its paths from the top of the working copy, so it
+//! needs the prefix, and the listing takes no pathspec file), `move_refs`, which makes one transaction plus, only
+//! when git refuses it, one read per ref up to the first stale one (`put_on_branch` makes two: the branch read, then
+//! the HEAD write; `commit_tree` and `message_with_trailers` one each; `merge_trees` one run; `replay_onto` one run
+//! after the `replay -h` probe, which `git_replay_usage` keeps per git program and which is all `can_replay` runs),
+//! `files_as_tree`, which makes up to four (rev-parse, read-tree, add with the excludes, write-tree),
+//! `commit_with_hooks`, up to eight (rev-parse --is-bare-repository, cat-file, read-tree, and in a working copy the
+//! config read and sparse-checkout reapply only on a partial copy, then the pre-commit and commit-msg hook runs, then
+//! commit-tree; none on a refusal before any run), `index_as_tree`, up to four (rev-parse for the index path,
+//! write-tree, and only when write-tree fails rev-parse --show-toplevel and ls-files), `tree_with_paths`, up to five
+//! (up to two ls-tree reads, read-tree, update-index, write-tree; none on a refusal), `set_index`, up to four
+//! (cat-file, read-tree --reset, the config read and sparse-checkout reapply only on a partial copy),
+//! `move_working_copy`, five when it moves (two cat-file tree checks, update-index --refresh, the read-tree -n
+//! dry-run check, read-tree -m -u), seven when the check refuses and eight when the move refuses (each refusal adds
+//! diff, diff-index and ls-files), `write_paths_from`, three (cat-file, ls-tree, restore; the cat-file alone with no
+//! paths, cat-file and ls-tree when a path is missing), `make_empty_working_copy` one, `fill_working_copy` two
+//! (read-tree --reset, checkout-index), `choose_paths` up to three (sparse-checkout set, rev-parse --git-path index,
+//! and read-tree -m -u only with no index file), `add_paths` one, `remove_working_copy` one, and `fetch_ref`,
+//! `push_refs` and `pack_store` one each, bounded but for the build id's two reads, `remote_refs`' network read, the
+//! network writes of `fetch_ref` and `push_refs`, `pack_store`'s packing and the copies and writes, which have no
+//! time limit (among them `track_paths_with_kinds`' add, listing and index write, and every run of `set_index`,
+//! `move_working_copy`, `write_paths_from`, `make_empty_working_copy`, `fill_working_copy`, `choose_paths`,
+//! `add_paths` and `remove_working_copy`, and the set-up and hook runs of `commit_with_hooks`); its prefix read, the
+//! ref writes of `move_refs` and `put_on_branch`, `commit_tree`'s object write, `commit_with_hooks`' commit-tree,
+//! every run of `merge_trees` to `tree_with_paths` stay bounded. The other calls (`listing_size` one, bounded,
+//! through the counting run `git_run_counted`; `system_version` one, bounded; `uncommitted_paths` up to three:
+//! status, top level, hash-object; `uncommitted_diff` up to three: rev-parse, hash-object, diff; `own_repository` and
+//! `mid_rewrite` none, reading the files; `track_paths_with_kinds` and `stored_contents` none when given nothing),
+//! with `GitVcs`'s own git-only methods off the trait (`hooks_dir`, `release_tags`). The two runs (`git_run_output`,
+//! which `git_run_with_input`, `git_run` and `git_run_unlimited` read, and `git_run_counted`, which counts stdout's
+//! characters as they arrive), the spawn both run over (`git_spawn`), the slot under the cap on git processes it
+//! takes before each spawn (`take_git_slot`), the command it and the hook run (`git_hook_run`, which takes no slot)
+//! start (`git_command`) and its environment (`git_env_sets`; the hook run's own is `HOOK_RUN_SETS`), the wait both
+//! use (`git_wait`; `git_run_output` and `git_hook_run` reach it through `git_run_child`), its time limit
+//! (`GitLimit`, `git_limit_bounds`) and its no-progress wait (`wait_bounded`, `read_child_activity`) are
+//! crate-private, so no caller runs a git command of its own choosing or picks its limit. Public are the environment
+//! policy (`GitEnvPolicy`, and `git_env_removed`, which applies it to a list of names) and the types the questions
+//! take and answer with. Past the charter's 150 lines because it is the bridge of a flat crate: one declaration per
+//! file and nothing else.
 
 mod added_lines;
 mod change_kind;
 mod changed_path;
 mod changes;
 mod changes_since;
+mod checked_out;
+mod commit_hook;
+mod hooked_commit;
+mod exit_error_with_stdout;
 mod child_activity;
 mod dot_git_entry;
 mod file_at_revision_reply;
@@ -38,6 +68,8 @@ mod git_env_policy;
 mod git_env_removed;
 mod git_env_removes;
 mod git_env_sets;
+mod git_env_stored;
+mod git_read_config;
 mod git_file_at_revision;
 mod git_files;
 mod git_files_at_revision;
@@ -52,6 +84,23 @@ mod git_resolve_revision;
 mod git_revision;
 mod git_revision_distance;
 mod git_run;
+mod git_run_output;
+mod git_run_child;
+mod git_run_counted;
+mod git_abandon;
+mod git_command;
+mod git_wait;
+mod git_slot;
+mod git_slot_count;
+mod git_slot_folder;
+mod git_slot_folder_usable;
+#[cfg(unix)]
+mod is_private_slot_folder;
+#[cfg(unix)]
+mod is_private_slot_file;
+mod git_slot_order;
+mod take_git_slot;
+mod git_spawn;
 mod git_run_unlimited;
 mod git_run_with_input;
 mod git_limit;
@@ -68,6 +117,28 @@ mod git_track_paths_with_kinds;
 mod git_program;
 mod git_stage_all;
 mod git_commit_index;
+mod git_hook_run;
+mod git_commit_with_hooks;
+mod git_no_hooks;
+mod git_person_vars;
+mod git_is_valid_ref_name;
+mod git_ref_value;
+mod git_refs_under;
+mod git_remote_push_urls;
+mod git_remote_refs;
+mod git_checked_out;
+mod git_own_store;
+mod git_partial_paths;
+mod git_working_copy_changes;
+mod parse_checked_out;
+mod parse_partial_paths;
+mod parse_working_copy_changes;
+mod working_copy_changes;
+mod is_usable_remote;
+mod parse_push_urls;
+mod parse_ref_values;
+mod ref_value;
+mod ref_value_reply;
 mod index_record;
 mod parse_index_records;
 mod git_uncommitted_diff;
@@ -94,6 +165,7 @@ mod info_exclude_file;
 mod is_option_like;
 mod is_revision_id;
 mod kind_of_mode;
+mod mode_of;
 mod line_range;
 mod listed_entries;
 mod optional_revision_reply;
@@ -143,28 +215,157 @@ mod revision_entry_get_kind;
 mod wait_bounded;
 mod work_tree_state;
 mod working_copy_files;
+mod commit_details;
+mod git_commit_details;
+mod git_commits_between;
+mod git_first_parent_line;
+mod git_is_ancestor;
+mod git_merge_base;
+mod git_change_identity;
+mod git_run_fixed_diff;
+mod git_series_comparison;
+mod parse_patch_id;
+mod is_full_revision_id;
+mod parse_commit_details;
+mod parse_revision_lines;
+mod person;
+mod series_range;
+mod tree_entry;
+mod git_tree_entry;
+mod parse_tree_entry;
+mod ls_tree_record;
+mod ls_tree_record_bytes;
+mod git_bytes_only_reached_by;
+mod hooks_folder;
+mod git_hooks_folder;
+mod git_message_trailers;
+mod git_run_no_config;
+mod run_folder;
+mod parse_trailers;
+mod listing;
+mod git_listing_size;
+mod system_version;
+mod read_system_version;
+mod git_system_version;
+mod utf8_character_count;
+mod operation_label;
+mod is_allowed_label;
+mod label_env;
+mod ref_move;
+mod expected;
+mod move_refs_outcome;
+mod update_refs_input;
+mod check_full_ref_name;
+mod check_full_revision_id;
+mod is_at_expected;
+mod git_move_refs;
+mod git_put_on_branch;
+mod person_env;
+mod git_commit_tree;
+mod git_message_with_trailers;
+mod merge_outcome;
+mod replay_outcome;
+mod git_can_replay;
+mod git_merge_trees;
+mod git_replay_onto;
+mod git_replay_usage;
+mod read_merge_tree;
+mod read_replay;
+mod read_replay_usage;
+mod replay_usage;
+mod index_tree_outcome;
+mod tree_with_paths_outcome;
+mod tree_with_paths_refusal;
+mod git_tree_with_paths;
+mod index_info_stdin;
+mod refuse_tree_paths;
+mod temp_index;
+mod temp_index_seeded;
+mod git_files_as_tree;
+mod exclude;
+mod exclude_pathspec;
+mod git_index_as_tree;
+mod read_unmerged_paths;
+mod reply_tree_id;
+mod move_outcome;
+mod git_set_index;
+mod git_set_index_file;
+mod git_write_paths_from;
+mod git_fill_working_copy;
+mod git_check_tree;
+mod git_move_working_copy;
+mod git_move_refusal_paths;
+mod read_move_refusal;
+mod paths_in_the_way;
+mod check_cone_paths;
+mod git_make_empty_working_copy;
+mod git_choose_paths;
+mod git_add_paths;
+mod git_remove_working_copy;
+mod refspec_side_check;
+mod fetch_outcome;
+mod fetch_ref_args;
+mod classify_fetch_ref;
+mod git_fetch_ref;
+mod push_check;
+mod ref_push;
+mod push_refusal;
+mod push_outcome;
+mod push_refs_args;
+mod push_record;
+mod read_push_records;
+mod git_push_refs;
+mod git_pack_store;
 pub use added_lines::AddedLines;
 pub use change_kind::ChangeKind;
 pub use changed_path::ChangedPath;
 pub use changes::Changes;
 pub use changes_since::ChangesSince;
+pub use checked_out::CheckedOut;
+pub use commit_details::CommitDetails;
+pub use commit_hook::CommitHook;
+pub use exclude::Exclude;
+pub use expected::Expected;
+pub use fetch_outcome::FetchOutcome;
 pub use git_env_policy::GitEnvPolicy;
 pub use git_env_removed::git_env_removed;
 pub use git_vcs::GitVcs;
+pub use hooked_commit::HookedCommit;
+pub use hooks_folder::HooksFolder;
+pub use index_tree_outcome::IndexTreeOutcome;
 pub use line_range::LineRange;
+pub use listing::Listing;
+pub use merge_outcome::MergeOutcome;
+pub use move_outcome::MoveOutcome;
+pub use move_refs_outcome::MoveRefsOutcome;
 pub use nested_pin::NestedPin;
+pub use operation_label::OperationLabel;
 pub use own_repository::OwnRepository;
 pub use path_content::PathContent;
+pub use person::Person;
+pub use push_check::PushCheck;
+pub use push_outcome::PushOutcome;
+pub use push_refusal::PushRefusal;
+pub use ref_move::RefMove;
+pub use ref_push::RefPush;
+pub use ref_value::RefValue;
+pub use replay_outcome::ReplayOutcome;
 pub use revision::Revision;
 pub use revision_entry::RevisionEntry;
 pub use revision_entry_kind::RevisionEntryKind;
+pub use series_range::SeriesRange;
 pub use sibling_working_copy::SiblingWorkingCopy;
+pub use system_version::SystemVersion;
 pub use tracked_entry::TrackedEntry;
+pub use tree_entry::TreeEntry;
+pub use tree_with_paths_outcome::TreeWithPathsOutcome;
+pub use tree_with_paths_refusal::TreeWithPathsRefusal;
 pub use uncommitted_path::UncommittedPath;
 pub use vcs::Vcs;
 pub use vcs_error::VcsError;
 pub use vcs_failure::VcsFailure;
 pub use work_tree_state::WorkTreeState;
+pub use working_copy_changes::WorkingCopyChanges;
 pub use working_copy_files::WorkingCopyFiles;
 use child_activity::ChildActivity;
 use git_env_removes::git_env_removes;
@@ -182,6 +383,64 @@ mod git_mid_rewrite_integration;
 mod git_own_repository_integration;
 #[cfg(test)]
 mod vcs_tests;
+#[cfg(test)]
+mod git_commit_details_tests;
+#[cfg(test)]
+mod git_commits_between_tests;
+#[cfg(test)]
+mod git_first_parent_line_tests;
+#[cfg(test)]
+mod git_is_ancestor_tests;
+#[cfg(test)]
+mod git_merge_base_tests;
+#[cfg(test)]
+mod git_change_identity_tests;
+#[cfg(test)]
+mod git_series_comparison_tests;
+#[cfg(test)]
+mod git_tree_entry_tests;
+#[cfg(test)]
+mod parse_tree_entry_tests;
+#[cfg(test)]
+mod ls_tree_record_tests;
+#[cfg(test)]
+mod ls_tree_record_bytes_tests;
+#[cfg(test)]
+mod git_bytes_only_reached_by_tests;
+#[cfg(test)]
+mod parse_patch_id_tests;
+#[cfg(test)]
+mod is_full_revision_id_tests;
+#[cfg(test)]
+mod parse_commit_details_tests;
+#[cfg(test)]
+mod parse_revision_lines_tests;
+#[cfg(test)]
+mod git_is_valid_ref_name_tests;
+#[cfg(test)]
+mod git_ref_value_tests;
+#[cfg(test)]
+mod git_refs_under_tests;
+#[cfg(test)]
+mod git_remote_push_urls_tests;
+#[cfg(test)]
+mod git_remote_refs_tests;
+#[cfg(test)]
+mod is_usable_remote_tests;
+#[cfg(test)]
+mod parse_push_urls_tests;
+#[cfg(test)]
+mod parse_trailers_tests;
+#[cfg(test)]
+mod parse_ref_values_tests;
+#[cfg(test)]
+mod ref_value_reply_tests;
+#[cfg(test)]
+mod parse_checked_out_tests;
+#[cfg(test)]
+mod parse_partial_paths_tests;
+#[cfg(test)]
+mod parse_working_copy_changes_tests;
 #[cfg(test)]
 mod git_make_working_copy_at_tests;
 #[cfg(test)]
@@ -202,6 +461,10 @@ mod git_track_paths_with_kinds_tests;
 mod git_program_tests;
 #[cfg(test)]
 mod git_commit_index_tests;
+#[cfg(test)]
+mod git_commit_with_hooks_tests;
+#[cfg(test)]
+mod exit_error_with_stdout_tests;
 #[cfg(test)]
 mod git_copy_repository_at_tests;
 #[cfg(test)]
@@ -241,11 +504,23 @@ mod git_env_sets_tests;
 #[cfg(test)]
 mod git_limit_bounds_tests;
 #[cfg(test)]
+mod git_slot_count_tests;
+#[cfg(test)]
+mod git_slot_folder_tests;
+#[cfg(test)]
+mod git_slot_order_tests;
+#[cfg(all(test, unix))]
+mod is_private_slot_folder_tests;
+#[cfg(all(test, unix))]
+mod is_private_slot_file_tests;
+#[cfg(test)]
 mod git_vcs_default_tests;
 #[cfg(test)]
 mod is_revision_id_tests;
 #[cfg(test)]
 mod kind_of_mode_tests;
+#[cfg(test)]
+mod mode_of_tests;
 #[cfg(test)]
 mod parse_name_status_tests;
 #[cfg(test)]
@@ -297,6 +572,50 @@ mod parse_hunk_header_tests;
 #[cfg(test)]
 mod unquote_c_path_tests;
 #[cfg(test)]
+mod git_listing_size_tests;
+#[cfg(test)]
+mod read_system_version_tests;
+#[cfg(test)]
+mod utf8_character_count_tests;
+#[cfg(test)]
+mod is_allowed_label_tests;
+#[cfg(test)]
+mod label_env_tests;
+#[cfg(test)]
+mod update_refs_input_tests;
+#[cfg(test)]
+mod check_full_ref_name_tests;
+#[cfg(test)]
+mod check_full_revision_id_tests;
+#[cfg(test)]
+mod is_at_expected_tests;
+#[cfg(test)]
+mod git_move_refs_tests;
+#[cfg(test)]
+mod git_put_on_branch_tests;
+#[cfg(test)]
+mod person_env_tests;
+#[cfg(test)]
+mod git_commit_tree_tests;
+#[cfg(test)]
+mod git_merge_trees_tests;
+#[cfg(test)]
+mod git_replay_onto_tests;
+#[cfg(test)]
+mod read_merge_tree_tests;
+#[cfg(test)]
+mod read_replay_tests;
+#[cfg(test)]
+mod read_replay_usage_tests;
+#[cfg(test)]
+mod git_tree_with_paths_tests;
+#[cfg(test)]
+mod index_info_stdin_tests;
+#[cfg(test)]
+mod refuse_tree_paths_tests;
+#[cfg(test)]
+mod git_message_with_trailers_tests;
+#[cfg(test)]
 mod git_files_at_revision_tests;
 #[cfg(test)]
 mod parse_tree_listing_tests;
@@ -314,6 +633,51 @@ mod fork_path_order_tests;
 mod reply_bytes_tests;
 #[cfg(test)]
 mod path_from_bytes_tests;
+#[cfg(test)]
+mod git_files_as_tree_tests;
+#[cfg(test)] mod exclude_pathspec_tests;
+#[cfg(test)]
+mod read_unmerged_paths_tests;
+#[cfg(test)]
+mod reply_tree_id_tests;
+#[cfg(test)]
+mod git_set_index_tests;
+#[cfg(test)]
+mod git_write_paths_from_tests;
+#[cfg(test)]
+mod git_check_tree_tests;
+#[cfg(test)]
+mod git_move_working_copy_tests;
+#[cfg(test)]
+mod read_move_refusal_tests;
+#[cfg(test)]
+mod paths_in_the_way_tests;
+#[cfg(test)]
+mod check_cone_paths_tests;
+#[cfg(test)]
+mod git_make_empty_working_copy_tests;
+#[cfg(test)]
+mod git_choose_paths_tests;
+#[cfg(test)]
+mod git_add_paths_tests;
+#[cfg(test)]
+mod git_remove_working_copy_tests;
+#[cfg(test)]
+mod refspec_side_check_tests;
+#[cfg(test)]
+mod fetch_ref_args_tests;
+#[cfg(test)]
+mod classify_fetch_ref_tests;
+#[cfg(test)]
+mod git_fetch_ref_tests;
+#[cfg(test)]
+mod push_refs_args_tests;
+#[cfg(test)]
+mod push_record_tests;
+#[cfg(test)]
+mod read_push_records_tests;
+#[cfg(test)]
+mod git_push_refs_tests;
 #[cfg(test)]
 #[path = "git_run_tests.rs"]
 mod git_run_integration;

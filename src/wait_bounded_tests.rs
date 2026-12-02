@@ -3,7 +3,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Set for the child `spinning_child` starts: how many milliseconds it spins on the CPU before it exits.
-const SPIN_MS: &str = "TESSERA_WAIT_BOUNDED_SPIN_MS";
+const SPIN_MS: &str = "CCVCSLIB_WAIT_BOUNDED_SPIN_MS";
 
 /// The child's half: runs only inside the child process `spinning_child` starts (a normal run returns at
 /// once). It burns CPU without pause, as a git that is slow but working does, then exits 0.

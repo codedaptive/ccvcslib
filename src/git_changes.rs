@@ -1,35 +1,47 @@
 //! `git_changes`: the paths changed below a folder since a starting point, and their zero-context patch.
 
+use super::git_limit::GitLimit;
 use super::git_resolve_revision::git_resolve_revision;
-use super::git_run::git_run;
+use super::git_run_with_input::git_run_with_input;
 use super::is_revision_id::is_revision_id;
 use super::parse_changes_status::parse_changes_status;
 use super::reply_text::reply_text;
+use super::temp_index::TempIndex;
 use super::{Changes, ChangesSince, GitEnvPolicy, VcsError};
 use std::path::Path;
 
-/// The fork's `diffFiles` (4fdda779 src/extensions/queries/blast/diff.ts:215-246) over the range `since` names, with
-/// `core.quotePath=false` as the fork's runner sets it. `Revision(id)` diffs `id` against the working tree; the id
-/// must pass `is_revision_id` (Failed otherwise, before git runs) so it cannot reach git as an option or a revision
-/// expression. `LastRevision` diffs `HEAD~1...HEAD` (fork :192) and is None when `HEAD~1` names no commit. The fork
-/// reads any failure of that pass as an empty set; here only the missing parent is None, other failures are Err.
+/// The changes over the range `since` names, with `core.quotePath=false`. `Revision(id)` diffs `id` against the
+/// working tree; the id must pass `is_revision_id` (Failed otherwise, before git runs) so it cannot reach git as an
+/// option or a revision expression. `LastRevision` diffs `HEAD~1...HEAD` and is None when `HEAD~1` names no commit.
+/// Only the missing parent is None; other failures are Err.
 ///
 /// A status pass (`diff --name-status --find-renames --relative -z`) read by `parse_changes_status`, whose failure is
-/// Err; no paths is an empty patch with no second pass, as the fork runs none. Then a patch pass: its text, or None
-/// when that pass alone fails. Both run with `--relative` from `dir`: paths are relative to `dir` and changes outside
-/// it are left out; a file renamed into `dir` from outside comes back as added, one renamed out as deleted.
+/// Err; no paths is an empty patch with no second pass. Then a patch pass: its text, or None when that pass alone
+/// fails. Both run with `--relative` from `dir`: paths are relative to `dir` and changes outside it are left out; a
+/// file renamed into `dir` from outside comes back as added, one renamed out as deleted.
+///
+/// `Revision` compares against the working tree, so git refreshes its index on the way and can write the working copy's
+/// `.git/index` under its lock, and a writer beside this read can then fail on that lock. Its two passes run instead
+/// against one copy of that index per call (`TempIndex::seeded`, made after the id check, removed on every return),
+/// which the refresh writes; the real `.git/index` file is never written. The copy is written whole, even with a split
+/// index, so nothing is added to the git dir and the real index and its shared bases stay unchanged. Seeding's
+/// failure is Err. `LastRevision` compares two commits, not the working tree, and runs with no copy.
 pub(crate) fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
-    let range = match since {
-        ChangesSince::Revision(id) if is_revision_id(&id.0) => id.0.as_str(),
+    let (range, temp) = match since {
+        ChangesSince::Revision(id) if is_revision_id(&id.0) => {
+            (id.0.as_str(), Some(TempIndex::seeded(policy, dir)?))
+        }
         ChangesSince::Revision(_) => return Err(VcsError::Failed("not a revision id".into())),
-        ChangesSince::LastRevision => match git_resolve_revision(policy, dir, "HEAD~1")? {
-            Some(_) => "HEAD~1...HEAD",
+        ChangesSince::LastRevision => match git_resolve_revision(policy, dir, "HEAD~1", &[])? {
+            Some(_) => ("HEAD~1...HEAD", None),
             None => return Ok(None),
         },
     };
+    let env: Vec<_> = temp.iter().flat_map(TempIndex::env).collect();
+    let run = |args: &[&str]| git_run_with_input(dir, args, policy, &env, None, GitLimit::Bounded);
     let status =
         ["-c", "core.quotePath=false", "diff", "--name-status", "--find-renames", "--relative", "-z", range, "--"];
-    let paths = parse_changes_status(&reply_text(git_run(dir, &status, policy))?);
+    let paths = parse_changes_status(&reply_text(run(&status))?);
     if paths.is_empty() {
         return Ok(Some(Changes { paths, patch: Some(String::new()) }));
     }
@@ -54,5 +66,5 @@ pub(crate) fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince
         range,
         "--",
     ];
-    Ok(Some(Changes { paths, patch: reply_text(git_run(dir, &patch, policy)).ok() }))
+    Ok(Some(Changes { paths, patch: reply_text(run(&patch)).ok() }))
 }

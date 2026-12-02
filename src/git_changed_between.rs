@@ -1,6 +1,8 @@
 //! `git_changed_between`: the paths that differ between two commits.
 
-use super::git_run::git_run;
+use super::git_env_stored::GIT_ENV_STORED;
+use super::git_limit::GitLimit;
+use super::git_run_with_input::git_run_with_input;
 use super::is_revision_id::is_revision_id;
 use super::parse_name_status::parse_name_status;
 use super::reply_text::reply_text;
@@ -9,8 +11,8 @@ use std::path::Path;
 
 /// `git diff --name-status -z --no-renames <from> <to> --` in `dir`, read by `parse_name_status`: paths relative to
 /// the working copy's root. Both revisions must be object ids (`is_revision_id`), checked before git runs, as
-/// `git_revision_distance` does, so neither can reach git as an option or a revision expression. No Tensile
-/// call site today (R-24.5 names the question).
+/// `git_revision_distance` does, so neither can reach git as an option or a revision expression. Bounded, with
+/// `GIT_ENV_STORED`, so the two trees are the stored ones.
 pub(crate) fn git_changed_between(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -21,5 +23,5 @@ pub(crate) fn git_changed_between(
         return Err(VcsError::Failed("not a revision id".into()));
     }
     let args = ["diff", "--name-status", "-z", "--no-renames", &from.0, &to.0, "--"];
-    reply_text(git_run(dir, &args, policy)).map(|output| parse_name_status(&output))
+    reply_text(git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)).map(|output| parse_name_status(&output))
 }

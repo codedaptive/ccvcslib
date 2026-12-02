@@ -1,0 +1,63 @@
+//! `git_write_paths_from`: question 63, named paths written from a tree into a working copy's index and files.
+//! Its answers before git runs are covered by git_write_paths_from_tests.rs; what git writes by
+//! tests/vcs/git_vcs_working_copy_writes.rs.
+
+use super::git_check_tree::git_check_tree;
+use super::git_env_stored::GIT_ENV_STORED;
+use super::git_limit::GitLimit;
+use super::git_run_with_input::git_run_with_input;
+use super::parse_tree_entry::parse_tree_entry;
+use super::reply_bytes::reply_bytes;
+use super::{GitEnvPolicy, Revision, VcsError};
+use std::path::Path;
+
+/// Writes each of `paths` from `tree` into `dir`'s index and files, over local edits, and removes no file. Before any
+/// run, the first path that is empty or holds a NUL is Failed naming it; then `git_check_tree` refuses a `tree` that
+/// is not the full id of a tree. No paths is Ok with no further run. Then, before anything is written,
+/// `refuse_missing` checks every path; the first `tree` lacks is Failed `not in tree: <path>`. Then one run,
+/// `restore --overlay --source=<tree> --staged --worktree -- <paths...>`: `--overlay` is what keeps the files `tree`
+/// lacks (restore's default is no-overlay). `GIT_LITERAL_PATHSPECS=1` makes each path name only itself (`a*` is not a
+/// pattern), and after `--` a path starting with `-` is written as it is. All runs have `GIT_ENV_STORED` and no time
+/// limit.
+pub(crate) fn git_write_paths_from(
+    policy: GitEnvPolicy,
+    dir: &Path,
+    tree: &Revision,
+    paths: &[String],
+) -> Result<(), VcsError> {
+    if let Some(path) = paths.iter().find(|path| path.is_empty() || path.contains('\0')) {
+        return Err(VcsError::Failed(format!("not a usable path: {path:?}").into()));
+    }
+    git_check_tree(policy, dir, tree)?;
+    if paths.is_empty() {
+        return Ok(());
+    }
+    let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))]].concat();
+    refuse_missing(policy, dir, tree, paths, &env)?;
+    let source = format!("--source={}", tree.0);
+    let command = ["restore", "--overlay", &source, "--staged", "--worktree", "--"];
+    let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
+    reply_bytes(git_run_with_input(dir, &args, policy, &env, None, GitLimit::Unlimited)).map(|_| ())
+}
+
+/// One `ls-tree -z <tree> -- <paths...>` in `dir`, without `--full-tree` so each path is read, and printed back,
+/// relative to `dir` as restore reads it; each path's record is found by `parse_tree_entry`, and the first path with
+/// none is Failed `not in tree: <path>`. A path matches only a record of exactly its spelling: git lists `.` and a
+/// folder written as `d/` by their contents and prints `./x` as `x`, so `.`, `d/` and `./x` are Failed too.
+fn refuse_missing(
+    policy: GitEnvPolicy,
+    dir: &Path,
+    tree: &Revision,
+    paths: &[String],
+    env: &[(&str, Option<&str>)],
+) -> Result<(), VcsError> {
+    let command = ["ls-tree", "-z", &tree.0, "--"];
+    let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
+    let stdout = reply_bytes(git_run_with_input(dir, &args, policy, env, None, GitLimit::Unlimited))?;
+    for path in paths {
+        if parse_tree_entry(&stdout, path)?.is_none() {
+            return Err(VcsError::Failed(format!("not in tree: {path}").into()));
+        }
+    }
+    Ok(())
+}

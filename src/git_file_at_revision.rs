@@ -5,9 +5,8 @@ use super::git_file_bytes_at_revision::git_file_bytes_at_revision;
 use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
-/// `git_file_bytes_at_revision` (its revision-id check, option-like path and `show` command), the bytes then read
-/// as text by `file_at_revision_reply`. The fork's pre-image read
-/// (4fdda779 src/extensions/queries/orphans/index.ts:103).
+/// `git_file_bytes_at_revision` (its revision-id check, option-like path and `show` command), the bytes then read as
+/// text by `file_at_revision_reply`.
 pub(crate) fn git_file_at_revision(
     policy: GitEnvPolicy,
     dir: &Path,

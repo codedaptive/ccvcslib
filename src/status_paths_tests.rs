@@ -1,5 +1,5 @@
-//! Expected values are the fork's statusPaths (4fdda779 src/extensions/host/fresh/checkpoint.ts:136-146) on the same
-//! `git status --porcelain=v1 -z --no-renames` bytes, written out by hand.
+//! Expected values are `status_paths` on the same `git status --porcelain=v1 -z --no-renames` bytes, written out by
+//! hand.
 
 use crate::status_paths::status_paths;
 

@@ -1,5 +1,5 @@
-//! Expected orders are the fork's entry sort (4fdda779 src/extensions/host/fresh/checkpoint.ts:220): JS `<` on the
-//! names decoded with `Buffer.toString('utf8')`, ties by `Buffer.compare`. Each was printed by node 26.
+//! Expected orders are JS `<` on the names decoded with `Buffer.toString('utf8')`, ties by `Buffer.compare`. Each was
+//! printed by node 26.
 
 use crate::fork_path_order::fork_path_order;
 use std::cmp::Ordering;

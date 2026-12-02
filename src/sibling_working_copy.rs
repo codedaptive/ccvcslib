@@ -3,10 +3,12 @@
 use super::Revision;
 use std::path::PathBuf;
 
-/// One working copy of a repository: its root as the version-control system prints it, and the revision checked
-/// out there (None for a bare entry or one with no revision).
+/// One working copy of a repository: its root as the version-control system prints it, the revision checked out
+/// there (None for a bare entry or one with no revision), and the branch checked out there as a full ref
+/// (`refs/heads/main`; None when detached or bare).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SiblingWorkingCopy {
     pub root: PathBuf,
     pub revision: Option<Revision>,
+    pub branch: Option<String>,
 }

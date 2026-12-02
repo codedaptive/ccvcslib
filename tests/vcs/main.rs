@@ -1,23 +1,37 @@
-//! Integration tests of `GitVcs` against real git in temp repositories (rule 11): every `Vcs` question but `own_repository` and `mid_rewrite` (file reads, tested in the library)
-//! (`uncommitted_paths` hashing through stdin), including revision contents, tracked entries, file bytes and working
-//! copies at a revision, build and runner reads and writes, plus `hooks_dir` and `release_tags` (`git_vcs_*`, with
-//! `git_fixture` and `test_repo`). The git spawn itself is crate-private; its tests are the library's `*_integration` modules.
+//! Integration tests of `GitVcs` against real git in temporary repositories: revision contents, tracked entries,
+//! working copies, build and runner reads and writes, refs, remotes, commits and history, hooks and release tags,
+//! tree entries, hooks folders, message trailers, disk usage, listing sizes, ref writes, object writes, tree writes,
+//! working-copy writes, remote writes and packing, the git-process cap and the system's version.
+//! Stored-object reads ignore replace refs.
+//! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
 
 mod git_fixture;
 mod git_vcs_build_reads;
 mod git_vcs_changes;
+mod git_vcs_commit_reads;
 mod git_vcs_commit_writes;
 mod git_vcs_file_at_revision;
 mod git_vcs_file_bytes;
 mod git_vcs_history;
 mod git_vcs_listing;
+mod git_vcs_object_writes;
+mod git_vcs_process_cap;
+mod git_vcs_ref_writes;
+mod git_vcs_refs;
 mod git_vcs_release_tags;
+mod git_vcs_remote_writes;
+mod git_vcs_remotes;
 mod git_vcs_revision_contents;
 mod git_vcs_runner_reads;
 mod git_vcs_runner_writes;
 mod git_vcs_skip_worktree;
+mod git_vcs_stored_objects;
 mod git_vcs_tracked_entries;
+mod git_vcs_tree_and_misc_reads;
+mod git_vcs_tree_writes;
 mod git_vcs_uncommitted_paths;
 mod git_vcs_working_copy_at;
+mod git_vcs_working_copy_reads;
+mod git_vcs_working_copy_writes;
 mod git_vcs_worktrees;
 mod test_repo;

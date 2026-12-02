@@ -6,7 +6,7 @@ use super::{GitEnvPolicy, VcsError};
 use std::path::Path;
 
 /// The gitlink paths of `staged_listing` in `dir`, in listing order, whatever their status tag: the only part of the
-/// staged listing the fork's `discoverEmbeddedRepoRoots` (4fdda779 src/extraction/index.ts:1196-1212) uses.
+/// staged listing that names nested repositories.
 pub(crate) fn git_nested_repositories(policy: GitEnvPolicy, dir: &Path) -> Result<Vec<String>, VcsError> {
     let listing = staged_listing(policy, dir)?;
     Ok(parse_staged_entries(&listing)

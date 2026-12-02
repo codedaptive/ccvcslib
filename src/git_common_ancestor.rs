@@ -7,10 +7,8 @@ use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
 /// `git merge-base <name> HEAD` in `dir`, read by `optional_revision_reply`: None when the two share no history (git
-/// exits 1). A name that names nothing is Failed (git exits 128); the fork returns null for both, and its caller asks
-/// `refExists` first, so callers here ask `resolve_revision` first. A name `is_option_like` is None without running
-/// git. The fork's merge-base call (4fdda779 src/extensions/queries/blast/diff.ts:181), with `core.quotePath=false`
-/// as the fork's runner sets it.
+/// exits 1). A name that names nothing is Failed (git exits 128); callers ask `resolve_revision` first. A name
+/// `is_option_like` is None without running git. Run with `core.quotePath=false`.
 pub(crate) fn git_common_ancestor(policy: GitEnvPolicy, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
     if is_option_like(name) {
         return Ok(None);

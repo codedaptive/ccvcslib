@@ -89,9 +89,9 @@ fn ignore_rule_files_are_info_exclude_then_core_excludes_file_with_a_tilde_expan
     let tmp = TempDir::new("vcs-rule-files");
     let repo = init_repo(&tmp.join("repo"));
     let exclude = repo.join(".git/info/exclude");
-    git(&repo, &["config", "core.excludesFile", "~/tessera-it-ignore"]);
+    git(&repo, &["config", "core.excludesFile", "~/ccvcslib-it-ignore"]);
     let home = PathBuf::from(std::env::var("HOME").expect("HOME is set"));
-    assert_eq!(GitVcs::default().ignore_rule_files(&repo), Ok(vec![exclude.clone(), home.join("tessera-it-ignore")]));
+    assert_eq!(GitVcs::default().ignore_rule_files(&repo), Ok(vec![exclude.clone(), home.join("ccvcslib-it-ignore")]));
     let absolute = tmp.join("rules/ignore");
     git(&repo, &["config", "core.excludesFile", absolute.to_str().unwrap()]);
     assert_eq!(GitVcs::default().ignore_rule_files(&repo), Ok(vec![exclude, absolute]));
@@ -118,7 +118,7 @@ fn untracked_folders_list_an_untracked_clone_as_one_entry() {
 }
 
 /// Set by `ignore_rule_files_with_core_excludes_file_unset` for the child it spawns: the temp folder holding `repo/`.
-const CHILD_RULES_DIR: &str = "TESSERA_VCS_RULE_FILES_CHILD_DIR";
+const CHILD_RULES_DIR: &str = "CCVCSLIB_VCS_RULE_FILES_CHILD_DIR";
 
 /// The child's half: runs only inside the child process the test below spawns, with the user's global and system
 /// git config switched off, so `core.excludesFile` is unset whatever this machine's config says. A folder with no

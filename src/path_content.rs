@@ -6,8 +6,8 @@
 pub enum PathContent {
     /// The blob id of the working-tree bytes at the path.
     Id(String),
-    /// Nothing at the path (the fork's forty zeros for a deleted path).
+    /// Nothing at the path.
     Missing,
-    /// A folder at the path, which git reports for a changed nested repository (the fork's `submodule`).
+    /// A folder at the path, which git reports for a changed nested repository ().
     Folder,
 }

@@ -1,9 +1,8 @@
 //! `GitVcs::files` against skip-worktree entries in real git, and `dirty_paths` for a rename across folders. `files`
 //! lists with `ls-files -s -t` and leaves out a skip-worktree entry whose file is missing under the folder asked
-//! about, as the fork's `collectGitFiles` does (4fdda779 src/extraction/index.ts:1338-1344, :1414): a sparse checkout
-//! lists files it left off disk, while `update-index --skip-worktree` marks files that are still there. A gitlink is
-//! a nested repository whatever its tag. Each fixture starts from `init_repo` (README.md and src/deep/sub/leaf.ts
-//! committed); expected lists are written out by hand.
+//! about: a sparse checkout lists files it left off disk, while `update-index --skip-worktree` marks files that are
+//! still there. A gitlink is a nested repository whatever its tag. Each fixture starts from `init_repo` (README.md
+//! and src/deep/sub/leaf.ts committed); expected lists are written out by hand.
 
 use crate::test_repo::{git, init_repo, TempDir};
 use ccvcslib::{GitVcs, Vcs};

@@ -8,15 +8,15 @@ use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
 /// Refuses, before git runs, a revision that is not an object id (`is_revision_id`), an `into` (absolutized) that
-/// exists (a dangling link included), leaving it as it was, an `into` with no parent folder and an `into` that is
-/// not UTF-8. Then, with the top of `dir`'s working copy (`git_top_level`) as the source,
-/// `git -c protocol.file.allow=always clone --quiet --no-checkout --no-hardlinks -- <top> <into>` in `into`'s
-/// parent (objects copied: no hard links and no alternates, so nothing done in `into` reaches `dir`) and
-/// `git -c core.autocrlf=false -c advice.detachedHead=false checkout --quiet --detach <revision>` in `into`: the
-/// revision's tracked files, on no branch. A git failure is Failed with git's words; a copy whose checkout failed
-/// is left where it was made, for the caller to remove. The clone and checkout run with no time limit
-/// (`git_run_unlimited`): a copy takes as long as the repository needs; the `git_top_level` read stays bounded.
-/// Answers what Tensile's runners ask git when they copy a nested repository at its pinned revision.
+/// exists (a dangling link included), leaving it as it was, an `into` with no parent folder and an `into` that is not
+/// UTF-8. Then, with the top of `dir`'s working copy (`git_top_level`) as the source, `git -c
+/// protocol.file.allow=always clone --quiet --no-checkout --no-hardlinks -- <top> <into>` in `into`'s parent (objects
+/// copied: no hard links and no alternates, so nothing done in `into` reaches `dir`) and `git -c core.autocrlf=false
+/// -c advice.detachedHead=false checkout --quiet --detach <revision>` in `into`: the revision's tracked files, on no
+/// branch. A git failure is Failed with git's words; a copy whose checkout failed is left where it was made, for the
+/// caller to remove. The clone and checkout run with no time limit (`git_run_unlimited`): a copy takes as long as the
+/// repository needs; the `git_top_level` read stays bounded. Answers what callers ask git when they copy a nested
+/// repository at its pinned revision.
 pub(crate) fn git_copy_repository_at(
     policy: GitEnvPolicy,
     dir: &Path,

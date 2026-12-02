@@ -1,9 +1,8 @@
 //! `gitdir_target`: the target a `.git` pointer file names.
 
-/// The fork's `text.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim()` (4fdda779 src/extraction/index.ts:510, :913): the first
-/// line starting `gitdir:`; after it, whitespace is skipped, line ends included, and the rest of the line that follows
-/// is the target, trimmed. `None` when no line starts `gitdir:` or only whitespace follows it, where the fork's match
-/// is empty or missing and it returns null. Lines and whitespace are JavaScript's, which Rust's differ from.
+/// The first line starting `gitdir:`; after it, whitespace is skipped, line ends included, and the rest of the line
+/// that follows is the target, trimmed. `None` when no line starts `gitdir:` or only whitespace follows it. Lines and
+/// whitespace are JavaScript's, which Rust's differ from.
 pub(crate) fn gitdir_target(text: &str) -> Option<&str> {
     let after_prefix = line_starts(text).find_map(|start| text[start..].strip_prefix("gitdir:"))?;
     let rest = after_prefix.trim_start_matches(is_js_whitespace);

@@ -7,15 +7,14 @@ use super::reply_bytes::reply_bytes;
 use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
-/// Refuses, before git runs, a revision that is not an object id (`is_revision_id`) and an `into` that exists
-/// (a dangling link included), leaving it as it was, and an `into` that is not UTF-8. Then, with the top of `dir`'s
+/// Refuses, before git runs, a revision that is not an object id (`is_revision_id`) and an `into` that exists (a
+/// dangling link included), leaving it as it was, and an `into` that is not UTF-8. Then, with the top of `dir`'s
 /// working copy (`git_top_level`) as the source, `git clone --quiet --shared --no-checkout -- <top> <into>` in
-/// `into`'s parent (objects borrowed through alternates, none copied) and
-/// `git -c advice.detachedHead=false checkout --quiet --detach <revision>` in `into`: the revision's tracked files
-/// and nothing else, nested repositories not filled in. A git failure is Failed with git's words; a copy whose
-/// checkout failed is left where it was made. The clone and checkout run with no time limit (`git_run_unlimited`):
-/// a copy takes as long as the repository needs; the `git_top_level` read stays bounded. Answers what Tensile's runners
-/// ask git when they make a scratch checkout of a revision.
+/// `into`'s parent (objects borrowed through alternates, none copied) and `git -c advice.detachedHead=false checkout
+/// --quiet --detach <revision>` in `into`: the revision's tracked files and nothing else, nested repositories not
+/// filled in. A git failure is Failed with git's words; a copy whose checkout failed is left where it was made. The
+/// clone and checkout run with no time limit (`git_run_unlimited`): a copy takes as long as the repository needs; the
+/// `git_top_level` read stays bounded. Answers what callers ask git when they make a scratch checkout of a revision.
 pub(crate) fn git_make_working_copy_at(
     policy: GitEnvPolicy,
     dir: &Path,

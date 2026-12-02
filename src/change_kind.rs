@@ -9,6 +9,6 @@ pub enum ChangeKind {
     Changed,
     /// The path exists in the earlier state only.
     Deleted,
-    /// The path was moved or copied here from `from` (a copy is reported as a rename, as the fork reports it).
+    /// The path was moved or copied here from `from` (a copy is reported as a rename).
     Renamed { from: String },
 }

@@ -1,7 +1,5 @@
 //! `GitVcs` against real git: the paths `git status` lists as uncommitted under a folder, each with what the working
-//! tree holds there, as the fork's computeUncommittedHash collects them before hashing (4fdda779
-//! src/extensions/host/fresh/checkpoint.ts:196-230). Expected ids come from plain `git hash-object`; expected orders
-//! are the fork's sort as node prints it.
+//! tree holds there. Expected ids come from plain `git hash-object`; expected orders are JS's sort as node prints it.
 
 use std::fs;
 

@@ -9,11 +9,10 @@ use super::status_paths::status_paths;
 use super::{GitEnvPolicy, UncommittedPath, VcsError};
 use std::path::Path;
 
-/// `git status --porcelain=v1 -z --untracked-files=all --no-renames -- .` in `dir`, its paths (raw bytes, relative
-/// to the top level) read by `status_paths`; none is an empty answer with no more git. Else the top level
+/// `git status --porcelain=v1 -z --untracked-files=all --no-renames -- .` in `dir`, its paths (raw bytes, relative to
+/// the top level) read by `status_paths`; none is an empty answer with no more git. Else the top level
 /// (`git_top_level`), each path's content there (`path_contents_at`), the entries sorted by `fork_path_order` on the
-/// path. Any failure is an Err (the fork's null hash). The fork's `computeUncommittedHash` (4fdda779
-/// src/extensions/host/fresh/checkpoint.ts:196-230) less its sha256.
+/// path. Any failure is an Err.
 pub(crate) fn git_uncommitted_paths(policy: GitEnvPolicy, dir: &Path) -> Result<Vec<UncommittedPath>, VcsError> {
     let args = ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", "."];
     let paths = status_paths(&reply_bytes(git_run(dir, &args, policy))?);
