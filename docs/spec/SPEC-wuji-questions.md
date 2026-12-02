@@ -18,7 +18,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
-| 6 | Milestone 4 (Bob 2026-12-02, v0.4.2): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin) | this file |
+| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -428,45 +428,59 @@ Every write follows section 1, and also:
 Questions 52, 53 and 69 gain an optional operation label in batch 3 (W20); build them so a later added argument
 or setter is the only change.
 
-## 6. The cap on git processes (batch 3; Bob, plan line 36)
+## 6. The cap on git processes (batch 3; Bob, plan line 36; made to always hold, Bob 2026-12-02)
 
-At most `min(available CPUs, 8)` git processes started by ccvcslib run at once on the machine, for the user
-running them. It applies to every git the library starts, every question, bounded or not, except question 74's hook
-runs (3 below). When the number of CPUs cannot be read, N is 8.
+At most `min(available CPUs, 8)` git processes started by ccvcslib run at once for the user running them. It applies
+to every git the library starts, every question, bounded or not, question 74's hook runs included, and it always
+holds: no git the library starts runs without a slot, an inherited one (3 below) or a place in the in-process limit
+(5 below). When the number of CPUs cannot be read, N is 8. A git waiting on its own hook shares its slot with the
+gits that hook's questions start (3 below); they are counted as one.
 
 1. **Slots are lock files.** The slots are files `slot-0` .. `slot-<N-1>` in one folder per user, made on first use:
    `<std::env::temp_dir()>/ccvcslib-git-slots-<uid>/` on macOS and Linux (`<uid>` the user's numeric id), whose
    `temp_dir` can be shared by every user, and `<std::env::temp_dir()>/ccvcslib-git-slots/` on Windows, whose
    `temp_dir` is the user's own. On macOS and Linux the folder is made with owner-only permissions (`0700`), so no
    other user can open its slot files. A process takes a slot by holding an exclusive
-   lock on one of those files (`std::fs::File::try_lock`, and `lock` to wait), for exactly as long as the git it
+   lock on one of those files (`std::fs::File::try_lock`), for exactly as long as the git it
    started runs (until it is waited for, killed or its output fully read). The operating system drops the lock when
    the holder exits, so a crash or a kill leaks no slot. No new dependency.
 2. **Taking a slot.** Try each slot once without waiting, starting at a slot chosen from the process id, so callers
-   spread out. If all are held, wait on one slot (the one chosen) until it frees. N is read once per process.
-3. **Calls from inside git do not take a slot.** The library sets `CCVCSLIB_IN_GIT=1` in the environment of every git
-   it starts. A process that finds `CCVCSLIB_IN_GIT` in its own environment starts its git without a slot. Hooks
-   inherit it, so a guard hook's own questions never wait on the slots their parent write holds, and no deadlock is
-   possible. The name does not start with `GIT_`, so the hook scrub (`git_env_removes`) keeps it. Question 74's two
-   hook runs (`git hook run`) take no slot either: that git only waits on the repository's hook, a program other
-   than git that runs as long as the repository makes it, and a slot held for it would hold up the user's other gits
-   for that long. Wuji asked for this (its section C, point 3: no slot is held while a hook program runs).
+   spread out. If all are held, wait for the chosen one by trying it again at short intervals (`try_lock`, never the
+   blocking `lock`), so the wait can end at the call's deadline or cancellation (section 11). N is read once per
+   process.
+3. **A git started inside a git reuses its parent's slot.** The library sets `CCVCSLIB_GIT_SLOT` in the environment of
+   every git it starts to the absolute path of the lock file that git holds (`<folder>/slot-3`, say). A process that
+   finds `CCVCSLIB_GIT_SLOT` in its own environment (a hook's question, the parent git waiting on that hook) takes no
+   slot of the N: it holds the nested lock file named by the token with `-1` added (`<folder>/slot-3-1`), made on
+   first use, checked as a slot file is (5 below) and in the same folder, waiting for it as in 2 when another of the
+   hook's processes holds it, and sets `CCVCSLIB_GIT_SLOT` to that nested file's path for the git it starts, so a
+   hook of that git nests one level deeper (`slot-3-1-1`). So a parent's slot runs one git at a time at each depth,
+   and every depth below waits on the one above it to be waiting on its hook: no overrun, and no deadlock, since a
+   process waits only on a lock one level below every lock its own ancestors hold. The name does not start with
+   `GIT_`, so the hook scrub (`git_env_removes`) keeps it. `CCVCSLIB_IN_GIT` is no longer set or read. Question 74's
+   two hook runs take a slot like every other git, and the hook's own questions reuse it.
 4. **The wait is not a stall.** The stuck and total limits (`git_limit_bounds`) start when git starts, after the slot
-   is taken.
-5. **A slot folder or slot file that cannot be used** (not creatable, not lockable, or on macOS and Linux not the
-   user's own) is not a failure: the call runs without a slot. The folder is not the user's own when it is owned by
+   is taken. The caller's deadline (section 11) covers the wait too.
+5. **The in-process limit.** A slot folder or slot file (a nested one included) that cannot be used (not creatable,
+   not lockable, or on macOS and Linux not the user's own) is not a failure: the call takes a place in the process's
+   own limit instead, a count of N places shared by every thread of the process (1 place for a process that holds an
+   inherited token, 3 above), waiting for a free one as in 2. It holds the cap within the process; across processes
+   only the lock files can, and the call never runs uncapped. The folder is not the user's own when it is owned by
    another user, open to others (any group or other permission bit), or a link, checked without following it. On
    macOS and Linux each slot file, for a try or for the wait, is opened without following a link (`O_NOFOLLOW`) and
    then checked on its open handle (`File::metadata`), so the file checked is the file locked: it is the user's own
-   only when it is a regular file owned by the user, open to no one else, with one link. The cap protects the
-   machine; it must never be why a question gets no answer.
-6. **Same on macOS, Linux and Windows** (charter, always true 3): `File::lock` is advisory `flock` on Unix and
+   only when it is a regular file owned by the user, open to no one else, with one link. An inherited token naming a
+   file outside the user's slot folder is not used. The cap must never be why a question gets no answer.
+6. **Same on macOS, Linux and Windows** (charter, always true 3): `File::try_lock` is advisory `flock` on Unix and
    `LockFileEx` on Windows; both are dropped on exit.
 7. **No override.** No environment variable or setting changes N. A test that needs to see the cap counts held
    slots by trying the lock files.
+8. **Tests.** N gits across processes; a hook whose questions run while its parent git holds the slot (they finish,
+   and hold the nested file, not a slot of the N); two such questions at once in one hook (one at a time); an
+   unusable slot folder with more than N calls on threads of one process (never more than N at once); question 74's
+   hook runs holding a slot.
 
-The toolchain must have `File::lock` and `File::try_lock` (stable since Rust 1.89); `Cargo.toml` states
-`rust-version = "1.89"`.
+The toolchain must have `File::try_lock` (stable since Rust 1.89); `Cargo.toml` states `rust-version = "1.89"`.
 
 ## 7. The version floor (batch 3)
 
@@ -503,12 +517,13 @@ Bob's answer to CCV-WUJI-HOOKS (2026-11-28, through creator): git runs its own h
 library never finds, lists or runs a hook itself. Bob's answer to W4-HOOKS (2026-11-29, mortar #5932, through
 Designer-Mortar): the commit with hooks is made Wuji's way, from a tree with no working folder touched, with git
 running pre-commit and commit-msg (`git hook run`) against a private index holding that tree, and `commit-tree`
-making the commit. It replaces the plain `git commit` this section first had.
+making the commit. It replaces the plain `git commit` this section first had. Bob, 2026-12-02 (creator #505): the
+commit includes what a pre-commit hook stages, as git does.
 
 - **74. `commit_with_hooks(dir, tree: &Revision, parents: &[Revision], message: &str, author: Option<Person>,
   committer: Option<Person>) -> HookedCommit`** (W4). The commit question 54 makes of the same arguments, made only
-  once the repository's pre-commit and commit-msg hooks have run on it and neither refused, with the message as
-  commit-msg left it. `HookedCommit` is `Committed { commit: Revision, message: String }` (the message as committed,
+  once the repository's pre-commit and commit-msg hooks have run on it and neither refused, with the tree as
+  pre-commit left the private index and the message as commit-msg left it. `HookedCommit` is `Committed { commit: Revision, message: String }` (the message as committed,
   so the caller can read its trailers) or `Refused { hook: CommitHook, exit: i32, output: String }`; `CommitHook` is
   `PreCommit` or `CommitMsg`.
   1. **Before anything runs:** question 54's refusals (a tree or parent not a full id, a person refused, a message
@@ -536,27 +551,33 @@ making the commit. It replaces the plain `git commit` this section first had.
      and the output: the run's stdout, then its stderr, as text, any bytes that are not UTF-8 replaced. `git hook run`
      sends a hook's stdout to its stderr, so both arrive there in the order the hook wrote them. Nothing is committed,
      and after a refusing pre-commit, commit-msg does not run. A hook run that ends with no exit code is `Failed`.
-  6. **The commit:** otherwise `commit-tree` as question 54 (bounded, signing off, no hook) makes the commit of `tree`
-     and `parents` with the hooked message, `author` and `committer`, and the answer is `Committed`.
+  6. **The commit:** otherwise `write-tree` writes the private index as the hooks left it (bounded), and
+     `commit-tree` as question 54 (bounded, signing off, no hook) makes the commit of that tree and `parents` with the
+     hooked message, `author` and `committer`, and the answer is `Committed`. With no hook staging anything, that
+     tree is `tree`. A private index the hook left unmerged, or `write-tree` failing, is `Failed` with git's message,
+     and nothing is committed.
   - **What it never does.** It moves no ref, writes no index and no file of `dir`'s, and runs no other hook (no
     prepare-commit-msg, no post-commit; no post-index-change, since the private index is set with hooks off;
     commit-tree moves no ref, so no reference-transaction). The commit holds
-    `tree`, whatever a hook does: unlike `git commit`, which commits the index as pre-commit left it, a hook's `git add`
-    to the private index or edit to the files is not in the commit. What a hook writes is the hook's own doing.
+    the private index as pre-commit left it, as `git commit` commits the index as pre-commit left it: a hook's `git
+    add` (which writes the private index, named by `GIT_INDEX_FILE`) is in the commit; a hook's edit to the files that
+    it does not stage is not, as with git. The hook's `git add` also writes the file it read into the store; `dir`'s own
+    index is not written. What a hook writes beyond that is the hook's own doing.
   - **The hooks' environment.** The two hook runs give the hooks the environment below, not the library's reading
-    settings: the removal of inherited git variables every run gets, `GIT_TERMINAL_PROMPT=0`, `CCVCSLIB_IN_GIT=1`
+    settings: the removal of inherited git variables every run gets, `GIT_TERMINAL_PROMPT=0`, `CCVCSLIB_GIT_SLOT`
     (section 6.3), `GIT_INDEX_FILE` and the private index's own settings, and `GIT_EDITOR=:`, which is what
     `git commit -m` gives its hooks for a message given on its command line (checked on 2.56). They do not get `LC_ALL=C` (the
     caller's locale is kept: a hook's output is for a person), `GIT_OPTIONAL_LOCKS=0`, rule 9's variables or
     `GIT_LITERAL_PATHSPECS` (section 1, rules 4 and 9): a hook reads the repository as plain git shows it, and its
     pathspecs are its own. Wuji's own runner works the same way.
   - **Limits and the cap.** Setting the private index and the two hook runs have no time limit
-    (`GitLimit::Unlimited`): how long a hook runs is the repository's. commit-tree is bounded, as question 54's. The
-    hook runs take no slot (section 6.3); every other run of the question takes one as usual.
+    (`GitLimit::Unlimited`): how long a hook runs is the repository's. `write-tree` and commit-tree are bounded, as question
+    54's. Every run takes a slot, the hook runs included, and the hooks' own questions reuse that slot (section 6.3).
   - **Floor.** `git hook run` is older than the write floor (2.46.0, section 7), so it needs no floor of its own; the
     caller asks question 71 once, as for every write.
   - The cases to test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "Tests that prove it"), with: a
-    hook killed by a signal, a hook that `git add`s a file (not in the commit), and the hooks' environment above.
+    hook killed by a signal, a hook that `git add`s a file (in the commit, and `dir`'s index unchanged), a hook that edits a
+    file without staging it (not in the commit), a hook that leaves the private index unmerged (`Failed`), and the hooks' environment above.
     gitio `git_commit_hooks.rs`, `run_hook.rs`, `git_hook_folder.rs`; Wuji's commit-hook rules quoted at the end of
     `ccvcslib-questions-from-wuji-2026-11-28.md`.
 - **`commit_index` (question 30) loses its switch.** `CommitHooks` goes, and `commit_index(dir, name, email,
@@ -580,3 +601,68 @@ object id, which question 15's `TrackedEntry` does not answer. A new question, s
   path's stage 0, each as `<mode> <id> <stage>\t<path>`.
   - Tests: a file, an executable file, a link and a nested repository, each with its id; a conflicted path's three
     stages; a partial copy's paths outside its cone; a path with a newline (unix); `dir` a folder below the top.
+
+## 11. Deadlines and cancellation (Bob, 2026-12-02)
+
+Every call can be given a deadline and a cancellation handle; past either, it stops its git and answers so.
+
+- **The types.** `CallControl` is plain: `CallControl::default()` (no deadline, no handle: the call behaves as before
+  this section), `.deadline(Duration)` and `.cancel(&CancelHandle)`, each returning the control. `CancelHandle` is
+  `Clone + Send + Sync`; `CancelHandle::new()`, `cancel()` (from any thread, any number of times) and
+  `is_cancelled()`. `Stop` is `DeadlinePassed` or `Cancelled`.
+- **How a call gets them.** `GitVcs::under(&self, control: CallControl) -> GitVcsUnder`: a `GitVcs` with that control,
+  which implements `Vcs` (and so every capability, section 12) and `GitVcs`'s own methods, each call under `control`.
+  `GitVcs` itself keeps its one field and its behaviour, so `GitVcs { policy }` and `GitVcs::default()` build as
+  before. Every question takes it, the network ones (49's `remote_refs`, 68, 69) included.
+- **What the deadline covers.** The deadline runs from the moment the method is called, over everything the call
+  does: each wait for a slot or a place (section 6), every git run, and the work between them. The question's own
+  limits (section 1, rule 7; `GitLimit`) still apply inside it; the deadline never lengthens them. A deadline of zero
+  answers `Stop::DeadlinePassed` before anything runs; so does a handle already cancelled (`Stop::Cancelled`).
+- **When it passes, or the handle is cancelled.** The wait for a slot ends; a running git is stopped and waited for:
+  on macOS and Linux it is sent `SIGTERM` first, so git removes its own lock files (`index.lock`, a ref's `.lock`) as
+  it does on that signal, and is killed if it still runs one second later; on Windows it is killed. Its slot is
+  freed and the call's temporary files and indexes are removed, as on every return. The answer is
+  `Err(VcsError::Stopped(Stop))`, a new variant, never `Unavailable` or `Failed`. A call checks the deadline and the
+  handle at least every 50 ms while it waits or runs.
+- **What a stopped write leaves.** What git had written before the stop stays (objects, a ref already moved, files
+  already written, a push the remote already took); the answer says only that the call was stopped, so the caller
+  reads the state again before going on. A question that makes several runs starts no further run once stopped.
+- **Hooks.** A hook's own questions get no deadline from their parent: they are a new caller. When the parent's git
+  is stopped, its hook is git's to stop.
+- **Tests.** A deadline that passes while waiting for a slot (all N held): `DeadlinePassed`, no git started; one that
+  passes while a git runs (a slow hook or a blocked read): `DeadlinePassed`, the git gone, its slot free, no lock file
+  left on macOS and Linux; a handle cancelled from another thread: `Cancelled`; a network call against a remote that
+  never answers: `DeadlinePassed`; `CallControl::default()` answers as `GitVcs` does.
+
+## 12. Capability traits (Bob, 2026-12-02)
+
+`Vcs` keeps every method and stays what `GitVcs` implements, so every caller that names `Vcs` builds unchanged. Five
+capability traits each declare part of its methods, with the same signatures and docs, and every `Vcs` is each of
+them (a blanket `impl<T: Vcs + ?Sized> VcsReads for T`, and so on, each method calling `Vcs`'s), so `Vcs` is their
+union. A caller that needs one capability bounds on that trait (`fn f(vcs: &impl VcsReads)`), and a test double
+implements only the capability its code uses; a double's own `impl VcsReads for Double` builds beside the blanket impl,
+as `Double` is not a `Vcs` (checked with rustc 1.95 across two crates). A caller does not bring `Vcs` and a capability
+trait into scope together where it calls a method on a concrete `GitVcs`: both name the method, and rustc asks which.
+
+The split, by question:
+- **`VcsRemotes`:** `remote_refs`, `remote_push_urls` (49), `fetch_ref` (68), `push_refs` (69).
+- **`VcsHooks`:** `hooks_folder` (47), `commit_with_hooks` (74).
+- **`VcsWorkingCopies`:** making and changing working copies: `make_working_copy_at` (19), `make_repository` (22),
+  `copy_repository_at` (25), `set_index` (61), `move_working_copy` (62), `write_paths_from` (63),
+  `make_empty_working_copy` (64), `fill_working_copy` (65), `choose_paths`, `add_paths` (66), `remove_working_copy`
+  (67).
+- **`VcsWrites`:** objects, refs and the index: `record_nested_repository` (23), `track_paths_with_kinds` (24),
+  `stage_all` (29), `commit_index` (30), `move_refs` (52), `put_on_branch` (53), `commit_tree` (54), `merge_trees`
+  (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70).
+- **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
+  `message_with_trailers` (60), `system_version` (71) and `index_entries` (75).
+
+A question added later goes in `Vcs` and in the one capability its kind names.
+
+## 13. Where the tests run (Bob, 2026-12-02)
+
+The whole suite (`cargo test --offline`, unit and integration) and the lint run on macOS, on gammaAI's Windows and on
+gammaAI's WSL Ubuntu, each with its own git (2.56.1 on gammaAI). The README names a system as tested only once the
+whole suite has passed there at the tagged commit, and names the run; until then it says the system is not yet
+tested. A test that cannot hold on a system (a `\` in a file name on Windows, a link where links are off) is written
+for the systems it holds on, with the reason in the test, and the README says which.
