@@ -140,8 +140,7 @@ cargo clippy --all-targets -- -D warnings
 ```
 
 The tests that run git make a throwaway repository in a temporary folder and remove it. The tests run on macOS and
-Linux. On Windows the library builds, but its tests are not run there yet, so the cap on git processes is untested on
-Windows.
+Linux. On Windows the library builds but the tests are not run, so the cap on git processes is untested there.
 
 ## Documentation
 
