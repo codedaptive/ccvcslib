@@ -28,12 +28,13 @@ use std::path::Path;
 /// 1. Before any run, `git_commit_tree`'s refusals (Failed, no exit status): a tree or parent that is not a full id
 ///    ("not a revision id"), a refused person (`person_env`), a message holding NUL ("message contains NUL").
 /// 2. A `TempIndex` is set to `tree`: in a working copy by `git_set_index_file` (the tree check, `read-tree --reset`,
-///    and `sparse-checkout reapply` in a partial copy, so a hook's `git status` shows no out-of-cone path deleted); in
-///    a bare repository (one `rev-parse --is-bare-repository`) by `git_check_tree` then a plain `read-tree`, since
-///    `--reset` and `-m` need a work tree and the plain read needs none. These runs carry `GIT_ENV_STORED` and, but for
-///    `git_check_tree`'s, the index's pairs; every run after the tree check (`read-tree`, and `git_set_index_file`'s
-///    config read and reapply) takes `-c GIT_NO_HOOKS`, so writing the private index runs no hook (post-index-change
-///    among them).
+///    and in a partial copy the skip-worktree marks on entries outside the cone with nothing at their paths on disk,
+///    so a hook's `git status` shows none of those entries deleted); in a bare repository (one `rev-parse
+///    --is-bare-repository`) by `git_check_tree` then a plain `read-tree`, since `--reset` and `-m` need a work tree
+///    and the plain read needs none. These runs carry `GIT_ENV_STORED` and, but for `git_check_tree`'s, the index's
+///    pairs; every run after the tree check (`read-tree`, and `git_set_index_file`'s config read, `rev-parse
+///    --show-cdup`, `ls-files`, `sparse-checkout check-rules` and `update-index`) takes `-c GIT_NO_HOOKS`, so writing
+///    the private index runs no hook (post-index-change among them).
 /// 3. `git hook run --ignore-missing pre-commit`, through `git_hook_run`, with only the index's pairs added: git finds
 ///    the hook, skips one missing or not executable, and runs it with no stdin, reading `tree`'s files as staged.
 /// 4. `message` in a file of its own `RunFolder`, then `git hook run --ignore-missing commit-msg -- <file>` the same

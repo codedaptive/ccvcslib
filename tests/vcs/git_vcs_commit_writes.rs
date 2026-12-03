@@ -309,6 +309,47 @@ fn commit_with_hooks_partial_copy_keeps_outside_cone_entries() {
 
 #[cfg(unix)]
 #[test]
+fn commit_with_hooks_private_index_marks_only_absent_entries_outside_the_cone() {
+    let mut failed = Vec::new();
+    for (case, sparse_index) in [("full index", false), ("sparse index", true)] {
+        let result = std::panic::catch_unwind(|| {
+        let tmp = TempDir::new("hook-sparse-added");
+        let (repo, _, _) = hook_repo(&tmp);
+        fs::create_dir(repo.join("a")).unwrap();
+        fs::write(repo.join("a/file"), "a contents\n").unwrap();
+        crate::test_repo::git(&repo, &["add", "a/file"]);
+        crate::test_repo::git(&repo, &["commit", "-q", "-m", "cone a"]);
+        crate::test_repo::git(&repo, if sparse_index {
+            &["sparse-checkout", "init", "--cone", "--sparse-index"]
+        } else {
+            &["sparse-checkout", "init", "--cone"]
+        });
+        crate::test_repo::git(&repo, &["sparse-checkout", "set", "a"]);
+        fs::create_dir(repo.join("b")).unwrap();
+        fs::write(repo.join("b/new"), "b/new bytes\n").unwrap();
+        crate::test_repo::git(&repo, &["add", "--sparse", "b/new"]);
+        crate::test_repo::git(&repo, &["commit", "-q", "-m", "b/new"]);
+        let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+        let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+        assert!(!repo.join("src/deep/sub/leaf.ts").exists(), "{case}");
+        let listing = tmp.join("listing");
+        write_hook(&repo.join(".git/hooks/pre-commit"), &format!("#!/bin/sh\ngit ls-files -t > '{}'\n", listing.display()));
+        let answer = GitVcs::default().commit_with_hooks(&repo, &tree, &[head], "message", None, None).unwrap();
+        assert!(matches!(answer, HookedCommit::Committed { .. }), "{case}: {answer:?}");
+        let listing = fs::read_to_string(listing).unwrap();
+        let lines: Vec<&str> = listing.lines().collect();
+        assert!(lines.contains(&"H b/new"), "{case}: {listing}");
+        assert!(lines.contains(&"S src/deep/sub/leaf.ts"), "{case}: {listing}");
+        assert_eq!(fs::read(repo.join("b/new")).unwrap(), b"b/new bytes\n", "{case}");
+        });
+        if result.is_err() { eprintln!("{case}: FAILED"); failed.push(case); }
+        else { eprintln!("{case}: passed"); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[cfg(unix)]
+#[test]
 fn commit_with_hooks_does_not_run_post_index_change() {
     let mut failed = Vec::new();
     for (case, partial, staging) in [("full", false, false), ("partial", true, false), ("staging", false, true)] {
