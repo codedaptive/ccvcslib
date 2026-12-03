@@ -566,7 +566,8 @@ impl Vcs for GitVcs {
         git_message_with_trailers(self.policy, message, trailers)
     }
 
-    /// `git_set_index`: the tree check, `read-tree --reset`, the sparse setting read and, on a partial copy, reapply.
+    /// `git_set_index`: the tree check, `read-tree --reset`, the sparse setting read and, on a partial copy, the
+    /// skip-worktree marks on entries outside the cone whose files are absent from disk.
     fn set_index(&self, dir: &Path, tree: &Revision) -> Result<(), VcsError> {
         git_set_index(self.policy, dir, tree)
     }

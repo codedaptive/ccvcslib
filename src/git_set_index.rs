@@ -14,9 +14,11 @@ use std::path::Path;
 /// options, so the repository's hooks (a post-index-change hook among them) run as git finds them. A `tree` that is
 /// not a full id (`check_full_revision_id`) is refused before any run.
 /// Lock paths: dir's own index.lock (`git_run_lock_paths`), named by `locks_left_after` when the call is stopped; the
-/// span covers every run of `git_set_index_file`, its `cat-file` tree check and config read too, which write nothing,
-/// so a lock another git takes during them could be named. The window is narrow; the span stays here because
-/// `git_set_index_file` also sets commit_with_hooks' private index.
+/// span covers every run of `git_set_index_file`. Two of them write the index, `read-tree --reset` and, on a partial
+/// copy with an entry outside the cone whose file is absent, `update-index`; the rest write nothing (the `cat-file`
+/// tree check, the config read and, on a partial copy, `rev-parse --show-cdup`, `ls-files` and `sparse-checkout
+/// check-rules`), so a lock another git takes during them could be named. The window is narrow; the span stays here
+/// because `git_set_index_file` also sets commit_with_hooks' private index.
 pub(crate) fn git_set_index(policy: GitEnvPolicy, dir: &Path, tree: &Revision) -> Result<(), VcsError> {
     check_full_revision_id(tree)?;
     let locks = git_run_lock_paths(policy, dir, true, &[], false, false)?;

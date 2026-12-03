@@ -4,10 +4,10 @@
 //! `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`) and its implementations, `GitVcs` and `GitVcsUnder` (the same
 //! `GitVcs` with each call under a `CallControl`), where `GitVcs`'s methods each make at most three git calls
 //! (counted for a call with no deadline and no handle; with either, `commit_index`, `fetch_ref`, `move_refs`,
-//! `push_refs`, `push_refs_atomic` and `put_on_branch` first make at most one bounded `rev-parse --absolute-git-dir
-//! --git-common-dir` for their lock paths (none when there is no lock path to read), `commit_index` also
-//! `symbolic-ref`, `push_refs` and `push_refs_atomic` also `config`, and `make_repository` on an existing repository
-//! the rev-parse alone) but `track_paths_with_kinds`,
+//! `push_refs`, `push_refs_atomic`, `put_on_branch` and `set_index` first make at most one bounded `rev-parse
+//! --absolute-git-dir --git-common-dir` for their lock paths (none when there is no lock path to read), `commit_index`
+//! also `symbolic-ref`, `push_refs` and `push_refs_atomic` also `config`, and `make_repository` on an existing
+//! repository the rev-parse alone) but `track_paths_with_kinds`,
 //! which makes four (add, the folder's prefix, the listing, the index write: the write
 //! reads its paths from the top of the working copy, so it needs the prefix, and the listing takes no pathspec file),
 //! `move_refs`, which makes one transaction plus, only when git refuses it, one read per ref up to the first stale
@@ -15,13 +15,17 @@
 //! each; `merge_trees` one run; `replay_onto` one run after the `replay -h` probe, which `git_replay_usage` keeps per
 //! git program and which is all `can_replay` runs), `files_as_tree`, which makes up to eight (rev-parse, read-tree, the
 //! config read, and only on a partial copy ls-files, sparse-checkout check-rules and, when an entry is outside the
-//! cone, update-index, then add with the excludes, write-tree), `commit_with_hooks`, up to nine (rev-parse --is-bare-repository, cat-file,
-//! read-tree, and in a working copy the config read and sparse-checkout reapply only on a partial copy, then the
-//! pre-commit and commit-msg hook runs, then write-tree and commit-tree; none on a refusal before any run), `index_as_tree`, up to four (rev-parse for the index path, write-tree, and only
+//! cone, update-index, then add with the excludes, write-tree), `commit_with_hooks`, up to twelve (rev-parse
+//! --is-bare-repository, cat-file, read-tree; in a working copy the config read, and only on a partial copy rev-parse
+//! --show-cdup, ls-files, sparse-checkout check-rules and, when an entry outside the cone has no file on disk,
+//! update-index; then the pre-commit and commit-msg hook runs, write-tree and commit-tree; none on a refusal before
+//! any run), `index_as_tree`, up to four (rev-parse for the index path, write-tree, and only
 //! when write-tree fails rev-parse --show-toplevel and ls-files), `tree_with_paths`, up to five (up to two ls-tree
 //! reads, read-tree, update-index, write-tree; none on a refusal), `write_blob` one, `tree_of_entries` up to two
-//! (update-index, write-tree; none on a refusal), `set_index`, up to four (cat-file,
-//! read-tree --reset, the config read and sparse-checkout reapply only on a partial copy), `move_working_copy`, five
+//! (update-index, write-tree; none on a refusal), `set_index`, up to seven (cat-file, read-tree --reset, the config
+//! read, then only on a partial copy rev-parse --show-cdup, ls-files, sparse-checkout check-rules and, when an entry
+//! outside the cone has no file on disk, update-index; up to eight with a deadline or handle, the lock paths'
+//! rev-parse first), `move_working_copy`, five
 //! when it moves (two cat-file tree checks, update-index --refresh, the read-tree -n dry-run check, read-tree -m -u),
 //! seven when the check refuses and eight when the move refuses (each refusal adds diff, diff-index and ls-files),
 //! `write_paths_from`, four to seven (cat-file, ls-tree, the prefetch's ls-tree -r, then cat-file --batch-check when
@@ -32,10 +36,10 @@
 //! `remove_working_copy` one, and `fetch_ref`, `push_refs`, `push_refs_atomic` and `pack_store` one each, bounded but
 //! for the build id's two reads, `stored_contents`' read, `remote_refs`' network read, the network writes of
 //! `fetch_ref`, `push_refs` and `push_refs_atomic`, `pack_store`'s packing and the copies and writes, which have no
-//! time limit (among them
-//! `track_paths_with_kinds`' add, listing and index write, and every run of `set_index`, `move_working_copy`,
-//! `write_paths_from`, `make_empty_working_copy`, `fill_working_copy`, `choose_paths`, `add_paths` and
-//! `remove_working_copy`, and the set-up and hook runs of `commit_with_hooks`); its prefix read, the ref writes of
+//! time limit (among them `track_paths_with_kinds`' add, listing and index write, every run of `set_index` but its
+//! lock paths' rev-parse, and every run of `move_working_copy`, `write_paths_from`, `make_empty_working_copy`,
+//! `fill_working_copy`, `choose_paths`, `add_paths` and `remove_working_copy`, and the set-up and hook runs of
+//! `commit_with_hooks`); its prefix read, the ref writes of
 //! `move_refs` and `put_on_branch`, `commit_tree`'s and `write_blob`'s object writes, `commit_with_hooks`' write-tree and commit-tree, every run of
 //! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded. The
 //! other calls (`listing_size` one, bounded, through the counting run `git_run_counted`; `system_version` one,
@@ -357,6 +361,8 @@ mod refuse_tree_paths;
 mod temp_index;
 mod temp_index_seeded;
 mod git_files_as_tree;
+mod mark_outside_cone;
+mod is_partial_copy;
 mod exclude;
 mod exclude_pathspec;
 mod git_index_as_tree;
