@@ -334,8 +334,14 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::push_refs(vcs, dir, remote, pushes, label))
     }
 
-    fn push_refs_atomic(&self, dir: &Path, remote: &str, pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
-        self.run(|vcs| Vcs::push_refs_atomic(vcs, dir, remote, pushes))
+    fn push_refs_atomic(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<Vec<PushOutcome>, VcsError> {
+        self.run(|vcs| Vcs::push_refs_atomic(vcs, dir, remote, pushes, label))
     }
 
     fn pack_store(&self, dir: &Path) -> Result<(), VcsError> {

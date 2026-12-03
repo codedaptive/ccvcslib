@@ -1,0 +1,27 @@
+//! `GitGroup::join`: recording the group a started git runs in.
+//!
+//! No sibling unit tests: tested on macOS and Linux in `src/git_stop_tests.rs`; the Windows path has no test here.
+
+use super::GitGroup;
+#[cfg(windows)]
+use crate::windows_job::WindowsJob;
+use std::process::Child;
+
+impl GitGroup {
+    /// Records the group `child`, just started from `start`'s command, runs in: with `own`, on macOS and Linux its
+    /// own pid as the group's leader, on Windows a job object made around it (`WindowsJob::around`, None when one
+    /// cannot be made, and the git is then stopped alone).
+    pub(crate) fn join(&mut self, child: &Child) {
+        if !self.own {
+            return;
+        }
+        #[cfg(unix)]
+        {
+            self.leader = Some(child.id());
+        }
+        #[cfg(windows)]
+        {
+            self.job = WindowsJob::around(child);
+        }
+    }
+}

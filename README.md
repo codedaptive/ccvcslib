@@ -83,12 +83,12 @@ Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.5.0" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.0" }
 ```
 
 **Platforms.** ccvcslib builds on macOS, Linux and Windows, and its whole test suite and lint pass on all three at
-the commit v0.5.0 tags
-([run 47070043380](https://github.com/codedaptive/ccvcslib/actions/runs/47070043380)); the same checks run on
+the commit v0.6.0 tags
+([run 47108068721](https://github.com/codedaptive/ccvcslib/actions/runs/47108068721)); the same checks run on
 GitHub Actions at every push. A few tests do not run on Windows because Windows cannot hold what they make, such as
 a file name with a `*` or `\` in it; each says why in the test.
 

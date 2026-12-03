@@ -2,6 +2,22 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.0 — 2026-12-03
+
+**Atomic push takes an operation label, and `files_as_tree` understands a partial (cone) copy.**
+
+Breaking:
+
+- `push_refs_atomic`, on `Vcs` and on `VcsRemotes`, takes a fourth argument, `label: Option<&OperationLabel>`, as
+  `push_refs` does. Pass `None` for the 0.5.0 behaviour; an implementor adds the parameter.
+
+What changes:
+
+- `files_as_tree` in a partial (cone) copy keeps the entries of `base` that lie outside the cone and are absent from
+  disk, takes files on disk outside the cone like any other, and never answers `Failed` for a path outside the cone.
+  The cone is read from the sparse patterns.
+- Internal: several large files are split into one file per method; no behaviour change.
+
 ## 0.5.0 — 2026-12-03
 
 **Deadlines and cancellation, capability traits, and the whole suite tested on macOS, Windows and Linux.**

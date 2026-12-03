@@ -508,8 +508,14 @@ impl Vcs for GitVcs {
     }
 
     /// `git_push_refs`: the same `push --porcelain` with `--atomic`, all or none; the network write, no time limit.
-    fn push_refs_atomic(&self, dir: &Path, remote: &str, pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, None, true)
+    fn push_refs_atomic(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<Vec<PushOutcome>, VcsError> {
+        git_push_refs(self.policy, dir, remote, pushes, label, true)
     }
 
     /// `git_pack_store`: one `maintenance run --task=gc` with no time limit.

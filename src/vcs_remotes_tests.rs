@@ -30,7 +30,7 @@ fn every_vcs_remotes_method_defaults_to_unavailable() {
         remote_push_urls(dir, "origin"),
         fetch_ref(dir, "origin", "refs/heads/a", "refs/heads/b"),
         push_refs(dir, "origin", &pushes, None),
-        push_refs_atomic(dir, "origin", &pushes),
+        push_refs_atomic(dir, "origin", &pushes, None),
     );
 }
 

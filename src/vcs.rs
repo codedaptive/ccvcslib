@@ -587,10 +587,13 @@ pub trait Vcs {
     }
 
     /// 57. Every file `dir`'s working copy holds that the system does not ignore (tracked files, and untracked files
-    /// not ignored) written as a tree, starting from `base` so paths outside a partial copy's cone stay as in `base`,
-    /// with `excludes` left out while the files are taken: nothing under an excluded path is read from disk, every
+    /// not ignored) written as a tree, starting from `base`. In a partial copy, an entry of `base` outside the cone
+    /// that is absent from disk keeps `base`'s value, never taken as deleted, a file on disk outside the cone (new, or
+    /// written over such an entry) is taken as any other, and no path outside the cone makes the reply Failed. The
+    /// `excludes` are left out while the files are taken: nothing under an excluded path is read from disk, every
     /// entry `base` holds under an excluded folder stays as `base` has it, and a Path leaves out only its own path, so
-    /// `base`'s entries under a folder it replaced go. The index and files are untouched. A `base` not 40
+    /// `base`'s entries under a folder it replaced go, except, in a partial copy, an entry outside the cone, which keeps
+    /// `base`'s value as above. The index and files are untouched. A `base` not 40
     /// or 64 hex digits is Failed("not a revision id"); each exclude is literal (no character a pattern, `*`, `?`, `[`
     /// and `\` included); one that is empty, has an empty, `.` or `..` part, a leading or trailing `/` or a NUL, or on
     /// Windows holds a `\`, is Failed("not a usable exclude: ..."), and one starting with `-` is taken as it is; a
@@ -764,13 +767,21 @@ pub trait Vcs {
     /// system also moves or deletes the local remote-tracking ref the remote's fetch refspec maps a pushed ref to;
     /// given a URL or a path, nothing is promised about tracking refs. A push the system refuses before
     /// sending anything (a local pre-push hook) is Failed with its message and exit code. No pushes is an empty answer
-    /// without checking or running anything, whatever the remote. The same checks as 69 come before anything runs: a
-    /// remote name that is empty, starts with `-` or holds a NUL is Failed("not a usable remote name"), a ref not
-    /// starting with `refs/` Failed("not a full ref name"), an id not 40 or 64 hex digits Failed("not a revision
-    /// id"), a ref holding a NUL, a line break, `:`, `*` or `^`, or given twice, is Failed, and a delete not under At
-    /// is Failed("a delete needs At: <ref>"). The system's own hooks run. A network call: runs with no time limit. A
-    /// system that cannot answer keeps this default, Unavailable.
-    fn push_refs_atomic(&self, _dir: &Path, _remote: &str, _pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
+    /// without checking or running anything, whatever the remote and the label. The same checks as 69 come before
+    /// anything runs: a remote name that is empty, starts with `-` or holds a NUL is Failed("not a usable remote
+    /// name"), a ref not starting with `refs/` Failed("not a full ref name"), an id not 40 or 64 hex digits
+    /// Failed("not a revision id"), a ref holding a NUL, a line break, `:`, `*` or `^`, or given twice, is Failed, and
+    /// a delete not under At is Failed("a delete needs At: <ref>"). The system's own hooks run; `label`, when given, is
+    /// set on the run for them to read (`None` sets nothing and removes nothing), and one that is not allowed is
+    /// Failed("label not allowed") before anything runs, when there is a push to run. A network call: runs with no
+    /// time limit. A system that cannot answer keeps this default, Unavailable.
+    fn push_refs_atomic(
+        &self,
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<Vec<PushOutcome>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
