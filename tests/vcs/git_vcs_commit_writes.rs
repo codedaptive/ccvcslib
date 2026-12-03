@@ -351,7 +351,7 @@ fn commit_with_hooks_runs_hooks_in_bare_repository() {
     let (repo, head, tree) = hook_repo(&tmp);
     let bare = tmp.join("bare.git");
     crate::test_repo::git(&repo, &["clone", "--bare", repo.to_str().unwrap(), bare.to_str().unwrap()]);
-    crate::test_repo::quiet_maintenance(&bare);
+    crate::test_repo::own_config(&bare);
     crate::test_repo::git(&bare, &["config", "user.name", "Test User"]);
     crate::test_repo::git(&bare, &["config", "user.email", "test@example.invalid"]);
     write_hook(&bare.join("hooks/pre-commit"), "#!/bin/sh\npwd > bare-marker\n");

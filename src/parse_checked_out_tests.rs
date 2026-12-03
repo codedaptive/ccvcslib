@@ -28,6 +28,16 @@ fn parse_checked_out_reads_the_branch_and_commit_headers() {
         ("detached", format!("# branch.oid {A}\0# branch.head (detached)\0"), checked(None, Some(A))),
         ("unborn", "# branch.oid (initial)\0# branch.head main\0".to_string(), checked(Some("refs/heads/main"), None)),
         (
+            "HEAD outside refs/heads, glibc and macOS",
+            format!("# branch.oid {A}\0# branch.head (null)\0"),
+            failed("HEAD names no branch git status can show"),
+        ),
+        (
+            "HEAD outside refs/heads, Git for Windows",
+            format!("# branch.oid {A}\0# branch.head (NULL)\0"),
+            failed("HEAD names no branch git status can show"),
+        ),
+        (
             "no name for HEAD",
             format!("# branch.oid {A}\0# branch.head (unknown)\0"),
             failed("HEAD names no branch git status can show"),

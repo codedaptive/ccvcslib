@@ -11,11 +11,13 @@ use std::path::Path;
 /// (a dangling link included), leaving it as it was, and an `into` that is not UTF-8. Then, with the top of `dir`'s
 /// working copy (`git_top_level`) as the source, `git clone --quiet --shared --no-checkout -- <top> <into>` in
 /// `into`'s parent (objects borrowed through alternates, none copied) and
-/// `git -c advice.detachedHead=false checkout --quiet --detach <revision>` in `into`: the revision's tracked files
-/// and nothing else, nested repositories not filled in. A git failure is Failed with git's words; a copy whose
-/// checkout failed is left where it was made. The clone and checkout run with no time limit (`git_run_unlimited`):
-/// a copy takes as long as the repository needs; the `git_top_level` read stays bounded. Answers what Tensile's runners
-/// ask git when they make a scratch checkout of a revision.
+/// `git -c core.autocrlf=false -c advice.detachedHead=false checkout --quiet --detach <revision>` in `into`: the
+/// revision's tracked files and nothing else, nested repositories not filled in. `core.autocrlf=false` keeps the
+/// user's own `core.autocrlf` from converting line endings; the repository's eol and text attributes still apply.
+/// A git failure is Failed with git's words; a copy whose checkout failed is left where it was made.
+/// The clone and checkout run with no time limit (`git_run_unlimited`): a copy takes as long as the repository needs;
+/// the `git_top_level` read stays bounded. Answers what Tensile's runners ask git when they
+/// make a scratch checkout of a revision.
 pub(crate) fn git_make_working_copy_at(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -39,6 +41,7 @@ pub(crate) fn git_make_working_copy_at(
     let top = git_top_level(policy, dir, &[])?;
     let clone = ["clone", "--quiet", "--shared", "--no-checkout", "--", &top.to_string_lossy(), target];
     reply_bytes(git_run_unlimited(parent, &clone, policy))?;
-    let checkout = ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", &revision.0];
+    let checkout =
+        ["-c", "core.autocrlf=false", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", &revision.0];
     reply_bytes(git_run_unlimited(&into, &checkout, policy)).map(drop)
 }

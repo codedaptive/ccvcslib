@@ -32,6 +32,8 @@ fn git_os(cwd: &std::path::Path, args: &[&std::ffi::OsStr], input: &[u8]) -> Str
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
+// Windows cannot hold a folder name ending in a space (spec section 13).
+#[cfg(not(windows))]
 #[test]
 fn uncommitted_paths_in_a_repository_whose_folder_name_ends_in_a_space_hashes_the_files() {
     let tmp = TempDir::new("vcs-uncommitted-space-top");

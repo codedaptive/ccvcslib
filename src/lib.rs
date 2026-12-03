@@ -23,8 +23,9 @@
 //! read-tree --reset, the config read and sparse-checkout reapply only on a partial copy), `move_working_copy`, five
 //! when it moves (two cat-file tree checks, update-index --refresh, the read-tree -n dry-run check, read-tree -m -u),
 //! seven when the check refuses and eight when the move refuses (each refusal adds diff, diff-index and ls-files),
-//! `write_paths_from`, three (cat-file, ls-tree, restore; the cat-file alone with no paths, cat-file and ls-tree when
-//! a path is missing), `make_empty_working_copy` one,
+//! `write_paths_from`, four to seven (cat-file, ls-tree, the prefetch's ls-tree -r, then cat-file --batch-check when
+//! the paths hold blobs, config when any is missing and fetch when there is a promisor remote, then restore; the
+//! cat-file alone with no paths, cat-file and ls-tree when a path is missing), `make_empty_working_copy` one,
 //! `fill_working_copy` two (read-tree --reset, checkout-index), `choose_paths` up to three (sparse-checkout set,
 //! rev-parse --git-path index, and read-tree -m -u only with no index file), `add_paths` one,
 //! `remove_working_copy` one, and `fetch_ref`, `push_refs`, `push_refs_atomic` and `pack_store` one each, bounded but
@@ -67,6 +68,7 @@ mod commit_hook;
 mod hooked_commit;
 mod exit_error_with_stdout;
 mod child_activity;
+mod child_is_working;
 mod dot_git_entry;
 mod file_at_revision_reply;
 mod file_bytes_at_revision_reply;
@@ -239,6 +241,7 @@ mod revision;
 mod revision_entry;
 mod rule_files_in_order;
 mod rule_files_reply;
+mod user_home;
 mod sibling_working_copy;
 mod staged_listing;
 mod status_paths;
@@ -276,6 +279,8 @@ mod git_group;
 mod git_stop;
 #[cfg(windows)]
 mod windows_job;
+#[cfg(windows)]
+mod windows_process_cpu;
 mod work_tree_state;
 mod working_copy_files;
 mod commit_details;
@@ -362,6 +367,10 @@ mod move_outcome;
 mod git_set_index;
 mod git_set_index_file;
 mod git_write_paths_from;
+mod prefetch_missing_blobs;
+mod listed_blob_ids;
+mod batch_check_missing;
+mod parse_promisor_remote;
 mod git_fill_working_copy;
 mod git_check_tree;
 mod git_move_working_copy;
@@ -455,6 +464,7 @@ pub use work_tree_state::WorkTreeState;
 pub use working_copy_changes::WorkingCopyChanges;
 pub use working_copy_files::WorkingCopyFiles;
 use child_activity::ChildActivity;
+use child_is_working::child_is_working;
 use git_env_removes::git_env_removes;
 use read_child_activity::read_child_activity;
 use wait_bounded::wait_bounded;
@@ -586,6 +596,8 @@ mod unhashed_content_integration;
 #[cfg(test)]
 mod child_activity_tests;
 #[cfg(test)]
+mod child_is_working_tests;
+#[cfg(test)]
 mod activity_from_proc_stats_tests;
 #[cfg(test)]
 mod git_env_policy_tests;
@@ -608,6 +620,8 @@ mod read_dot_git_entry_integration;
 mod rule_files_in_order_tests;
 #[cfg(test)]
 mod rule_files_reply_tests;
+#[cfg(test)]
+mod user_home_tests;
 #[cfg(test)]
 mod git_env_removes_tests;
 #[cfg(test)]
@@ -773,6 +787,12 @@ mod reply_tree_id_tests;
 mod git_set_index_tests;
 #[cfg(test)]
 mod git_write_paths_from_tests;
+#[cfg(test)]
+mod listed_blob_ids_tests;
+#[cfg(test)]
+mod batch_check_missing_tests;
+#[cfg(test)]
+mod parse_promisor_remote_tests;
 #[cfg(test)]
 mod git_check_tree_tests;
 #[cfg(test)]

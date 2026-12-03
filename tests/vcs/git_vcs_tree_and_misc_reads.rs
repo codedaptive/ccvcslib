@@ -83,6 +83,7 @@ fn hooks_folder() {
     let bare = tmp.join("bare");
     fs::create_dir(&bare).unwrap();
     git(&bare, &["init", "--bare", "-q"]);
+    crate::test_repo::own_config(&bare);
     git(&bare, &["config", "core.hooksPath", "myhooks"]);
     assert_eq!(GitVcs::default().hooks_folder(&bare), Ok(HooksFolder { folder: bare.join("myhooks"), configured: Some("myhooks".into()) }));
 }

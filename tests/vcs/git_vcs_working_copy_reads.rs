@@ -73,6 +73,7 @@ fn checked_out_names_the_branch_and_commit_on_a_branch_detached_unborn_and_linke
     let unborn = tmp.join("unborn");
     std::fs::create_dir_all(&unborn).expect("mkdir");
     git(&unborn, &["init", "-q"]);
+    crate::test_repo::own_config(&unborn);
     let unborn_branch = git_out(&unborn, &["symbolic-ref", "HEAD"]);
     let named = init_repo(&tmp.join("named"));
     git(&named, &["checkout", "-q", "-b", "féature/x"]);
@@ -99,6 +100,7 @@ fn checked_out_fails_when_head_names_a_ref_outside_refs_heads() {
     let unborn = tmp.join("unborn");
     std::fs::create_dir_all(&unborn).expect("mkdir");
     git(&unborn, &["init", "-q"]);
+    crate::test_repo::own_config(&unborn);
     git(&unborn, &["symbolic-ref", "HEAD", "refs/foo/bar"]);
     let born = init_repo(&tmp.join("born"));
     git(&born, &["symbolic-ref", "HEAD", "refs/foo/bar"]);
@@ -193,6 +195,7 @@ fn sibling_working_copies_give_no_branch_for_a_bare_or_detached_copy() {
     let head = git_out(&repo, &["rev-parse", "HEAD"]);
     let bare = tmp.join("bare.git");
     git(&tmp.path, &["clone", "-q", "--bare", repo.to_str().expect("utf-8 path"), bare.to_str().expect("utf-8 path")]);
+    crate::test_repo::own_config(&bare);
     let (detached, topic) = (tmp.join("detached"), tmp.join("topic"));
     git(&bare, &["worktree", "add", "-q", "--detach", detached.to_str().expect("utf-8 path")]);
     git(&bare, &["worktree", "add", "-q", "-b", "topic", topic.to_str().expect("utf-8 path")]);

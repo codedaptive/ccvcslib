@@ -17,9 +17,10 @@ pub trait VcsWorkingCopies {
     /// sharing `dir`'s stored objects instead of copying them, with `revision` checked out and not on any branch:
     /// the revision's tracked files and nothing else, nested repositories not filled in. `revision` must be an
     /// object id (Failed otherwise, before anything runs); Failed with the system's words when it cannot make the
-    /// copy. Runs with no time limit: a copy of a working copy takes as long as the repository needs. A system that
-    /// cannot answer keeps this default, Unavailable. Answers what Tensile's runners ask git when they make a
-    /// scratch checkout.
+    /// copy. The copy's files are the committed bytes, not converted by the user's `core.autocrlf`; the repository's
+    /// own `eol` and `text` attributes still apply. Runs with no time limit: a copy of a working copy takes as long
+    /// as the repository needs. A system that cannot answer keeps this default, Unavailable. Answers what Tensile's
+    /// runners ask git when they make a scratch checkout.
     fn make_working_copy_at(&self, _dir: &Path, _revision: &Revision, _into: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -64,7 +65,10 @@ pub trait VcsWorkingCopies {
     /// empty or holds NUL is Failed before anything runs (it is refused first); then a `tree` not 40 or 64 hex digits
     /// is Failed("not a revision id") before anything runs, and one that is not a tree's id Failed ("not a tree id"
     /// for another object, git's words for an unknown id) before anything is written. A path starting with `-` is
-    /// written as it is. A system that cannot answer keeps this default, Unavailable.
+    /// written as it is. In a partial clone the blobs of `paths` the store lacks are first found with lazy fetch off
+    /// (so on git 2.44 and later finding them fetches nothing; older git ignores it) and, when any are, fetched from
+    /// the promisor remote in a run of their own, moving no ref and writing no FETCH_HEAD; a failed fetch is Failed
+    /// with git's stderr, and nothing is written. A system that cannot answer keeps this default, Unavailable.
     fn write_paths_from(&self, _dir: &Path, _tree: &Revision, _paths: &[String]) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }

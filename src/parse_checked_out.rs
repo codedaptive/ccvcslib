@@ -7,7 +7,8 @@ use super::{CheckedOut, Revision, VcsError};
 /// are read (both must be there, else Failed("no branch headers")). `branch.oid` is the commit, `(initial)` for
 /// none; any other value that is not an object id is Failed. `branch.head` is the branch name git prints with
 /// `refs/heads/` taken off, so it is put back: `refs/heads/<name>`; `(detached)` is no branch. When HEAD names a ref
-/// outside `refs/heads/`, git prints `(null)` in place of a name (seen on git 2.56), so the full ref cannot be read:
+/// outside `refs/heads/`, git prints a null string's text in place of a name: `(null)` from glibc and macOS git (seen
+/// on git 2.56), `(NULL)` from Git for Windows (seen on git 2.56.1.windows.1). The full ref cannot be read, so both are
 /// Failed("HEAD names no branch git status can show"). `(unknown)` gets the same answer as a parser-only guard; it
 /// has not been seen from real git. A value that is empty or not UTF-8 is Failed.
 pub(crate) fn parse_checked_out(status: &[u8]) -> Result<CheckedOut, VcsError> {
@@ -29,7 +30,7 @@ pub(crate) fn parse_checked_out(status: &[u8]) -> Result<CheckedOut, VcsError> {
 fn branch(head: &[u8]) -> Result<Option<String>, VcsError> {
     match std::str::from_utf8(head) {
         Ok("(detached)") => Ok(None),
-        Ok("(null)" | "(unknown)") => Err(VcsError::Failed("HEAD names no branch git status can show".into())),
+        Ok("(null)" | "(NULL)" | "(unknown)") => Err(VcsError::Failed("HEAD names no branch git status can show".into())),
         Ok(name) if !name.is_empty() => Ok(Some(format!("refs/heads/{name}"))),
         _ => Err(unreadable("branch.head", head)),
     }

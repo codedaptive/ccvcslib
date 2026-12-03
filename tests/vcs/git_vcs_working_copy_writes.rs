@@ -232,7 +232,8 @@ fn move_working_copy_refreshes_a_touched_tracked_file() {
     fs::write(repo.join("a/x"), "after\n").unwrap();
     let to = tree(&repo, &commit_all(&repo, "to"));
     git(&repo, &["reset", "--hard", &head]);
-    fs::File::open(repo.join("a/x")).unwrap().set_times(
+    // Opened for writing: Windows sets a file's times only through a handle with write access.
+    fs::OpenOptions::new().write(true).open(repo.join("a/x")).unwrap().set_times(
         fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(4_070_908_800)),
     ).unwrap();
     let outcome = GitVcs::default().move_working_copy(&repo, &from, &to);
@@ -259,15 +260,58 @@ fn move_working_copy_overwrites_an_ignored_file() {
     assert_eq!(git_out(&repo, &["write-tree"]), to.0);
 }
 
+/// Every ref in `repo` with the object it points at, remote-tracking refs included.
+fn refs(repo: &Path) -> String {
+    git_out(repo, &["for-each-ref"])
+}
+
 #[test]
 fn write_paths_from_fetches_missing_blob() {
     let tmp = TempDir::new("write-paths-lazy-fetch");
     let (repo, commit, blob) = partial_clone(&tmp.path);
-    let source = tree(&repo, &commit);
-    let result = GitVcs::default().write_paths_from(&repo, &source, &["README.md".into()]);
+    // Origin's branch moves ahead of the clone's `refs/remotes/origin/*`, so a fetch that updated a ref would change
+    // `refs` below: with origin unchanged, even a ref-moving fetch would leave every ref where it was.
+    let source = tmp.join("source");
+    fs::write(source.join("ahead.txt"), "ahead\n").unwrap();
+    commit_all(&source, "ahead of the clone");
+    let refs_before = refs(&repo);
+    assert!(refs_before.contains("refs/remotes/origin/"), "{refs_before}");
+    assert!(!repo.join(".git/FETCH_HEAD").exists());
+    let result = GitVcs::default().write_paths_from(&repo, &tree(&repo, &commit), &["README.md".into()]);
     assert_eq!(result, Ok(()));
     assert_eq!(fs::read(repo.join("README.md")).unwrap(), b"# fixture\n");
     assert!(object_present(&repo, &blob));
+    assert_eq!(refs(&repo), refs_before);
+    assert!(!repo.join(".git/FETCH_HEAD").exists());
+}
+
+#[test]
+fn write_paths_from_fails_and_writes_nothing_when_the_fetch_fails() {
+    let tmp = TempDir::new("write-paths-fetch-fails");
+    let (repo, commit, blob) = partial_clone(&tmp.path);
+    // The promisor remote's URL names the source folder; moved away, it can no longer be reached.
+    fs::rename(tmp.join("source"), tmp.join("moved")).unwrap();
+    let files = git_out(&repo, &["ls-tree", "-r", "--name-only", &commit]);
+    let present = |repo: &Path| files.lines().filter(|path| repo.join(path).exists()).collect::<Vec<_>>();
+    let present_before = present(&repo);
+    let index_before = fs::read(repo.join(".git/index")).ok();
+    let refs_before = refs(&repo);
+    let result = GitVcs::default().write_paths_from(&repo, &tree(&repo, &commit), &["README.md".into()]);
+    match result {
+        Err(VcsError::Failed(f)) => {
+            // The prefetch's own fetch fails on the unreachable remote; the restore's lazy fetch would fail too, with
+            // "unable to read sha1 file", so its absence shows the prefetch answered and the restore never ran.
+            assert!(f.message.contains("does not appear to be a git repository"), "{f:?}");
+            assert!(!f.message.contains("unable to read sha1 file"), "{f:?}");
+            assert!(f.exit_status.is_some(), "{f:?}");
+        }
+        other => panic!("expected Failed, got {other:?}"),
+    }
+    assert_eq!(fs::read(repo.join(".git/index")).ok(), index_before);
+    assert!(!repo.join("README.md").exists());
+    assert_eq!(present(&repo), present_before);
+    assert!(!object_present(&repo, &blob));
+    assert_eq!(refs(&repo), refs_before);
 }
 
 #[test]
@@ -290,6 +334,8 @@ fn write_paths_from_writes_leading_dash_paths() {
     assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
 }
 
+// Windows cannot hold a file name with `*`, and every row here turns on `a*` (spec section 13).
+#[cfg(not(windows))]
 #[test]
 fn write_paths_from_writes_literal_paths_and_refuses_missing_paths() {
     let tmp = TempDir::new("write-paths-from");
