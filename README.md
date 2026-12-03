@@ -15,7 +15,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.5.0" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.0" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -35,11 +35,20 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
 
+### Changed in 0.6.0
+
+- Breaking: `push_refs_atomic` (on `Vcs` and `VcsRemotes`) takes a fourth argument, `label: Option<&OperationLabel>`,
+  as `push_refs` does. Pass `None` for the 0.5.0 behaviour; an implementor adds the parameter.
+- `files_as_tree` in a partial (cone) copy: an entry of `base` outside the cone that is absent from disk keeps
+  `base`'s value, a file on disk outside the cone is taken like any other, and the reply is never `Failed` for a path
+  outside the cone (question 57).
+
 ### New questions in 0.5.0
 
 - `index_entries(dir)` (question 75): every entry of the index, in index order, with its path, kind, object id and
   stage. The kind is the mode git recorded in the index, never the mode on disk.
-- `push_refs_atomic(dir, remote, pushes)` (question 69a): question 69's push, all or none (`git push --atomic`).
+- `push_refs_atomic(dir, remote, pushes, label)` (question 69a): question 69's push, all or none (`git push --atomic`),
+  with 69's optional operation label for the hooks.
   When any push is refused, the remote keeps what it held. A remote that cannot push atomically is `Failed`, and
   nothing is pushed ref by ref.
 - `write_blob(dir, bytes)` (question 76): stores the bytes exactly as given, with no filter or line-ending
@@ -61,12 +70,14 @@ The tests that run git make a throwaway repository in a temporary folder and rem
 same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
 
 The whole suite and the lint run on GitHub Actions (`.github/workflows/ci.yml`) on macOS, Windows and Linux at every
-push to `develop` and `main`; the badge above shows the latest run. At v0.5.0 the suite has passed on macOS; Windows
-and Linux are not yet tested until the first run at the tagged commit has passed there.
+push to `develop` and `main`; the badge above shows the latest run. v0.5.0 is tested on all three: the run at its
+tagged commit passed on macOS, Windows and Linux
+(<https://github.com/codedaptive/ccvcslib/actions/runs/47070043380>).
 
 The ssh signing tests need `ssh-keygen`; on a system without it they return early.
 
 Some test rows do not run on Windows, each with its reason in the test: file names Windows cannot hold (a `*`, `?`,
-`:` or `\`, a name ending in a space, a newline), and the check that a busy process reads as runnable, which only
-macOS and Linux can make. Windows has its own rows instead where its behaviour differs, such as the lock names git
+`:` or `\`, a name ending in a space, a newline); the check that a process reads as runnable or waiting, since the
+Windows reading carries CPU time only; and rows that start `sleep` or `true`, which Windows does not have. Windows has
+its own rows instead where its behaviour differs, such as the lock names git
 takes there.
