@@ -13,8 +13,9 @@
 //! `move_refs`, which makes one transaction plus, only when git refuses it, one read per ref up to the first stale
 //! one (`put_on_branch` makes two: the branch read, then the HEAD write; `commit_tree` and `message_with_trailers` one
 //! each; `merge_trees` one run; `replay_onto` one run after the `replay -h` probe, which `git_replay_usage` keeps per
-//! git program and which is all `can_replay` runs), `files_as_tree`, which makes up to four (rev-parse, read-tree, add
-//! with the excludes, write-tree), `commit_with_hooks`, up to nine (rev-parse --is-bare-repository, cat-file,
+//! git program and which is all `can_replay` runs), `files_as_tree`, which makes up to eight (rev-parse, read-tree, the
+//! config read, and only on a partial copy ls-files, sparse-checkout check-rules and, when an entry is outside the
+//! cone, update-index, then add with the excludes, write-tree), `commit_with_hooks`, up to nine (rev-parse --is-bare-repository, cat-file,
 //! read-tree, and in a working copy the config read and sparse-checkout reapply only on a partial copy, then the
 //! pre-commit and commit-msg hook runs, then write-tree and commit-tree; none on a refusal before any run), `index_as_tree`, up to four (rev-parse for the index path, write-tree, and only
 //! when write-tree fails rev-parse --show-toplevel and ls-files), `tree_with_paths`, up to five (up to two ls-tree

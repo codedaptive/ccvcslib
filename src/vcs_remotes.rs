@@ -77,13 +77,21 @@ pub trait VcsRemotes {
     /// system also moves or deletes the local remote-tracking ref the remote's fetch refspec maps a pushed ref to;
     /// given a URL or a path, nothing is promised about tracking refs. A push the system refuses before
     /// sending anything (a local pre-push hook) is Failed with its message and exit code. No pushes is an empty answer
-    /// without checking or running anything, whatever the remote. The same checks as 69 come before anything runs: a
-    /// remote name that is empty, starts with `-` or holds a NUL is Failed("not a usable remote name"), a ref not
-    /// starting with `refs/` Failed("not a full ref name"), an id not 40 or 64 hex digits Failed("not a revision
-    /// id"), a ref holding a NUL, a line break, `:`, `*` or `^`, or given twice, is Failed, and a delete not under At
-    /// is Failed("a delete needs At: <ref>"). The system's own hooks run. A network call: runs with no time limit. A
-    /// system that cannot answer keeps this default, Unavailable.
-    fn push_refs_atomic(&self, _dir: &Path, _remote: &str, _pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
+    /// without checking or running anything, whatever the remote and the label. The same checks as 69 come before
+    /// anything runs: a remote name that is empty, starts with `-` or holds a NUL is Failed("not a usable remote
+    /// name"), a ref not starting with `refs/` Failed("not a full ref name"), an id not 40 or 64 hex digits
+    /// Failed("not a revision id"), a ref holding a NUL, a line break, `:`, `*` or `^`, or given twice, is Failed, and
+    /// a delete not under At is Failed("a delete needs At: <ref>"). The system's own hooks run; `label`, when given, is
+    /// set on the run for them to read (`None` sets nothing and removes nothing), and one that is not allowed is
+    /// Failed("label not allowed") before anything runs, when there is a push to run. A network call: runs with no
+    /// time limit. A system that cannot answer keeps this default, Unavailable.
+    fn push_refs_atomic(
+        &self,
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<Vec<PushOutcome>, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
@@ -113,7 +121,13 @@ impl<T: Vcs + ?Sized> VcsRemotes for T {
     ) -> Result<Vec<PushOutcome>, VcsError> {
         Vcs::push_refs(self, dir, remote, pushes, label)
     }
-    fn push_refs_atomic(&self, dir: &Path, remote: &str, pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
-        Vcs::push_refs_atomic(self, dir, remote, pushes)
+    fn push_refs_atomic(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<Vec<PushOutcome>, VcsError> {
+        Vcs::push_refs_atomic(self, dir, remote, pushes, label)
     }
 }

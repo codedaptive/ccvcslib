@@ -126,7 +126,7 @@ mod capability_union {
             ("remote_push_urls", u.remote_push_urls(dir, "origin").err()),
             ("fetch_ref", u.fetch_ref(dir, "origin", "refs/heads/a", "refs/heads/b").err()),
             ("push_refs", u.push_refs(dir, "origin", &pushes, None).err()),
-            ("push_refs_atomic", u.push_refs_atomic(dir, "origin", &pushes).err()),
+            ("push_refs_atomic", u.push_refs_atomic(dir, "origin", &pushes, None).err()),
             ("hooks_folder", u.hooks_folder(dir).err()),
             ("commit_with_hooks", u.commit_with_hooks(dir, &id, &[], "m", None, None).err()),
         ];
