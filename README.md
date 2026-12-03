@@ -65,3 +65,8 @@ push to `develop` and `main`; the badge above shows the latest run. At v0.5.0 th
 and Linux are not yet tested until the first run at the tagged commit has passed there.
 
 The ssh signing tests need `ssh-keygen`; on a system without it they return early.
+
+Some test rows do not run on Windows, each with its reason in the test: file names Windows cannot hold (a `*`, `?`,
+`:` or `\`, a name ending in a space, a newline), and the check that a busy process reads as runnable, which only
+macOS and Linux can make. Windows has its own rows instead where its behaviour differs, such as the lock names git
+takes there.
