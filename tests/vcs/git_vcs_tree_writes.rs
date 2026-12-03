@@ -455,6 +455,7 @@ fn index_as_tree_reports_unmerged_paths_from_top() {
     commit_all(&repo, "other");
     let status = Command::new("git").args(["merge", "side"]).current_dir(&repo).output().unwrap().status;
     assert!(!status.success());
+    assert_ne!(git_out(&repo, &["ls-files", "-u", "--", "src/deep/conflict"]), "", "merge left no conflict");
     let index = stale_file_and_index_snapshot(&repo);
     for dir in [&repo, &repo.join("src")] {
         assert_eq!(GitVcs::default().index_as_tree(dir), Ok(IndexTreeOutcome::Unmerged(vec!["src/deep/conflict".into()])));
@@ -508,8 +509,11 @@ fn tree_with_paths_selects_literal_entries_and_refuses_invalid_paths() {
     let base = Revision(commit_all(&repo, "base"));
     fs::write(repo.join("changed"), "new").unwrap();
     fs::write(repo.join("added"), "added").unwrap();
-    fs::write(repo.join("a*"), "star").unwrap();
-    fs::write(repo.join("a:b"), "colon").unwrap();
+    // Windows cannot hold a file name with `*` or `:`, so there the `a*` and `a:b` rows are left out (spec section 13).
+    let odd: &[(&str, &str)] = if cfg!(windows) { &[] } else { &[("a*", "star"), ("a:b", "colon")] };
+    for (path, contents) in odd {
+        fs::write(repo.join(path), contents).unwrap();
+    }
     fs::remove_file(repo.join("removed")).unwrap();
     fs::remove_dir_all(repo.join("base-dir")).unwrap();
     fs::create_dir_all(repo.join("from-dir")).unwrap();
@@ -518,11 +522,16 @@ fn tree_with_paths_selects_literal_entries_and_refuses_invalid_paths() {
     let index = stale_file_and_index_snapshot(&repo);
     let before_refs = refs(&repo);
     let vcs = GitVcs::default();
-    let paths = ["changed", "added", "removed", "a*", "a:b"].map(String::from);
+    let paths: Vec<String> = ["changed", "added", "removed"].into_iter().chain(odd.iter().map(|(path, _)| *path)).map(String::from).collect();
     let TreeWithPathsOutcome::Tree(tree) = vcs.tree_with_paths(&repo, &base, &from, &paths).unwrap() else { panic!("expected tree") };
-    assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]), "README.md\na*\na:b\nadded\nbase-dir/file\nchanged\nkeep\nsrc/deep/sub/leaf.ts");
-    for (path, contents) in [("changed", "new"), ("added", "added"), ("keep", "keep"), ("a*", "star"), ("a:b", "colon")] {
-        assert_eq!(git_out(&repo, &["show", &format!("{}:{path}", tree.0)]), contents);
+    let listed = if cfg!(windows) {
+        "README.md\nadded\nbase-dir/file\nchanged\nkeep\nsrc/deep/sub/leaf.ts"
+    } else {
+        "README.md\na*\na:b\nadded\nbase-dir/file\nchanged\nkeep\nsrc/deep/sub/leaf.ts"
+    };
+    assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]), listed);
+    for (path, contents) in [("changed", "new"), ("added", "added"), ("keep", "keep")].iter().chain(odd) {
+        assert_eq!(git_out(&repo, &["show", &format!("{}:{path}", tree.0)]), *contents);
     }
     assert_eq!(vcs.tree_with_paths(&repo, &base, &from, &[]), Ok(TreeWithPathsOutcome::Tree(Revision(git_out(&repo, &["rev-parse", &format!("{}^{{tree}}", base.0)])))));
     for (paths, refusal) in [

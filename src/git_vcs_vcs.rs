@@ -565,8 +565,9 @@ impl Vcs for GitVcs {
         git_set_index(self.policy, dir, tree)
     }
 
-    /// `git_write_paths_from`: the tree check, one `ls-tree` that refuses a path `tree` lacks, then one `restore
-    /// --overlay` of the named paths from `tree`.
+    /// `git_write_paths_from`: the tree check, one `ls-tree` that refuses a path `tree` lacks, the prefetch of the
+    /// paths' blobs a partial clone lacks, found with lazy fetch off (`prefetch_missing_blobs`), then one
+    /// `restore --overlay` of the named paths from `tree`.
     fn write_paths_from(&self, dir: &Path, tree: &Revision, paths: &[String]) -> Result<(), VcsError> {
         git_write_paths_from(self.policy, dir, tree, paths)
     }

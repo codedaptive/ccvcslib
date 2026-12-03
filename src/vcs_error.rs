@@ -20,7 +20,7 @@ pub enum VcsError {
         /// What stopped the call.
         stop: Stop,
         /// Lock files in the caller's repository that a stopped write run left: absent before the run started and present
-        /// after it was stopped, as absolute paths. None is removed, since another git may hold it now.
+        /// after it was stopped, as absolute paths. Nothing is removed, since another git may hold it now.
         locks_left: Vec<PathBuf>,
     },
 }

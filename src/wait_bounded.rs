@@ -3,6 +3,7 @@
 //! Its ZITs are `wait_bounded_integration`'s in `src/wait_bounded_tests.rs`.
 
 use super::call_scope::CallScope;
+use super::child_is_working;
 use super::git_group::GitGroup;
 use super::git_stop::git_stop;
 use super::read_child_activity;
@@ -19,12 +20,13 @@ const POLL: Duration = Duration::from_millis(2);
 /// whether the call is stopped; when it is, git is stopped with its group (`git_stop`) and the answer is Unavailable.
 /// When the wait itself fails, git is stopped and the answer is `stop_failed_wait`'s Failed.
 ///
-/// Stuck means waiting on something: read as not ready to run, and no CPU used since the last look. A child
-/// the machine is too busy to schedule (every process of a reniced test run starved by a full load) is ready
-/// to run, and a live child the kernel will not describe is not known to wait, so both are waited for until
-/// `cap`. A git killed for the machine being busy gives no answer, which its callers read as "not in git", so
-/// a session would answer a path inside its repository as outside. Where the platform has no reading, every
-/// child reads as stuck, so there `stall` bounds wall time.
+/// Stuck means waiting on something: no thread running or ready to run, and no CPU used since the last look
+/// (`child_is_working`). A child the machine is too busy to schedule (every process of a reniced test run starved
+/// by a full load) is ready to run, so it is waited for. A git killed for the machine being busy gives no answer,
+/// which its callers read as "not in git", so a session would answer a path inside its repository as outside. A
+/// reading that cannot be taken (no reading on the platform, a process the kernel will not describe) is never
+/// stuck, so there only `cap` ends the wait. Windows reads CPU time only, so there a git is stuck once it uses no
+/// CPU for `stall`.
 pub(crate) fn wait_bounded(
     child: &mut Child,
     group: &GitGroup,
@@ -43,14 +45,12 @@ pub(crate) fn wait_bounded(
                     return Err(VcsError::Unavailable);
                 }
                 let now = Instant::now();
-                match read_child_activity(child.id()) {
-                    Some(seen) => {
-                        if seen.runnable || cpu.is_some_and(|before| seen.cpu > before) {
-                            working_at = now;
-                        }
-                        cpu = Some(seen.cpu);
-                    }
-                    None => working_at = now,
+                let seen = read_child_activity(child.id());
+                if child_is_working(seen, cpu) {
+                    working_at = now;
+                }
+                if let Some(s) = seen {
+                    cpu = Some(s.cpu);
                 }
                 if now.duration_since(working_at) < stall && now.duration_since(started) < cap {
                     std::thread::sleep(POLL);

@@ -28,9 +28,8 @@ use std::path::Path;
 /// of them never reach this run. Nothing is signed and a commit with no change is allowed. A non-zero exit is Failed
 /// carrying git's stdout and stderr and its exit code, except exit 128 saying "not a git repository", which is
 /// NotAWorkingCopy; Unavailable when git cannot run, Failed when its wait failed (git is then stopped). A write of the
-/// repository's index and refs, so the commit runs
-/// with no time limit; the read of the new commit is bounded and, being the write's own, sets no
-/// `GIT_READ_ENV`. Answers what Tao's cli asks when it records a baseline.
+/// repository's index and refs, so the commit runs with no time limit; the read of the new commit is bounded and,
+/// being the write's own, sets no `GIT_READ_ENV`. Answers what Tao's cli asks when it records a baseline.
 /// Lock paths: the index's, HEAD's, the checked-out branch's and packed-refs' (`git_run_lock_paths`), named by
 /// `locks_left_after`; the branch is read (`git symbolic-ref -q HEAD`, bounded, `GIT_ENV_STORED` alone, so no
 /// `GIT_READ_ENV`) only for an armed call, so an unarmed one runs no more git.

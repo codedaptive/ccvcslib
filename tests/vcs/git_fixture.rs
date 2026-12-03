@@ -21,9 +21,12 @@ pub fn partial_clone(dir: &Path) -> (PathBuf, String, String) {
     let commit = git_out(&source, &["rev-parse", "HEAD"]);
     let blob = git_out(&source, &["rev-parse", "HEAD:README.md"]);
     let clone = dir.join("clone");
-    let url = format!("file://{}", source.display());
+    // A file URL's path is absolute with forward slashes: `file:///tmp/...` on unix, `file:///C:/Users/...` on
+    // Windows, where `file://C:\...` is malformed and the lazy fetch from that promisor fails.
+    let path = source.to_string_lossy().replace('\\', "/");
+    let url = if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") };
     git(dir, &["clone", "-q", "--filter=blob:none", "--no-checkout", &url, clone.to_str().unwrap()]);
-    crate::test_repo::quiet_maintenance(&clone);
+    crate::test_repo::own_config(&clone);
     assert!(!object_present(&clone, &blob), "partial clone already has the blob");
     (clone, commit, blob)
 }

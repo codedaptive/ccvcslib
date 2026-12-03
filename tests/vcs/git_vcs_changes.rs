@@ -356,6 +356,7 @@ fn tracked_changes_ignore_untracked_files_inside_a_submodule() {
 fn tracked_changes_on_an_unborn_head_see_only_staged_files() {
     let tmp = TempDir::new("vcs-tracked-unborn");
     git(&tmp.path, &["init", "-q"]);
+    crate::test_repo::own_config(&tmp.path);
     assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(false), "empty");
     fs::write(tmp.join("first"), "first\n").unwrap();
     assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(false), "untracked");

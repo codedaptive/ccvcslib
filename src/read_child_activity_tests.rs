@@ -1,12 +1,14 @@
-// The platforms with a reading; elsewhere every process reads as idle by design.
-#![cfg(any(target_vendor = "apple", target_os = "linux"))]
+// The platforms with a reading; elsewhere every process answers None by design.
+#![cfg(any(target_vendor = "apple", target_os = "linux", windows))]
 
 use crate::read_child_activity::read_child_activity;
+#[cfg(unix)]
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 /// The pid of a child that has exited and been reaped: no process has it (until the OS reuses it, which a
 /// test's few milliseconds do not reach).
+#[cfg(unix)]
 fn dead_pid() -> u32 {
     let mut child = Command::new("true").spawn().expect("spawn true");
     let pid = child.id();
@@ -24,10 +26,13 @@ fn a_process_that_works_is_runnable_and_its_cpu_time_grows() {
     }
     let after = read_child_activity(pid).expect("this process has a reading");
     assert!(after.cpu > before.cpu, "{before:?} then {after:?}");
-    // The reading is taken by a running thread of this process.
+    // The reading is taken by a running thread of this process. Windows reads CPU time only, so never runnable.
+    #[cfg(any(target_vendor = "apple", target_os = "linux"))]
     assert!(after.runnable, "{after:?}");
 }
 
+// `sleep` is not a Windows program.
+#[cfg(unix)]
 #[test]
 fn a_process_that_waits_is_not_runnable() {
     let mut child = Command::new("sleep").arg("30").spawn().expect("sleep runs");
@@ -43,11 +48,14 @@ fn a_process_that_waits_is_not_runnable() {
     assert!(waiting, "sleep never read as waiting");
 }
 
+// `true` is not a Windows program.
+#[cfg(unix)]
 #[test]
 fn a_process_that_is_gone_has_no_reading() {
     assert_eq!(read_child_activity(dead_pid()), None);
 }
 
+// Unix pids are `i32`, so `u32::MAX` is refused before any read; on Windows it is a process id no process has.
 #[test]
 fn a_pid_beyond_the_platform_range_has_no_reading() {
     assert_eq!(read_child_activity(u32::MAX), None);

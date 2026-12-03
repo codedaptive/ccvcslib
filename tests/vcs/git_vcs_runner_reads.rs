@@ -55,6 +55,7 @@ fn uncommitted_diff_covers_head_unborn_clean_and_non_repository() {
     let unborn = tmp.join("unborn");
     fs::create_dir(&unborn).unwrap();
     git(&unborn, &["init", "-q"]);
+    crate::test_repo::own_config(&unborn);
     fs::write(unborn.join("first"), "first\n").unwrap();
     git(&unborn, &["add", "first"]);
     let diff = String::from_utf8(vcs.uncommitted_diff(&unborn).unwrap()).unwrap();

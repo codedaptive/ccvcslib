@@ -14,7 +14,7 @@ fn with_remote(tmp: &TempDir) -> (PathBuf, PathBuf) {
     let bare = tmp.join("remote.git");
     fs::create_dir_all(&bare).unwrap();
     git(&bare, &["init", "-q", "--bare"]);
-    crate::test_repo::quiet_maintenance(&bare);
+    crate::test_repo::own_config(&bare);
     git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
     (repo, bare)
 }
@@ -225,7 +225,7 @@ fn pack_store_packs_loose_objects_and_skips_held_maintenance_lock() {
     let repo = tmp.join("repo");
     fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q"]);
-    crate::test_repo::quiet_maintenance(&repo);
+    crate::test_repo::own_config(&repo);
     for i in 0..3 {
         fs::write(repo.join("blob"), format!("blob {i}")).unwrap();
         let id = git_out(&repo, &["hash-object", "-w", "blob"]);

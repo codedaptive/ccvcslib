@@ -32,7 +32,8 @@ use std::path::{Path, PathBuf};
 /// 70, which have no time limit (the top-level read inside 19 and 25 is still bounded). Every read question's git runs
 /// with `GIT_NO_LAZY_FETCH=1`, but 49's `remote_refs` and the `replay -h` probe `can_replay` shares with 56's write
 /// (which run unmarked), so on git 2.44 and later a partial clone fetches nothing and an object it lacks is answered
-/// as one with no object.
+/// as one with no object. Of the writes' own reads, only 63's two that find missing blobs (`ls-tree` and
+/// `cat-file --batch-check`) run with it.
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
 // then wants the doc's later lines indented under it; the number is the method's question, not a list.
 #[allow(clippy::doc_lazy_continuation)]
@@ -98,8 +99,9 @@ pub trait Vcs {
     /// 5. The ignore-rule files the fork reads for `dir`'s working copy, in reading order: first the exclude file in
     /// the store `dir`'s own store entry names (for a linked worktree that is its per-worktree folder, which git
     /// itself does not read; git reads the common store's; S-103), returned whether or not it exists, then the file
-    /// the user configured outside it, a leading `~` expanded with `HOME`; empty when neither applies. A failure to
-    /// read the configuration is an Err only when there is no exclude file to return. The caller
+    /// the user configured outside it, a leading `~` expanded with `HOME` (on Windows, `USERPROFILE` when `HOME` is
+    /// unset; with no home set, `~` stays as written); empty when neither file applies. A failure to read the configuration is
+    /// an Err only when there is no exclude file to return. The caller
     /// keeps the exists check and the reading; the fork's `readGitExcludeExtraPatterns` and `expandUserPath` (fork :567-594, :554-558).
     fn ignore_rule_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError>;
 
@@ -233,9 +235,10 @@ pub trait Vcs {
     /// sharing `dir`'s stored objects instead of copying them, with `revision` checked out and not on any branch:
     /// the revision's tracked files and nothing else, nested repositories not filled in. `revision` must be an
     /// object id (Failed otherwise, before anything runs); Failed with the system's words when it cannot make the
-    /// copy. Runs with no time limit: a copy of a working copy takes as long as the repository needs. A system that
-    /// cannot answer keeps this default, Unavailable. Answers what Tensile's runners ask git when they make a
-    /// scratch checkout.
+    /// copy. The copy's files are the committed bytes, not converted by the user's `core.autocrlf`; the repository's
+    /// own `eol` and `text` attributes still apply. Runs with no time limit: a copy of a working copy takes as long
+    /// as the repository needs. A system that cannot answer keeps this default, Unavailable. Answers what Tensile's
+    /// runners ask git when they make a scratch checkout.
     fn make_working_copy_at(&self, _dir: &Path, _revision: &Revision, _into: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -684,7 +687,10 @@ pub trait Vcs {
     /// empty or holds NUL is Failed before anything runs (it is refused first); then a `tree` not 40 or 64 hex digits
     /// is Failed("not a revision id") before anything runs, and one that is not a tree's id Failed ("not a tree id"
     /// for another object, git's words for an unknown id) before anything is written. A path starting with `-` is
-    /// written as it is. A system that cannot answer keeps this default, Unavailable.
+    /// written as it is. In a partial clone the blobs of `paths` the store lacks are first found with lazy fetch off
+    /// (so on git 2.44 and later finding them fetches nothing; older git ignores it) and, when any are, fetched from
+    /// the promisor remote in a run of their own, moving no ref and writing no FETCH_HEAD; a failed fetch is Failed
+    /// with git's stderr, and nothing is written. A system that cannot answer keeps this default, Unavailable.
     fn write_paths_from(&self, _dir: &Path, _tree: &Revision, _paths: &[String]) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }

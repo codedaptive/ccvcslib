@@ -90,8 +90,9 @@ pub trait VcsReads {
     /// 5. The ignore-rule files the fork reads for `dir`'s working copy, in reading order: first the exclude file in
     /// the store `dir`'s own store entry names (for a linked worktree that is its per-worktree folder, which git
     /// itself does not read; git reads the common store's; S-103), returned whether or not it exists, then the file
-    /// the user configured outside it, a leading `~` expanded with `HOME`; empty when neither applies. A failure to
-    /// read the configuration is an Err only when there is no exclude file to return. The caller
+    /// the user configured outside it, a leading `~` expanded with `HOME` (on Windows, `USERPROFILE` when `HOME` is
+    /// unset; with no home set, `~` stays as written); empty when neither file applies. A failure to read the configuration is
+    /// an Err only when there is no exclude file to return. The caller
     /// keeps the exists check and the reading; the fork's `readGitExcludeExtraPatterns` and `expandUserPath` (fork :567-594, :554-558).
     fn ignore_rule_files(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)

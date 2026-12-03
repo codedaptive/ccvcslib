@@ -140,7 +140,7 @@ fn remote(tmp: &TempDir) -> std::path::PathBuf {
     let bare = tmp.join("remote.git");
     std::fs::create_dir_all(&bare).unwrap();
     git(&bare, &["init", "-q", "--bare"]);
-    crate::test_repo::quiet_maintenance(&bare);
+    crate::test_repo::own_config(&bare);
     git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
     repo
 }
@@ -435,7 +435,7 @@ fn pack_store_names_packed_refs_lock() {
     let repo = tmp.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q"]);
-    crate::test_repo::quiet_maintenance(&repo);
+    crate::test_repo::own_config(&repo);
     git(&repo, &["commit", "-q", "--allow-empty", "-m", "init"]);
     git(&repo, &["branch", "side"]);
     let marker = tmp.join("ready");
@@ -534,7 +534,9 @@ fn stage_all_windows_names_index_lock() {
     stopped(answer, Stop::Cancelled, &[lock]);
 }
 
-// Windows ends the job before git can clean up.
+// Windows ends the job before git can clean up. Git runs the reference-transaction hook in its "preparing" state
+// before it takes its ref locks (move_refs_released_lock shows the hook waiting there leaves none), so the hook
+// creates the ref lock itself, as the unix siblings' sleeper does, before it signals ready.
 #[cfg(windows)]
 #[test]
 fn move_refs_windows_names_git_lock() {
@@ -542,8 +544,9 @@ fn move_refs_windows_names_git_lock() {
     let repo = init_repo(&tmp.join("repo"));
     let marker = tmp.join("ready");
     let lock = repo.join(".git/refs/heads/target.lock");
+    let slashed = |path: &Path| path.to_string_lossy().replace('\\', "/");
     std::fs::write(repo.join(".git/hooks/reference-transaction"),
-        format!("#!/bin/sh\ntouch '{}'\nsleep 300\n", marker.to_string_lossy().replace('\\', "/"))).unwrap();
+        format!("#!/bin/sh\ntouch '{}'\ntouch '{}'\nsleep 300\n", slashed(&lock), slashed(&marker))).unwrap();
     let movement = RefMove { name: "refs/heads/target".into(), expected: Expected::MustNotExist,
         new: Some(Revision(git_out(&repo, &["rev-parse", "HEAD"]))) };
     let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&repo, &[movement], None));
