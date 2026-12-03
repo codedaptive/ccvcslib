@@ -47,8 +47,8 @@ that matches `VcsError` exhaustively needs an arm for it. The process cap holds 
 
 - `index_entries(dir)` (question 75): every entry of the index, in index order, with its path, kind, object id and
   stage. The kind is the mode git recorded in the index, never the mode on disk.
-- `push_refs_atomic(dir, remote, pushes, label)` (question 69a): question 69's push, all or none (`git push --atomic`),
-  with 69's optional operation label for the hooks.
+- `push_refs_atomic(dir, remote, pushes)` (question 69a): question 69's push, all or none (`git push --atomic`).
+  0.6.0 adds 69's optional operation label as a fourth argument (above).
   When any push is refused, the remote keeps what it held. A remote that cannot push atomically is `Failed`, and
   nothing is pushed ref by ref.
 - `write_blob(dir, bytes)` (question 76): stores the bytes exactly as given, with no filter or line-ending
@@ -70,9 +70,9 @@ The tests that run git make a throwaway repository in a temporary folder and rem
 same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
 
 The whole suite and the lint run on GitHub Actions (`.github/workflows/ci.yml`) on macOS, Windows and Linux at every
-push to `develop` and `main`; the badge above shows the latest run. v0.5.0 is tested on all three: the run at its
-tagged commit passed on macOS, Windows and Linux
-(<https://github.com/codedaptive/ccvcslib/actions/runs/47070043380>).
+push to `develop` and `main`; the badge above shows the latest run. Each tag is cut only after the run at its commit
+passed on macOS, Windows and Linux: v0.6.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47108068721>),
+v0.5.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47070043380>).
 
 The ssh signing tests need `ssh-keygen`; on a system without it they return early.
 
