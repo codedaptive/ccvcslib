@@ -473,8 +473,10 @@ use wait_bounded::wait_bounded;
 mod gitdir_target_tests;
 #[cfg(test)]
 mod test_temp_dir;
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 mod stop_test_deadlines;
+#[cfg(all(test, any(unix, windows)))]
+mod stop_test_repo;
 #[cfg(test)]
 #[path = "git_mid_rewrite_tests.rs"]
 mod git_mid_rewrite_integration;
@@ -849,6 +851,9 @@ mod read_child_activity_integration;
 #[cfg(test)]
 #[path = "git_stop_tests.rs"]
 mod git_stop_integration;
+#[cfg(test)]
+#[path = "git_stop_windows_tests.rs"]
+mod git_stop_windows_integration;
 #[cfg(test)]
 #[path = "stop_failed_wait_tests.rs"]
 mod stop_failed_wait_integration;

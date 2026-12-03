@@ -1,6 +1,7 @@
 //! `GitGroup::join`: recording the group a started git runs in.
 //!
-//! No sibling unit tests: tested on macOS and Linux in `src/git_stop_tests.rs`; the Windows path has no test here.
+//! No sibling unit tests: tested on macOS and Linux in `src/git_stop_tests.rs`, and on Windows in
+//! `src/git_stop_windows_tests.rs`.
 
 use super::GitGroup;
 #[cfg(windows)]
