@@ -192,7 +192,7 @@ fn push_refs_names_tracking_lock() {
 fn push_refs_atomic_names_tracking_lock() {
     let tmp = TempDir::new("stop-atomic-lock");
     let (repo, marker, lock, push) = push_setup(&tmp);
-    let answer = stalled(&marker, |control| GitVcs::default().under(control).push_refs_atomic(&repo, "origin", &[push]));
+    let answer = stalled(&marker, |control| GitVcs::default().under(control).push_refs_atomic(&repo, "origin", &[push], None));
     assert!(marker.exists());
     assert!(lock.exists());
     stopped(answer, Stop::Cancelled, &[lock]);

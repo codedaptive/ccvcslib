@@ -136,7 +136,7 @@ fn push_refs_atomic_reports_outcomes_and_changes_all_or_no_refs() {
             ),
         ];
         let (_, pushes, outcomes, remote_ids) = rows.into_iter().find(|(name, ..)| *name == case).unwrap();
-        assert_eq!(GitVcs::default().push_refs_atomic(&repo, "origin", &pushes), Ok(outcomes), "{case}");
+        assert_eq!(GitVcs::default().push_refs_atomic(&repo, "origin", &pushes, None), Ok(outcomes), "{case}");
         for (name, expected) in ["x", "y", "z"].into_iter().zip(remote_ids) {
             assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), expected, "{case}: remote {name}");
         }
@@ -153,7 +153,7 @@ fn push_refs_atomic_fails_when_remote_does_not_advertise_atomic() {
     let next = Revision(commit_all(&repo, "next"));
     git(&bare, &["config", "receive.advertiseAtomic", "false"]);
     let pushes = [RefPush { local: Some(next), remote_ref: "refs/heads/x".into(), check: PushCheck::At(base.clone()) }];
-    let Err(VcsError::Failed(failure)) = GitVcs::default().push_refs_atomic(&repo, "origin", &pushes) else {
+    let Err(VcsError::Failed(failure)) = GitVcs::default().push_refs_atomic(&repo, "origin", &pushes, None) else {
         panic!("unsupported atomic push must fail");
     };
     assert!(failure.message.contains("does not support --atomic push"), "{}", failure.message);
@@ -217,6 +217,33 @@ fn push_refs_passes_label_to_pre_push_hook() {
     assert_eq!(GitVcs::default().push_refs(&repo, "origin", &pushes, Some(&label)), Ok(vec![PushOutcome::Pushed]));
     assert_eq!(fs::read_to_string(repo.join("label-seen")).unwrap(), "push-1");
     assert_eq!(ref_id(&bare, "refs/heads/labelled"), id.0);
+}
+
+#[test]
+fn push_refs_atomic_follows_the_label_rules() {
+    let allowed = OperationLabel { name: "Q69A_LABEL".into(), value: "atomic-1".into() };
+    let git_name = OperationLabel { name: "GIT_DIR".into(), value: "atomic-1".into() };
+    let line_break = OperationLabel { name: "Q69A_LABEL".into(), value: "atomic\n1".into() };
+    let refused = || Err(VcsError::Failed("label not allowed".into()));
+    // (case, label, has a push, answer, what the pre-push hook read or None when it did not run, ref pushed)
+    let rows = [
+        ("label set for the hook", Some(&allowed), true, Ok(vec![PushOutcome::Pushed]), Some("atomic-1"), true),
+        ("no label sets nothing", None, true, Ok(vec![PushOutcome::Pushed]), Some("unset"), true),
+        ("GIT_ name refused", Some(&git_name), true, refused(), None, false),
+        ("line break refused", Some(&line_break), true, refused(), None, false),
+        ("no pushes skips the check", Some(&git_name), false, Ok(vec![]), None, false),
+    ];
+    for (case, label, has_push, answer, seen, pushed) in rows {
+        let tmp = TempDir::new("push-atomic-label");
+        let (repo, bare) = with_remote(&tmp);
+        hook(&repo.join(".git/hooks/pre-push"), "#!/bin/sh\nprintf '%s' \"${Q69A_LABEL-unset}\" > label-seen\nexit 0\n");
+        let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+        let push = RefPush { local: Some(id.clone()), remote_ref: "refs/heads/labelled".into(), check: PushCheck::MustNotExist };
+        let pushes = if has_push { vec![push] } else { vec![] };
+        assert_eq!(GitVcs::default().push_refs_atomic(&repo, "origin", &pushes, label), answer, "{case}");
+        assert_eq!(fs::read_to_string(repo.join("label-seen")).ok().as_deref(), seen, "{case}: hook");
+        assert_eq!(ref_id(&bare, "refs/heads/labelled"), if pushed { id.0.as_str() } else { "" }, "{case}: remote");
+    }
 }
 
 #[test]

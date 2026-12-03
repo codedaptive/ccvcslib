@@ -137,10 +137,13 @@ pub trait VcsWrites {
     }
 
     /// 57. Every file `dir`'s working copy holds that the system does not ignore (tracked files, and untracked files
-    /// not ignored) written as a tree, starting from `base` so paths outside a partial copy's cone stay as in `base`,
-    /// with `excludes` left out while the files are taken: nothing under an excluded path is read from disk, every
+    /// not ignored) written as a tree, starting from `base`. In a partial copy, an entry of `base` outside the cone
+    /// that is absent from disk keeps `base`'s value, never taken as deleted, a file on disk outside the cone (new, or
+    /// written over such an entry) is taken as any other, and no path outside the cone makes the reply Failed. The
+    /// `excludes` are left out while the files are taken: nothing under an excluded path is read from disk, every
     /// entry `base` holds under an excluded folder stays as `base` has it, and a Path leaves out only its own path, so
-    /// `base`'s entries under a folder it replaced go. The index and files are untouched. A `base` not 40
+    /// `base`'s entries under a folder it replaced go, except, in a partial copy, an entry outside the cone, which keeps
+    /// `base`'s value as above. The index and files are untouched. A `base` not 40
     /// or 64 hex digits is Failed("not a revision id"); each exclude is literal (no character a pattern, `*`, `?`, `[`
     /// and `\` included); one that is empty, has an empty, `.` or `..` part, a leading or trailing `/` or a NUL, or on
     /// Windows holds a `\`, is Failed("not a usable exclude: ..."), and one starting with `-` is taken as it is; a

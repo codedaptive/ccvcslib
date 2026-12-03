@@ -361,6 +361,48 @@ fn files_as_tree_preserves_paths_outside_sparse_cone() {
     assert_index_unchanged(&repo, index);
 }
 
+/// Question 57 in a cone copy: `base`'s entries outside the cone absent from disk keep `base`'s blob (one the copy's
+/// own index holds, and one only `base` holds), files on disk outside the cone are taken (new, or written over a
+/// `base` entry), an in-cone file removed from disk is taken as deleted, and the reply is never Failed.
+#[test]
+fn files_as_tree_takes_files_outside_sparse_cone() {
+    let tmp = TempDir::new("files-tree-cone");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir_all(repo.join("outside")).unwrap();
+    fs::write(repo.join("outside/kept"), "outside base\n").unwrap();
+    fs::write(repo.join("outside/over"), "over base\n").unwrap();
+    commit_all(&repo, "cone base");
+    git(&repo, &["checkout", "-q", "-b", "ahead"]);
+    fs::create_dir_all(repo.join("far")).unwrap();
+    fs::write(repo.join("far/ahead"), "only in base\n").unwrap();
+    let base = Revision(commit_all(&repo, "ahead"));
+    git(&repo, &["checkout", "-q", "-"]);
+    git(&repo, &["sparse-checkout", "set", "--cone", "src"]);
+    assert!(!repo.join("outside/kept").exists() && !repo.join("far").exists(), "outside the cone is not on disk");
+    fs::create_dir_all(repo.join("outside")).unwrap();
+    fs::write(repo.join("outside/new"), "new outside\n").unwrap();
+    fs::write(repo.join("outside/over"), "written outside\n").unwrap();
+    fs::remove_file(repo.join("src/deep/sub/leaf.ts")).unwrap();
+    let answer = GitVcs::default().files_as_tree(&repo, &base, &[]);
+    let Ok(tree) = answer else { panic!("files_as_tree in a cone copy: {answer:?}") };
+    let names = git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]);
+    let rows = [
+        ("outside/kept", Some("outside base")),
+        ("far/ahead", Some("only in base")),
+        ("outside/new", Some("new outside")),
+        ("outside/over", Some("written outside")),
+        ("README.md", Some("# fixture")),
+        ("src/deep/sub/leaf.ts", None),
+    ];
+    let mut failed = Vec::new();
+    for (path, expected) in rows {
+        let found = names.lines().any(|name| name == path)
+            .then(|| git_out(&repo, &["show", &format!("{}:{path}", tree.0)]));
+        if found.as_deref() != expected { failed.push((path, found)); }
+    }
+    assert!(failed.is_empty(), "rows not as expected (path, content in the tree): {failed:?}");
+}
+
 #[test]
 fn index_as_tree_reads_staged_not_working_copy_from_any_folder() {
     let tmp = TempDir::new("index-tree");

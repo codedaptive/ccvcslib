@@ -239,7 +239,7 @@ fn remotes_answer() {
         remote_push_urls(dir, ""),
         fetch_ref(dir, "", "refs/heads/a", "refs/heads/b"),
         push_refs(dir, "", &pushes, None),
-        push_refs_atomic(dir, "", &pushes),
+        push_refs_atomic(dir, "", &pushes, None),
     );
 }
 
