@@ -366,15 +366,20 @@ Every write follows section 1, and also:
   copy keeps its skip-worktree bits; a repeat is safe. Local edits to the files never stop it, and an unmerged index
   is set to `tree` too. The read is `read-tree --reset --end-of-options <tree>`, with no `-u`. It never looks at the
   files, and it keeps the stat data and skip-worktree bit of each entry `tree` leaves unchanged. Then, in a partial
-  copy, `sparse-checkout reapply` marks the other paths outside the cone skip-worktree.
+  copy, each other entry outside the cone (read from the sparse patterns, as question 57 reads them) whose file is
+  absent from disk is marked skip-worktree; one whose file is on disk is not, as git's own sparse code clears the
+  bit for a present file. `dir` may be any folder of the copy, as before: these runs go from the copy's top
+  (`rev-parse --show-cdup`), and a file's presence is tested there. No file is written or removed: `sparse-checkout reapply` is not used, since it deletes an
+  out-of-cone file the index now tracks (git 2.56: cone `a`, `b/new` added with `add --sparse` and committed;
+  after `--reset`, the reapply removed `b/new` from disk and marked it skip-worktree).
 
   Checked on git 2.56, with an unstaged edit to a file that `tree` changes:
   - `read-tree -m` refused it: `Entry '<p>' not uptodate. Cannot merge.`
   - `--reset` set the index and left the edit in the file. Only that file was stat-dirty after it.
   - A plain `read-tree` (no `-m`) also set the index, but left every file stat-dirty.
   - On an unmerged index, `-m` refused (`You need to resolve your current index first`), and `--reset` set it.
-  - In a cone partial copy, after `--reset` and the reapply, an added path outside the cone was skip-worktree, and
-    no file was written.
+  - A test: the case above; after `set_index`, `b/new` is still on disk with its bytes and is not skip-worktree,
+    and an entry outside the cone with no file is.
 
   The cases to test include Designer-Mortar's (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 3), with an unmerged
   index. gitio `git_set_index.rs`, `sparse_reapply_requests.rs`.
@@ -575,14 +580,13 @@ commit includes what a pre-commit hook stages, as git does.
      holding NUL).
   2. **The private index.** A temporary index (as questions 57 and 59 use one, named by an absolute path, removed on
      every return) is set to `tree` as question 61 sets an index: a `tree` that is not a tree's id is `Failed` before
-     anything is written; then the read, and in a partial copy (`core.sparseCheckout` true) `sparse-checkout
-     reapply`, so the paths outside the cone are skip-worktree, with a sparse index or without, and a hook's `git
-     status` shows none of them deleted. A bare repository gets a plain `read-tree --end-of-options <tree>` only:
+     anything is written; then the read, and in a partial copy (`core.sparseCheckout` true) the skip-worktree marks
+     question 61 sets, so the paths outside the cone that are absent from disk are skip-worktree, with a sparse index
+     or without, and a hook's `git status` shows none of them deleted. A bare repository gets a plain `read-tree --end-of-options <tree>` only:
      `--reset` and `-m` each need a working copy (on git 2.56, in a bare repository, each exited 128 with `this
      operation must be run in a work tree`), and a fresh private index has no stat data to keep. `dir`'s own index
      and files are not
-     written: checked on git 2.56, the reapply against a private index changed neither, and left an out-of-cone file
-     present on disk where it was.
+     written.
   3. **pre-commit:** `git hook run --ignore-missing pre-commit` in `dir`, with `GIT_INDEX_FILE` naming the private
      index. Git finds the hook (`core.hooksPath`, relative or not, else the common store's `hooks/`), skips one that is
      missing or not executable, and runs it at the top of the working copy (a bare repository: its git dir) with no
