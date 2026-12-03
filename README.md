@@ -15,7 +15,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.0" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.1" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -34,6 +34,13 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.1
+
+- `set_index` (question 61), and the private index of `commit_with_hooks` (question 74), no longer run
+  `sparse-checkout reapply`: in a partial copy they mark skip-worktree only the entries outside the cone whose file is
+  absent from disk, and never write or remove a file. A file added outside the cone with `add --sparse` stays on disk.
+  `set_index` works from any folder of the copy. No signature changes.
 
 ### Changed in 0.6.0
 
