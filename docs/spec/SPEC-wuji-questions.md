@@ -33,7 +33,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `is_revision_id`, which accepts shorter ids; this rule is for questions 31 and later.) A ref argument must start with `refs/`; it is never looked
    up as a short name; failing that is `Failed("not a full ref name")` before git runs.
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
-   before git runs, except the paths of questions 46, 59 and 63 and the excludes of question 57, which are taken as
+   before git runs, except the paths of questions 46, 59, 63 and 77 (77's go on stdin) and the excludes of question 57, which are taken as
    they are (below). Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
    `GIT_LITERAL_PATHSPECS=1`. These runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
@@ -58,10 +58,12 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    checks files out may need the blobs a partial clone fetches. Checked on git 2.56, in a `blob:none` clone:
    `cat-file --batch` printed `<id> missing` for an absent blob and fetched nothing; without the variable it fetched it.
    A write's own reads inside it do not set it either; `GitVcs::release_tags` may set it or not (its `ls-remote`
-   fetches no object either way). Git before 2.44 ignores the variable, so there a read in a partial clone may still
+   fetches no object either way), and so may the usage probe (`replay -h`) that `can_replay` shares with question
+   56's write, which reads no object. Git before 2.44 ignores the variable, so there a read in a partial clone may still
    fetch: reads keep no version floor, and none is added for this, since refusing a read on older git would stop
    every caller that never uses a partial clone.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
+   Stuck means no thread of git's process is running or ready to run (on Linux, every task's state is read).
    Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many bytes it reads is the
    caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
@@ -424,10 +426,11 @@ Every write follows section 1, and also:
   `Refused(PushRefusal)` where `PushRefusal` is `Stale`, `NotFastForward`, `HookDeclined` or `Other(String)` verbatim.
   A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. Remote name
   rules as question 49, so `remote` may also be a URL or a path, and the push runs to `remote` as given. Given a
-  configured remote's name, or a URL written exactly as a configured remote's URL or push URL, git also moves or
-  deletes the local remote-tracking ref (`refs/remotes/<remote>/...`) that this remote's fetch refspec maps a pushed
-  ref to, as plain `git push` does, so it shows what the remote now holds; git has no option to stop it. Any other
-  URL or path, another path to the same repository included, moves none. gitio `git_push.rs`, `read_push.rs`,
+  configured remote's name, git also moves or deletes the local remote-tracking ref (`refs/remotes/<remote>/...`)
+  that this remote's fetch refspec maps a pushed ref to, as plain `git push` does, so it shows what the remote now
+  holds; git has no option to stop it. Given a URL or a path, the library promises nothing about tracking refs: some
+  gits move them for a URL written exactly as a configured remote's URL, some do not (2.53 does not); the library
+  never writes one itself. gitio `git_push.rs`, `read_push.rs`,
   `push_lease.rs`, `push_refusal.rs`.
 - **70. `pack_store(dir) -> ()`** (W19). Runs git's gc maintenance; `Ok` also when another run holds the lock
   (git skips quietly). gitio `git_maintenance.rs`.
@@ -449,7 +452,12 @@ gits that hook's questions start (3 below); they are counted as one.
    `temp_dir` is the user's own. On macOS and Linux the folder is made with owner-only permissions (`0700`), so no
    other user can open its slot files. A process takes a slot by holding an exclusive
    lock on one of those files (`std::fs::File::try_lock`), for exactly as long as the git it
-   started runs (until it is waited for, killed or its output fully read). The operating system drops the lock when
+   started runs. For a call with neither a deadline nor a cancel handle (section 11) that ends when git is waited for,
+   even if a process git started still holds its output pipe, so such leftovers never starve the cap. For a call with
+   either, it ends only when the call's readers of git's output end or its stop finishes (section 11), so no git under
+   that stop runs on a freed slot. A wait that fails (the system will not report git's exit) frees the slot only
+   after git is stopped: for an armed call its group, as section 11 stops it; for an unarmed call git itself, killed.
+   The call answers `Failed`. The operating system drops the lock when
    the holder exits, so a crash or a kill leaks no slot. No new dependency.
 2. **Taking a slot.** Try each slot once without waiting, starting at a slot chosen from the process id, so callers
    spread out. If all are held, wait for the chosen one by trying it again at short intervals (`try_lock`, never the
@@ -458,7 +466,7 @@ gits that hook's questions start (3 below); they are counted as one.
 3. **A git started inside a git reuses its parent's slot.** The library sets `CCVCSLIB_GIT_SLOT` in the environment of
    every git it starts to the absolute path of the lock file that git holds (`<folder>/slot-3`, say). A process that
    finds `CCVCSLIB_GIT_SLOT` in its own environment (a hook's question, the parent git waiting on that hook) takes no
-   slot of the N: it holds the nested lock file named by the token with `-1` added (`<folder>/slot-3-1`), made on
+   slot file `slot-0` .. `slot-<N-1>`: it holds the nested lock file named by the token with `-1` added (`<folder>/slot-3-1`), made on
    first use, checked as a slot file is (5 below) and in the same folder, waiting for it as in 2 when another of the
    hook's processes holds it, and sets `CCVCSLIB_GIT_SLOT` to that nested file's path for the git it starts, so a
    hook of that git nests one level deeper (`slot-3-1-1`). So a parent's slot runs one git at a time at each depth,
@@ -480,14 +488,14 @@ gits that hook's questions start (3 below); they are counted as one.
    file outside the user's slot folder is not used, and the process holds one in-process place, as for a nested file
    it cannot use. A git that holds an in-process place, not a file, gets `CCVCSLIB_GIT_SLOT=in-process`: a process
    that finds that value holds one in-process place for each git it starts (and passes the same value on), so its
-   hook's questions run one at a time per process, wait on nothing the parent holds, and never take a slot of the N
-   or N places of their own. The cap must never be why a question gets no answer.
+   hook's questions run one at a time per process, wait on nothing the parent holds, and never take a slot file `slot-0` ..
+   `slot-<N-1>` nor a process limit of N in-process places of their own. The cap must never be why a question gets no answer.
 6. **Same on macOS, Linux and Windows** (charter, always true 3): `File::try_lock` is advisory `flock` on Unix and
    `LockFileEx` on Windows; both are dropped on exit.
 7. **No override.** No environment variable or setting changes N. A test that needs to see the cap counts held
    slots by trying the lock files.
 8. **Tests.** N gits across processes; a hook whose questions run while its parent git holds the slot (they finish,
-   and hold the nested file, not a slot of the N); two such questions at once in one hook (one at a time); an
+   and hold the nested file, not a slot file `slot-0` .. `slot-<N-1>`); two such questions at once in one hook (one at a time); an
    unusable slot folder with more than N calls on threads of one process (never more than N at once); question 74's
    hook runs holding a slot.
 
@@ -629,33 +637,51 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   does: each wait for a slot or a place (section 6), every git run, and the work between them. The question's own
   limits (section 1, rule 7; `GitLimit`) still apply inside it; the deadline never lengthens them. A deadline of zero
   answers `Stop::DeadlinePassed` before anything runs; so does a handle already cancelled (`Stop::Cancelled`).
-- **When it passes, or the handle is cancelled.** The wait for a slot ends; a running git is stopped and waited for:
-  on macOS and Linux it is sent `SIGTERM` first, so git removes its own lock files (`index.lock`, a ref's `.lock`) as
-  it does on that signal, and is killed if it still runs one second later; on Windows it is killed. Its slot is
+- **When it passes, or the handle is cancelled.** The wait for a slot ends; a running git is stopped and waited for,
+  with every process it started (its hooks and theirs): each git of a call with a deadline or a cancel handle runs in
+  a group of its own (on macOS and Linux its own process group; on Windows a job object), and the stop goes to the
+  whole group. A git started under a hook (it inherits the slot token, section 6) stays in its parent's group, so the
+  parent's stop reaches it; a git of a call with neither can never be stopped and starts as it always has. On macOS
+  and Linux the group is sent `SIGTERM` first, so git removes its own lock files (`index.lock`, a ref's `.lock`) as
+  it does on that signal, and is killed if any of it still runs one second later; on Windows the job is ended. The
+  call then stops reading the git's output and answers; a reader left waiting on a pipe that a process outside the
+  group still holds is left to end on its own and never delays the answer. Its slot is
   freed and the call's temporary files and indexes, with their lock files, are removed, as on every return. The answer
   is `Err(VcsError::Stopped { stop: Stop, locks_left: Vec<PathBuf> })`, a new variant, never `Unavailable` or
-  `Failed`.
+  `Failed`. The deadline and the handle are checked again when the call has its answer: a stop found then makes the
+  answer `Stopped`, whatever it was, except a `Failed` from a failed wait (section 6, item 1), which stays `Failed`
+  and names no locks.
 - **Lock files a stopped git leaves in the caller's repository.** A killed git (on Windows always, on macOS and Linux
   when `SIGTERM` was not enough) can leave its `.lock` files, and the next write to that file then fails. Before
   each git run that can write the caller's repository, the library notes which of that run's lock paths exist: the
-  `.lock` of each index it writes (`index.lock` of `dir`'s own), of each ref it moves or creates (loose ref, `HEAD`,
-  `packed-refs`) and of `shallow` for a fetch. After a stopped run is waited for, each of those lock paths that is
-  present now and was absent before the run started is the stopped git's: git makes a lock file only when none
-  exists and keeps it until it renames or removes it, and while ours held it no other git could make it. Such a lock
-  is removed only when its file was last written no earlier than the run started and no later than the stop (by
-  its modified time), which a lock taken after ours had finished with that path would fail; one that fails, or
-  cannot be removed, is not touched and is named in `locks_left`, absolute paths, so the caller can act. Locks of a
-  run that was not stopped are git's own, never touched. A remote's locks (a push) are the remote's. A call checks the deadline and the
+  `.lock` of each index it writes (`index.lock` of `dir`'s own; `commit_index` names it too, since `git commit`
+  holds it), of each ref it moves or creates and of `packed-refs` for every run that writes a ref, of `shallow` for
+  a fetch, of `packed-refs` for `pack_store` (its gc packs refs; the loose refs it deletes while packing keep their
+  values and cannot be known before the run, so their locks are not named), for `make_empty_working_copy` of the
+  new worktree's `HEAD` (in the common dir, under `worktrees/<name>/`) and its branch, and of `config` for `make_repository` on a folder that is already a repository. A push names the local
+  tracking refs its remote's fetch refspecs map each pushed ref to. A per-worktree ref (`HEAD`, `refs/bisect/`,
+  `refs/worktree/`, `refs/rewritten/`) locks in the worktree's own git dir; every other ref, `packed-refs`,
+  `shallow` and `config` in the common dir. An armed call may make up to four more bounded reads to find these
+  paths. After a stopped run is waited for, each of those lock paths that is
+  present now and was absent before the run started is named in `locks_left`, absolute paths, and none is removed:
+  the run may have finished with that path and released its lock before the stop, and another git may have taken
+  the lock since, so no lock there can be shown to be the stopped git's, and removing a live git's lock would break
+  its write. On macOS and Linux `SIGTERM` lets git remove its own locks first, so `locks_left` names only what is
+  still there; on Windows it names every new lock. The caller, who knows whether any other git works in that
+  repository, decides. Locks of a run that was not stopped are git's own, never touched. A git killed after its
+  wait failed (section 6, item 1) is a fault, not a stop: the call answers `Failed` and names no locks; the caller
+  reads the state again, as after a stop. A remote's locks (a push) are the remote's. A call checks the deadline and the
   handle at least every 50 ms while it waits or runs.
 - **What a stopped write leaves.** What git had written before the stop stays (objects, a ref already moved, files
   already written, a push the remote already took); the answer says only that the call was stopped, so the caller
   reads the state again before going on. A question that makes several runs starts no further run once stopped.
 - **Hooks.** A hook's own questions get no deadline from their parent: they are a new caller. When the parent's git
-  is stopped, its hook is git's to stop.
+  is stopped, its hook and the hook's own gits are stopped with it (above), so no git keeps running on a slot the
+  stop has freed (section 6.3).
 - **Tests.** A deadline that passes while waiting for a slot (all N held): `DeadlinePassed`, no git started; one that
   passes while a git runs (a slow hook or a blocked read): `DeadlinePassed`, the git gone, its slot free, no lock file
-  left on macOS and Linux; on Windows a write killed while it holds `index.lock`: the lock removed and the next
-  write succeeds, `locks_left` empty; a lock present before the run: kept and not named; a handle cancelled from another thread: `Cancelled`; a network call against a remote that
+  left on macOS and Linux; on Windows a write killed while it holds `index.lock`: the lock kept and named in
+  `locks_left`; a lock present before the run: kept and not named; a handle cancelled from another thread: `Cancelled`; a network call against a remote that
   never answers: `DeadlinePassed`; `CallControl::default()` answers as `GitVcs` does.
 
 ## 12. Capability traits (Bob, 2026-12-02)
@@ -686,10 +712,12 @@ A question added later goes in `Vcs` and in the one capability its kind names.
 
 ## 13. Where the tests run (Bob, 2026-12-02)
 
-The whole suite (`cargo test --offline`, unit and integration) and the lint run on macOS, on gammaAI's Windows and on
-gammaAI's WSL Ubuntu, each with its own git (2.56.1 on gammaAI). The README names a system as tested only once the
-whole suite has passed there at the tagged commit, and names the run; until then it says the system is not yet
-tested. A test that cannot hold on a system (a `\` in a file name on Windows, a link where links are off) is written
+The whole suite (`cargo test --offline`, unit and integration) and the lint run on GitHub Actions
+(`.github/workflows/ci.yml`) on `macos-latest`, `windows-latest` and `ubuntu-latest`, at every push to `develop` and
+`main`. A tag is cut only after the run for the `develop` push it tags is green. The README carries the CI badge and
+names a system as tested only once that run has passed there at the tagged commit, and names the run; until then it
+says the system is not yet tested. gammaAI's Windows and WSL Ubuntu, when up, are an extra check, never a gate. A
+test that cannot hold on a system (a `\` in a file name on Windows, a link where links are off) is written
 for the systems it holds on, with the reason in the test, and the README says which.
 
 ## 14. All-or-none push, blobs and trees from bytes, signatures (milestone 4; creator #555, 2026-12-02)
@@ -700,7 +728,9 @@ Tao's approvals by signature), through creator acting for Bob. Each is a new met
 - **69a. `push_refs_atomic(dir, remote: &str, pushes: &[RefPush]) -> Vec<PushOutcome>`** (`VcsRemotes`). Question 69
   with all its rules, checks, refusals before git runs and outcomes, made as one all-or-none push (`git push
   --atomic`): either every ref moves, or none does. When any push is refused, each push git did not refuse for its
-  own reason is `Refused(Other("atomic push failed"))`, git's words verbatim, and the remote holds what it held. A
+  own reason is `Refused(Other("atomic push failed"))`, git's words verbatim, and the remote holds what it held. A push whose
+  ref already holds the pushed id is `UpToDate` there too, as git prints it (`[up to date]`): the ref is where the
+  caller asked, so there is nothing to retry. A
   remote that cannot push atomically is `Failed` with git's message, and nothing is pushed ref by ref. Checked on
   git 2.56: with one stale lease of two, git printed `[rejected] (stale info)` for that ref and `[rejected] (atomic
   push failed)` for the other, exited 1, and the remote kept both; with both leases good both moved; against a
@@ -713,25 +743,30 @@ Tao's approvals by signature), through creator acting for Bob. Each is a new met
 - **77. `tree_of_entries(dir, entries: &[TreeEntryAt]) -> Revision`** (`VcsWrites`). Writes the tree holding exactly
   `entries`, folders made from the paths' parts, and answers its id. `TreeEntryAt { path: String, kind:
   RevisionEntryKind, id: Revision }`; `kind` is `File`, `ExecutableFile`, `Link` or `NestedRepository` (`Folder` is
-  `Failed`), and `id` a full id (section 1, rule 3). Refused before git runs, `Failed("not a usable entry: ...")`: a
+  `Failed("not a usable entry: ...")`), and `id` a full id (section 1, rule 3). Refused before git runs, `Failed("not a usable entry: ...")`: a
   path that is empty, holds a NUL, has a leading or trailing `/` or an empty, `.` or `..` part; a path given twice;
   a path that is also a folder of another entry. A path starting with `-` is taken as it is (it goes on stdin). No
   entries answer the empty tree. Made as question 59 makes its trees: a temporary index (absolute path, removed on
   every return), `update-index -z --index-info` with the entries on stdin, then `write-tree`; `dir`'s own index is
-  not touched. An `id` the store lacks is `Failed` with git's message (`write-tree` refuses it). Checked on 2.56:
+  not touched. An `id` the store lacks is `Failed` with git's message. Checked on 2.56:
   `mktree` refuses a path with a `/`, so it is not used. Tests: Wuji's record (`evidence.json` and an attachment
   under a folder), each kind, each refusal, an absent blob.
 - **78. `commit_signature(dir, commit: &Revision) -> CommitSignature`** (`VcsReads`). The verdict git gives
   `commit`'s signature, by the repository's own settings (`gpg.program`, `gpg.ssh.allowedSignersFile` and the rest):
   `CommitSignature { verdict: SignatureVerdict, signer: Option<String>, key: Option<String> }`, read from `git log -1
-  --no-walk --format=%G?%x00%GS%x00%GK --end-of-options <commit>` (an empty field is None). `SignatureVerdict` is
+  --no-walk --no-show-signature --format=%G?%x00%GS%x00%GK --end-of-options <commit> --`
+  (`--no-show-signature`, so a `log.showSignature` setting adds nothing to the output; `--`, as question 39) (an empty field is None). `SignatureVerdict` is
   `Good` (`G`), `Bad` (`B`), `GoodUnknownValidity` (`U`), `GoodExpiredSignature` (`X`), `GoodExpiredKey` (`Y`),
   `GoodRevokedKey` (`R`), `CannotCheck(String)` (`E`, with git's stderr) or `Unsigned` (`N`). Git prints `N` also
   for a signed commit it cannot check (checked on 2.56: an ssh-signed commit with no allowed-signers file gave `N`
   and `error: gpg.ssh.allowedSignersFile needs to be configured and exist for ssh signature verification`), so
   `N` is `Unsigned` only when the commit holds no `gpgsig` or `gpgsig-sha256` header (as question 39 reads the
   headers); otherwise it is `CannotCheck` with git's stderr. A read (section 1, rules 6, 7 and 9): it answers for
-  the stored commit; bounded. An unknown commit is `Failed`. Checked on 2.56: with the allowed-signers file, `G`,
+  the stored commit; bounded. An unknown commit is `Failed`, and an id that is not a commit's (a tag's included) is
+  `Failed("not a commit")`, as question 39 answers it: a tag's own signature is not its commit's, so the question
+  never answers one for the other. A signer or key that is not UTF-8 is `Failed`, as question 39's text fields;
+  `CannotCheck` carries git's stderr as it is, bytes that are not UTF-8 replaced. Checked on 2.56: with the allowed-signers file, `G`,
   the signer's principal and the key's `SHA256:` fingerprint. Tests: unsigned; ssh-signed and allowed (`Good`);
-  ssh-signed with no allowed-signers file (`CannotCheck`); signed by a key not allowed; a commit whose bytes were
+  ssh-signed with no allowed-signers file (`CannotCheck`); signed by a key not allowed (checked on 2.56: `U`, the key's fingerprint, no signer); a
+  tag's id (`Failed`); a commit whose bytes were
   changed after signing (`Bad`).

@@ -1,5 +1,7 @@
 # ccvcslib
 
+[![ci](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml/badge.svg)](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml)
+
 The Code Chi VCS library: one Rust library through which every Code Chi tool asks its questions of version control
 and makes its low-level changes to it. Git is the only system behind it today.
 
@@ -13,10 +15,43 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.4.1" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.5.0" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
+
+### Capabilities
+
+`Vcs` is the union of five capability traits: `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes` and
+`VcsHooks`. Every `Vcs` (so `GitVcs`) is each of them. A caller that needs one capability bounds on it
+(`fn f(vcs: &impl VcsReads)`). Every capability method defaults to `Unavailable`, so a test double implements only
+that trait and only the methods its test calls. Do not import `Vcs` and a capability trait together where you call a
+method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (E0034).
+
+### Deadlines and cancellation
+
+`GitVcs::under(CallControl)` gives a call a deadline, a cancel handle, or both. A stopped call answers
+`VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
+Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
+that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### New questions in 0.5.0
+
+- `index_entries(dir)` (question 75): every entry of the index, in index order, with its path, kind, object id and
+  stage. The kind is the mode git recorded in the index, never the mode on disk.
+- `push_refs_atomic(dir, remote, pushes)` (question 69a): question 69's push, all or none (`git push --atomic`).
+  When any push is refused, the remote keeps what it held. A remote that cannot push atomically is `Failed`, and
+  nothing is pushed ref by ref.
+- `write_blob(dir, bytes)` (question 76): stores the bytes exactly as given, with no filter or line-ending
+  conversion, and answers the blob's id.
+- `tree_of_entries(dir, entries)` (question 77): writes the tree holding exactly the given entries and answers its
+  id, on a temporary index; the repository's own index is untouched.
+- `commit_signature(dir, commit)` (question 78): the verdict git gives a commit's signature under the repository's
+  own settings, with the signer and key when git prints them. A signature git cannot check is `CannotCheck`, never
+  `Unsigned`.
+
+Also changed: the exclude pathspec is written so Windows git reads it (question 57); a read in a partial clone does
+not fetch from the network on git 2.44 or later (older git may still fetch); `commit_with_hooks` commits what the pre-commit hook staged (question 74).
 
 ## Building and testing
 
@@ -25,5 +60,8 @@ At most `min(CPUs, 8)` git processes started by the library run at once for each
 The tests that run git make a throwaway repository in a temporary folder and remove it. `tensile.toml` declares the
 same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
 
-The tests run on macOS and Linux. On Windows the library builds, but its tests are not run there yet, so the cap on
-git processes is untested on Windows.
+The whole suite and the lint run on GitHub Actions (`.github/workflows/ci.yml`) on macOS, Windows and Linux at every
+push to `develop` and `main`; the badge above shows the latest run. At v0.5.0 the suite has passed on macOS; Windows
+and Linux are not yet tested until the first run at the tagged commit has passed there.
+
+The ssh signing tests need `ssh-keygen`; on a system without it they return early.

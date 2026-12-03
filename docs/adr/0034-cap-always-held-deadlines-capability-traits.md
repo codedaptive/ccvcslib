@@ -1,7 +1,7 @@
 # ADR 0034: the cap always held, deadlines and cancellation, capability traits, where the tests run
 
 - Date: 2026-12-02
-- Decided by: Bob (creator #505, items 1, 2, 3 and 5, from a blind outside review; rule: "bring the code up to the
+- Decided by: Bob (through creator, 2026-12-02, items 1, 2, 3 and 5, from a blind outside review; rule: "bring the code up to the
   promises; never weaken the promise to fit the code"); the spec text by Ccvcslib-Designer.
 
 ## What changed in the spec

@@ -1,7 +1,7 @@
 # ADR 0033: question 74 commits what pre-commit stages
 
 - Date: 2026-12-02
-- Decided by: Bob (creator #505, item 4: "include in the commit what a pre-commit hook stages, as git does"); the
+- Decided by: Bob (through creator, 2026-12-02, item 4: "include in the commit what a pre-commit hook stages, as git does"); the
   spec text by Ccvcslib-Designer.
 
 ## What changed in the spec
@@ -18,5 +18,5 @@
   commit hold `tree` whatever the hook did, which departed from git; this ends that departure.
 - **No working folder is touched still:** the hook stages into the private index; `dir`'s index and files are not
   written by the library.
-- **Release.** Bob's #505 ships milestone 4 as v0.5.0, not the v0.4.2 that ADR 0032 named: the review's items change
+- **Release.** Bob's order of 2026-12-02 ships milestone 4 as v0.5.0, not the v0.4.2 that ADR 0032 named: the review's items change
   the public API.
