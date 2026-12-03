@@ -2,6 +2,18 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.1 — 2026-12-03
+
+**`set_index` and `commit_with_hooks` leave a partial copy's files alone.**
+
+What changes:
+
+- `set_index`, and the private index of `commit_with_hooks`, no longer run `sparse-checkout reapply`. In a partial
+  (cone) copy they mark skip-worktree only the entries outside the cone whose file is absent from disk, and never
+  write or remove a file. A file added outside the cone with `add --sparse` stays on disk.
+- `set_index` works from any folder of the copy.
+- No signature changes.
+
 ## 0.6.0 — 2026-12-03
 
 **Atomic push takes an operation label, and `files_as_tree` understands a partial (cone) copy.**

@@ -6,6 +6,8 @@ use crate::test_repo::init_repo;
 use crate::test_repo::TempDir;
 use ccvcslib::{CallControl, CancelHandle, GitVcs, Stop, Vcs, VcsError};
 use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 #[test]
 fn stopped_before_make_repository_runs_nothing() {
@@ -22,29 +24,40 @@ fn stopped_before_make_repository_runs_nothing() {
     }
 }
 
-// Shell hooks and their process groups are Unix-specific.
+/// How long the hook's child may take to be gone after the stop. Even after the longest deadline the give-up comes
+/// before the hook's `sleep 30` ends, so a stop that kills nothing fails instead of outliving the child.
 #[cfg(unix)]
-fn wait_for_pid(path: &std::path::Path) -> Option<libc::pid_t> {
-    let until = std::time::Instant::now() + Duration::from_secs(10);
+const GRACE: Duration = Duration::from_secs(10);
+
+/// The deadlines tried in turn, short to long, until one stops the commit after the hook's child is running.
+#[cfg(unix)]
+const DEADLINES: [Duration; 4] =
+    [Duration::from_millis(300), Duration::from_secs(1), Duration::from_secs(3), Duration::from_secs(10)];
+
+/// The pid the hook wrote, once it has; None at `until` or once `ended` says the call is over. The shell's `>` creates
+/// the file before `echo` writes the pid, so an empty file is not yet a pid.
+#[cfg(unix)]
+fn wait_for_pid(path: &std::path::Path, until: Instant, mut ended: impl FnMut() -> bool) -> Option<libc::pid_t> {
     loop {
-        if let Ok(text) = std::fs::read_to_string(path) {
-            if let Ok(pid) = text.trim().parse() { return Some(pid); }
-        }
-        if std::time::Instant::now() >= until { return None; }
+        if let Some(pid) = std::fs::read_to_string(path).ok().and_then(|text| text.trim().parse().ok()) { return Some(pid); }
+        if ended() || Instant::now() >= until { return None; }
         std::thread::sleep(Duration::from_millis(20));
     }
 }
 
 // Signal zero probes the Unix hook child's existence without sending it a signal.
 #[cfg(unix)]
-fn assert_child_gone(path: &std::path::Path) {
-    let pid = wait_for_pid(path).expect("hook did not write its child's pid");
-    let until = std::time::Instant::now() + Duration::from_secs(10);
+fn alive(pid: libc::pid_t) -> bool {
+    // SAFETY: signal zero only probes the positive pid written by our hook.
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// Whether the hook's child is gone by `until`.
+#[cfg(unix)]
+fn gone_by(pid: libc::pid_t, until: Instant) -> bool {
     loop {
-        // SAFETY: signal zero only probes the positive pid written by our hook.
-        let result = unsafe { libc::kill(pid, 0) };
-        if result == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) { return; }
-        assert!(std::time::Instant::now() < until, "hook child {pid} still exists");
+        if !alive(pid) && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) { return true; }
+        if Instant::now() >= until { return false; }
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -66,16 +79,22 @@ fn cancellation_stops_commit_and_hook_child() {
     let handle = CancelHandle::new();
     let other = handle.clone();
     let path = pidfile.clone();
+    // The give-up runs from the cancel while the call may still be running, so a cancel that stops nothing fails
+    // rather than letting the call wait out the hook's sleep before the child is probed.
     let canceller = std::thread::spawn(move || {
-        let pid = wait_for_pid(&path);
+        // Generous: nothing stops the hook until it is cancelled, so only a slow machine makes this wait long.
+        let pid = wait_for_pid(&path, Instant::now() + Duration::from_secs(120), || false);
+        let was_alive = pid.is_some_and(alive);
         other.cancel();
-        pid
+        (pid, was_alive, pid.map(|pid| gone_by(pid, Instant::now() + GRACE)))
     });
     let answer = GitVcs::default().under(CallControl::default().cancel(&handle))
         .commit_with_hooks(&repo, &tree, &[head], "m", None, None);
-    assert!(canceller.join().unwrap().is_some(), "hook did not start");
+    let (pid, was_alive, gone) = canceller.join().unwrap();
+    let pid = pid.expect("hook did not write its child's pid");
+    assert!(was_alive, "hook child {pid} was not alive before the cancel");
     assert!(matches!(answer, Err(VcsError::Stopped { stop: Stop::Cancelled, .. })), "{answer:?}");
-    assert_child_gone(&pidfile);
+    assert_eq!(gone, Some(true), "hook child {pid} still exists {GRACE:?} after the cancel");
     let mut dirs = vec![repo.join(".git")];
     while let Some(dir) = dirs.pop() {
         for entry in std::fs::read_dir(dir).unwrap() {
@@ -115,13 +134,27 @@ fn deadline_stops_remote_refs() {
 fn deadline_stops_commit_child_and_frees_slots() {
     use crate::git_vcs_process_cap::{shell_quote, spawn_child, wait_child, write_hook, Children};
 
-    let tmp = TempDir::new("under-deadline");
-    let repo = init_repo(&tmp.join("repo"));
-    let pidfile = tmp.join("child.pid");
-    write_hook(&repo, &format!("#!/bin/sh\nsleep 30 &\necho $! > {}\nwait\n", shell_quote(&pidfile)));
-    let mut children = Children(vec![spawn_child(&tmp, &repo, "deadline-commit")]);
-    assert!(wait_child(&mut children.0[0]).success(), "controlled commit child failed");
-    assert_child_gone(&pidfile);
+    for deadline in DEADLINES {
+        let tmp = TempDir::new("under-deadline");
+        let repo = init_repo(&tmp.join("repo"));
+        let pidfile = tmp.join("child.pid");
+        write_hook(&repo, &format!("#!/bin/sh\nsleep 30 &\necho $! > {}\nwait\n", shell_quote(&pidfile)));
+        std::fs::write(tmp.join("deadline-ms"), deadline.as_millis().to_string()).unwrap();
+        let mut children = Children(vec![spawn_child(&tmp, &repo, "deadline-commit")]);
+        let child = &mut children.0[0];
+        // The child ends by itself once its deadline stops the call, so this bound only catches a hung child.
+        let pid = wait_for_pid(&pidfile, Instant::now() + Duration::from_secs(120), || child.try_wait().unwrap().is_some());
+        // The call began before its hook wrote the pid, so the stop comes at most `deadline` after the pid was read.
+        let stop = Instant::now() + deadline;
+        let running = pid.filter(|&pid| alive(pid));
+        let gone = running.map(|pid| gone_by(pid, stop + GRACE));
+        assert!(wait_child(child).success(), "controlled commit child failed");
+        if let Some(pid) = running {
+            assert_eq!(gone, Some(true), "hook child {pid} still exists {GRACE:?} after the stop");
+            return;
+        }
+    }
+    panic!("at every deadline the stop came before the hook's child was seen running");
 }
 
 // Slot isolation uses a Unix child process and Unix file permissions.

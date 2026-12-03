@@ -3,7 +3,9 @@
 //!
 //! Uses `unsafe` on macOS and Linux for libc's `kill`, since std can signal only its own child, and only with
 //! `SIGKILL`: a group, `SIGTERM` and the probe for a group's end need the call itself. Its ZITs are
-//! `git_stop_integration`'s in `src/git_stop_tests.rs`.
+//! `git_stop_integration`'s in `src/git_stop_tests.rs` on macOS and Linux, and `git_stop_windows_integration`'s in
+//! `src/git_stop_windows_tests.rs` on Windows; on Windows `stage_all_windows_names_index_lock` and
+//! `move_refs_windows_names_git_lock` in `tests/vcs/git_vcs_under_locks.rs` also stop a call through it.
 
 use super::git_group::GitGroup;
 use std::process::Child;

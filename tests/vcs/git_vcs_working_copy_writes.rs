@@ -96,6 +96,66 @@ fn set_index_reset_preserves_unstaged_edit_and_cone() {
 }
 
 #[test]
+fn set_index_marks_only_absent_entries_outside_the_cone() {
+    for (row, folder, sparse_index) in
+        [("top", "", false), ("sub-folder in the cone", "a", false), ("top, sparse index", "", true)]
+    {
+        let tmp = TempDir::new("set-index-sparse-added");
+        let repo = init_repo(&tmp.join("repo"));
+        fs::create_dir(repo.join("a")).unwrap();
+        fs::write(repo.join("a/file"), "a contents\n").unwrap();
+        commit_all(&repo, "cone a");
+        git(&repo, if sparse_index {
+            &["sparse-checkout", "set", "--cone", "--sparse-index", "a"]
+        } else {
+            &["sparse-checkout", "set", "--cone", "a"]
+        });
+        for path in ["b/new", "c/gone"] {
+            fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+            fs::write(repo.join(path), format!("{path} bytes\n")).unwrap();
+            git(&repo, &["add", "--sparse", path]);
+        }
+        git(&repo, &["commit", "-q", "-m", "outside the cone"]);
+        let target = tree(&repo, "HEAD");
+        git(&repo, &["rm", "-q", "--sparse", "c/gone"]);
+        git(&repo, &["commit", "-q", "-m", "c/gone removed"]);
+        assert!(!repo.join("c/gone").exists(), "{row}");
+
+        assert_eq!(GitVcs::default().set_index(&repo.join(folder), &target), Ok(()), "{row}");
+        assert_eq!(git_out(&repo, &["write-tree"]), target.0, "{row}");
+        assert_eq!(fs::read(repo.join("b/new")).unwrap(), b"b/new bytes\n", "{row}");
+        assert_eq!(git_out(&repo, &["ls-files", "-t", "b/new"]), "H b/new", "{row}");
+        assert_eq!(git_out(&repo, &["ls-files", "-t", "c/gone"]), "S c/gone", "{row}");
+        assert!(!repo.join("c/gone").exists(), "{row}");
+        let status = git_out(&repo, &["status", "--porcelain"]);
+        assert!(!status.lines().any(|line| line[..2].contains('D')), "{row}: {status}");
+    }
+}
+
+#[test]
+fn set_index_marks_an_entry_under_a_file_outside_the_cone() {
+    let tmp = TempDir::new("set-index-under-file");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir(repo.join("a")).unwrap();
+    fs::write(repo.join("a/file"), "a contents\n").unwrap();
+    commit_all(&repo, "cone a");
+    git(&repo, &["sparse-checkout", "set", "--cone", "a"]);
+    fs::create_dir(repo.join("x")).unwrap();
+    fs::write(repo.join("x/y"), "x/y bytes\n").unwrap();
+    git(&repo, &["add", "--sparse", "x/y"]);
+    git(&repo, &["commit", "-q", "-m", "x/y outside the cone"]);
+    let target = tree(&repo, "HEAD");
+    git(&repo, &["rm", "-q", "--sparse", "x/y"]);
+    git(&repo, &["commit", "-q", "-m", "x/y removed"]);
+    let _ = fs::remove_dir(repo.join("x"));
+    fs::write(repo.join("x"), "a file named x\n").unwrap();
+
+    assert_eq!(GitVcs::default().set_index(&repo, &target), Ok(()));
+    assert_eq!(git_out(&repo, &["ls-files", "-t", "x/y"]), "S x/y");
+    assert_eq!(fs::read(repo.join("x")).unwrap(), b"a file named x\n");
+}
+
+#[test]
 fn set_index_reset_resolves_unmerged_index_without_touching_file() {
     let tmp = TempDir::new("set-index-unmerged");
     let repo = init_repo(&tmp.join("repo"));
