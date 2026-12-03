@@ -117,7 +117,7 @@ fn child_sees_safe_git_environment_for_both_policies() {
             panic!("{policy:?}: {reply:?}");
         };
         let stdout = String::from_utf8(stdout).expect("utf-8 environment");
-        for expected in ["GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"] {
+        for expected in ["GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1"] {
             if !stdout.lines().any(|line| line == expected) {
                 failures.push(format!("{policy:?}: missing {expected}"));
             }

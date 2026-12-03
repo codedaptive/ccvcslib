@@ -3,6 +3,7 @@
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::parse_checked_out::parse_checked_out;
 use super::reply_bytes::reply_bytes;
@@ -16,8 +17,8 @@ use std::path::Path;
 /// rename detection, submodule scans). A branch with an upstream also gets its upstream headers, which the parser does
 /// not read. Outside a working copy NotAWorkingCopy; any other git error Failed. Bounded, with
 /// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, as every read of questions 31 and after
-/// passes it, and `GIT_ENV_STORED`, so the commit is the stored one. Status leaves the index untouched through
-/// `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`), not the config.
+/// passes it, `GIT_ENV_STORED` and `GIT_READ_ENV`, so the commit is the stored one. Status leaves the index untouched
+/// through `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`), not the config.
 pub(crate) fn git_checked_out(policy: GitEnvPolicy, dir: &Path) -> Result<CheckedOut, VcsError> {
     let command = [
         "status",
@@ -29,6 +30,6 @@ pub(crate) fn git_checked_out(policy: GitEnvPolicy, dir: &Path) -> Result<Checke
         "--ignore-submodules=all",
     ];
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
-    let reply = git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded);
+    let reply = git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded);
     parse_checked_out(&reply_bytes(reply)?)
 }

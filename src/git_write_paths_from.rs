@@ -5,7 +5,9 @@
 use super::git_check_tree::git_check_tree;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
+use super::git_run_lock_paths::git_run_lock_paths;
 use super::git_run_with_input::git_run_with_input;
+use super::locks_left_after::locks_left_after;
 use super::parse_tree_entry::parse_tree_entry;
 use super::reply_bytes::reply_bytes;
 use super::{GitEnvPolicy, Revision, VcsError};
@@ -18,7 +20,9 @@ use std::path::Path;
 /// `restore --overlay --source=<tree> --staged --worktree -- <paths...>`: `--overlay` is what keeps the files `tree`
 /// lacks (restore's default is no-overlay). `GIT_LITERAL_PATHSPECS=1` makes each path name only itself (`a*` is not a
 /// pattern), and after `--` a path starting with `-` is written as it is. All runs have `GIT_ENV_STORED` and no time
-/// limit.
+/// limit. An armed call reads its lock paths between `refuse_missing` and the restore: one run more.
+/// Lock paths: dir's own index.lock (`git_run_lock_paths`), named by `locks_left_after` for the restore when the call
+/// is stopped.
 pub(crate) fn git_write_paths_from(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -34,10 +38,12 @@ pub(crate) fn git_write_paths_from(
     }
     let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))]].concat();
     refuse_missing(policy, dir, tree, paths, &env)?;
+    let locks = git_run_lock_paths(policy, dir, true, &[], false, false)?;
     let source = format!("--source={}", tree.0);
     let command = ["restore", "--overlay", &source, "--staged", "--worktree", "--"];
     let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
-    reply_bytes(git_run_with_input(dir, &args, policy, &env, None, GitLimit::Unlimited)).map(|_| ())
+    reply_bytes(locks_left_after(&locks, || git_run_with_input(dir, &args, policy, &env, None, GitLimit::Unlimited)))
+        .map(|_| ())
 }
 
 /// One `ls-tree -z <tree> -- <paths...>` in `dir`, without `--full-tree` so each path is read, and printed back,

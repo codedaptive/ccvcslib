@@ -1,6 +1,7 @@
 //! `git_changes`: the paths changed below a folder since a starting point, and their zero-context patch.
 
 use super::git_limit::GitLimit;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_resolve_revision::git_resolve_revision;
 use super::git_run_with_input::git_run_with_input;
 use super::is_revision_id::is_revision_id;
@@ -30,7 +31,7 @@ use std::path::Path;
 pub(crate) fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
     let (range, temp) = match since {
         ChangesSince::Revision(id) if is_revision_id(&id.0) => {
-            (id.0.as_str(), Some(TempIndex::seeded(policy, dir)?))
+            (id.0.as_str(), Some(TempIndex::seeded(policy, dir, &GIT_READ_ENV)?))
         }
         ChangesSince::Revision(_) => return Err(VcsError::Failed("not a revision id".into())),
         ChangesSince::LastRevision => match git_resolve_revision(policy, dir, "HEAD~1", &[])? {
@@ -38,7 +39,7 @@ pub(crate) fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince
             None => return Ok(None),
         },
     };
-    let env: Vec<_> = temp.iter().flat_map(TempIndex::env).collect();
+    let env: Vec<_> = temp.iter().flat_map(TempIndex::env).chain(GIT_READ_ENV).collect();
     let run = |args: &[&str]| git_run_with_input(dir, args, policy, &env, None, GitLimit::Bounded);
     let status =
         ["-c", "core.quotePath=false", "diff", "--name-status", "--find-renames", "--relative", "-z", range, "--"];

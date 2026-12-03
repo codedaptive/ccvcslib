@@ -8,17 +8,18 @@ use super::{PushCheck, RefPush, VcsError};
 use std::collections::HashSet;
 
 /// `push --porcelain <options> <leases> --end-of-options <remote> <refspecs>`: one run to the remote by its name for
-/// every push (spec 69). Every refusal comes first, Failed with no exit status, so git never runs on it: a remote
-/// `is_usable_remote` refuses ("not a usable remote name"), then for each push in order its `remote_ref` through
-/// `check_full_ref_name` and `refspec_side_check`, a ref given twice ("ref given twice: <name>"), a delete not under
-/// At ("a delete needs At: <name>"), then its `local` and its `At` id through `check_full_revision_id`.
+/// every push (spec 69), with `--atomic` last among the options when `atomic` (spec 69a: all or none). Every
+/// refusal comes first, Failed with no exit status, so git never runs on it: a remote `is_usable_remote` refuses ("not
+/// a usable remote name"), then for each push in order its `remote_ref` through `check_full_ref_name` and
+/// `refspec_side_check`, a ref given twice ("ref given twice: <name>"), a delete not under At ("a delete needs At:
+/// <name>"), then its `local` and its `At` id through `check_full_revision_id`.
 ///
 /// `--no-follow-tags`, `--recurse-submodules=no` and `--no-signed` keep configuration from widening the write (spec
 /// 5.1): `push.followTags` pushing tags, `push.recurseSubmodules` pushing other repositories, `push.gpgSign` starting
 /// gpg. No `--no-verify`: git runs the pre-push hook (spec 5.2). One lease per push: `--force-with-lease=<ref>:`
 /// (empty: must not exist) for MustNotExist, `--force-with-lease=<ref>:<id>` for At, none for FastForwardOnly, which
 /// is never forced. One refspec per push: `<id>:<ref>`, or `:<ref>` to delete.
-pub(crate) fn push_refs_args(remote: &str, pushes: &[RefPush]) -> Result<Vec<String>, VcsError> {
+pub(crate) fn push_refs_args(remote: &str, pushes: &[RefPush], atomic: bool) -> Result<Vec<String>, VcsError> {
     if !is_usable_remote(remote) {
         return Err(VcsError::Failed("not a usable remote name".into()));
     }
@@ -28,6 +29,7 @@ pub(crate) fn push_refs_args(remote: &str, pushes: &[RefPush]) -> Result<Vec<Str
     }
     let options = ["push", "--porcelain", "--no-follow-tags", "--recurse-submodules=no", "--no-signed"];
     let mut args: Vec<String> = options.iter().map(|arg| arg.to_string()).collect();
+    args.extend(atomic.then(|| "--atomic".to_string()));
     args.extend(pushes.iter().filter_map(lease));
     args.extend(["--end-of-options".to_string(), remote.to_string()]);
     args.extend(pushes.iter().map(|push| {

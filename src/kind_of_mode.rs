@@ -1,4 +1,5 @@
-//! `kind_of_mode`: the kind of entry a git mode names, the mapping the tree and tracked-entry listings use.
+//! `kind_of_mode`: the kind of entry a git mode names, the mapping the tree, tracked-entry and index-entry listings
+//! use.
 
 use super::RevisionEntryKind;
 

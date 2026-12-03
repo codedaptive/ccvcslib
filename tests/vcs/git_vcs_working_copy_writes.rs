@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ccvcslib::{GitVcs, MoveOutcome, Revision, Vcs, VcsError, VcsFailure};
-use crate::git_fixture::{commit_all, git_out};
+use crate::git_fixture::{commit_all, git_out, object_present, partial_clone};
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};
 
 fn tree(repo: &Path, revision: &str) -> Revision {
@@ -257,6 +257,17 @@ fn move_working_copy_overwrites_an_ignored_file() {
     assert_eq!(outcome, Ok(MoveOutcome::Moved));
     assert_eq!(fs::read(repo.join("new.txt")).unwrap(), b"tree value\n");
     assert_eq!(git_out(&repo, &["write-tree"]), to.0);
+}
+
+#[test]
+fn write_paths_from_fetches_missing_blob() {
+    let tmp = TempDir::new("write-paths-lazy-fetch");
+    let (repo, commit, blob) = partial_clone(&tmp.path);
+    let source = tree(&repo, &commit);
+    let result = GitVcs::default().write_paths_from(&repo, &source, &["README.md".into()]);
+    assert_eq!(result, Ok(()));
+    assert_eq!(fs::read(repo.join("README.md")).unwrap(), b"# fixture\n");
+    assert!(object_present(&repo, &blob));
 }
 
 #[test]

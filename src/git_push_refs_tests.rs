@@ -14,11 +14,11 @@ fn git_push_refs_answers_before_any_run() {
     let bad_label = OperationLabel { name: "PATH".into(), value: "/tmp".into() };
     let policy = GitEnvPolicy::Lifecycle;
     let refused = |message: &str| Err(VcsError::Failed(message.into()));
-    assert_eq!(git_push_refs(policy, dir, "origin", &[], Some(&bad_label)), Ok(vec![]), "empty, refused label");
+    assert_eq!(git_push_refs(policy, dir, "origin", &[], Some(&bad_label), false), Ok(vec![]), "empty, refused label");
     assert_eq!(
-        git_push_refs(policy, dir, "origin", std::slice::from_ref(&good), Some(&bad_label)),
+        git_push_refs(policy, dir, "origin", std::slice::from_ref(&good), Some(&bad_label), false),
         refused("label not allowed"),
         "refused label"
     );
-    assert_eq!(git_push_refs(policy, dir, "-x", &[good], None), refused("not a usable remote name"), "refused remote");
+    assert_eq!(git_push_refs(policy, dir, "-x", &[good], None, false), refused("not a usable remote name"), "refused remote");
 }

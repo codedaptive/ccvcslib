@@ -24,6 +24,11 @@ fn push_record_reads_porcelain_lines() {
             "refs/heads/x",
             refused(PushRefusal::Other("[remote rejected] (shallow update not allowed)".into())),
         ),
+        (
+            "!\t1111111111111111111111111111111111111111:refs/heads/y\t[rejected] (atomic push failed)",
+            "refs/heads/y",
+            refused(PushRefusal::Other("atomic push failed".into())),
+        ),
     ];
     for (line, to, outcome) in rows {
         assert_eq!(push_record(line), outcome.map(|outcome| (to, outcome)), "{line:?}");

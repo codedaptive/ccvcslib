@@ -1,18 +1,22 @@
 //! Integration tests of `GitVcs` against real git in temporary repositories: revision contents, tracked entries,
 //! working copies, build and runner reads and writes, refs, remotes, commits and history, hooks and release tags,
 //! tree entries, hooks folders, message trailers, disk usage, listing sizes, ref writes, object writes, tree writes,
-//! working-copy writes, remote writes and packing, the git-process cap and the system's version.
+//! working-copy writes, remote writes and packing, commit signatures, the git-process cap and the system's version.
+//! Every capability trait's methods are answered by GitVcs, not the trait default.
 //! Stored-object reads ignore replace refs.
 //! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
 
 mod git_fixture;
 mod git_vcs_build_reads;
+mod git_vcs_capability_answers;
 mod git_vcs_changes;
 mod git_vcs_commit_reads;
+mod git_vcs_commit_signature;
 mod git_vcs_commit_writes;
 mod git_vcs_file_at_revision;
 mod git_vcs_file_bytes;
 mod git_vcs_history;
+mod git_vcs_index_entries;
 mod git_vcs_listing;
 mod git_vcs_object_writes;
 mod git_vcs_process_cap;
@@ -30,6 +34,8 @@ mod git_vcs_tracked_entries;
 mod git_vcs_tree_and_misc_reads;
 mod git_vcs_tree_writes;
 mod git_vcs_uncommitted_paths;
+mod git_vcs_under;
+mod git_vcs_under_locks;
 mod git_vcs_working_copy_at;
 mod git_vcs_working_copy_reads;
 mod git_vcs_working_copy_writes;

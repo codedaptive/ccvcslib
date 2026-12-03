@@ -6,6 +6,39 @@ use ccvcslib::{GitVcs, Person, Revision, Vcs};
 use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{git, init_repo, TempDir};
 
+#[test]
+fn write_blob_stores_exact_bytes_without_moving_refs_or_index() {
+    let tmp = TempDir::new("write-blob");
+    let repo = init_repo(&tmp.join("repo"));
+    git(&repo, &["config", "core.autocrlf", "true"]);
+    fs::write(repo.join(".gitattributes"), "* text eol=crlf\n").unwrap();
+    let refs = git_out(&repo, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+    let head = git_out(&repo, &["symbolic-ref", "HEAD"]);
+    let index = stale_file_and_index_snapshot(&repo);
+    let vcs = GitVcs::default();
+    let mut failed = Vec::new();
+    for (label, bytes) in [
+        ("nul", &b"a\0b"[..]),
+        ("crlf", &b"one\r\ntwo\r\n"[..]),
+        ("no final line feed", &b"no final line feed"[..]),
+        ("empty", &b""[..]),
+    ] {
+        let row = std::panic::catch_unwind(|| {
+            let id = vcs.write_blob(&repo, bytes).unwrap();
+            assert_eq!(vcs.stored_contents(&repo, std::slice::from_ref(&id.0)).unwrap(), vec![bytes.to_vec()], "{label}");
+            assert_eq!(git_out(&repo, &["cat-file", "-t", &id.0]), "blob", "{label}");
+            if bytes.is_empty() {
+                assert_eq!(id.0, "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "{label}");
+            }
+            assert_eq!(git_out(&repo, &["for-each-ref", "--format=%(refname) %(objectname)"]), refs, "{label}");
+            assert_eq!(git_out(&repo, &["symbolic-ref", "HEAD"]), head, "{label}");
+            assert_index_unchanged(&repo, index.clone());
+        });
+        if row.is_err() { failed.push(label); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
 fn person(name: &str, email: &str) -> Person {
     Person { name: name.into(), email: email.into(), date: "1700000000 +0100".into() }
 }

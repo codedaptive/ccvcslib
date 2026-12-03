@@ -36,7 +36,7 @@ pub(crate) fn git_make_working_copy_at(
     let Some(target) = into.to_str() else {
         return Err(VcsError::Failed(format!("{} is not valid UTF-8", into.display()).into()));
     };
-    let top = git_top_level(policy, dir)?;
+    let top = git_top_level(policy, dir, &[])?;
     let clone = ["clone", "--quiet", "--shared", "--no-checkout", "--", &top.to_string_lossy(), target];
     reply_bytes(git_run_unlimited(parent, &clone, policy))?;
     let checkout = ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", &revision.0];

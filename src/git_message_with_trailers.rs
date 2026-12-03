@@ -33,5 +33,5 @@ pub(crate) fn git_message_with_trailers(
     let options: Vec<String> = trailers.iter().map(|(key, value)| format!("--trailer={key}={value}")).collect();
     let mut args = vec!["interpret-trailers", "--no-divider"];
     args.extend(options.iter().map(String::as_str));
-    reply_text(git_run_no_config(policy, &args, Some(message.as_bytes()))?)
+    reply_text(git_run_no_config(policy, &args, Some(message.as_bytes()), &[])?)
 }

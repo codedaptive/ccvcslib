@@ -1,86 +1,92 @@
 //! `take_git_slot`: the slot a git about to start holds while it runs, under the cap on git processes.
 //!
-//! No sibling unit tests: it takes real locks on real files, which a unit test may not; the check of each slot file's
-//! handle is `is_private_slot_file`'s, tested in `src/is_private_slot_file_tests.rs`, and its ZITs are
-//! `the_cap_holds_at_n_across_processes`, `a_hook_inside_a_write_asks_a_question_without_waiting` and
-//! `an_unusable_slot_file_runs_the_call_without_a_slot` in `tests/vcs/git_vcs_process_cap.rs`.
-//!
-//! It has one `unsafe` call, `libc::getuid` on macOS and Linux: the user's numeric id, the owner each slot file is
-//! checked against, which the standard library does not expose.
+//! No sibling unit tests: it takes real locks on real files and reads the process's environment, which a unit test
+//! may not; what an inherited token means is `read_git_slot_token`'s, tested in `src/read_git_slot_token_tests.rs`,
+//! and its ZITs are `the_cap_holds_at_n_across_processes`, `a_hook_inside_a_write_asks_a_question_without_waiting`,
+//! `two_hook_questions_share_the_nested_slot_one_at_a_time`, `an_unusable_slot_folder_runs_the_call_in_the_in_process_limit`
+//! and `hook_inherits_in_process_limit_without_taking_slot_files` in `tests/vcs/git_vcs_process_cap.rs`, and
+//! `take_git_slot_integration`'s `deadline_while_all_slots_are_held_starts_no_git`,
+//! `an_unarmed_call_frees_its_slot_while_a_hook_child_holds_the_pipe`, `a_stopped_call_frees_its_slot` and
+//! `an_armed_call_keeps_its_slot_until_its_readers_end` in `src/take_git_slot_tests.rs`.
 
+use super::call_scope::CallScope;
+use super::git_group::GitGroup;
 use super::git_slot::GitSlot;
 use super::git_slot_count::git_slot_count;
 use super::git_slot_folder_usable::git_slot_folder_usable;
+use super::git_slot_held::GitSlotHeld;
 use super::git_slot_order::git_slot_order;
-use std::fs::{File, OpenOptions, TryLockError};
-use std::path::Path;
+use super::git_slot_token::GitSlotToken;
+use super::git_slot_var::GIT_SLOT_VAR;
+use super::git_slot_wait::git_slot_wait;
+use super::read_git_slot_token::read_git_slot_token;
+use super::slot_try::SlotTry;
+use super::take_in_process_place::take_in_process_place;
+use super::try_slot_file::try_slot_file;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The slot count, read once per process, so every git the process starts uses the same count.
-static SLOT_COUNT: OnceLock<usize> = OnceLock::new();
+/// The inherited token, the usable slot folder and N, read once per process, so every git it starts takes its slot
+/// the same way.
+static SETUP: OnceLock<(GitSlotToken, Option<PathBuf>, usize)> = OnceLock::new();
 
-/// A slot for one git: each slot file in `git_slot_order`'s order is tried once without waiting, and the first free
-/// one is held; when all are held, the first in that order is waited for until it frees. No slot (held None), so the
-/// git runs uncapped, when this process runs inside a git (`CCVCSLIB_IN_GIT` is set: a hook's questions must not wait
-/// on the slot their parent git holds), the slot folder is unusable (`git_slot_folder_usable`), or a slot file cannot
-/// be opened, is not the user's own (`open`) or cannot be locked: the cap must never be why a question gets no answer.
-pub(crate) fn take_git_slot() -> GitSlot {
-    if std::env::var_os("CCVCSLIB_IN_GIT").is_some() {
-        return GitSlot { held: None };
-    }
-    let Some(folder) = git_slot_folder_usable() else {
-        return GitSlot { held: None };
+/// A slot for one git, as the token this process inherited says (`read_git_slot_token`). With none (`Fresh`), each
+/// slot file in `git_slot_order`'s order is tried once without waiting and the first free one is held; when all are
+/// held, the first in that order is waited for (`git_slot_wait`). With a slot's path (`Nested`), the nested file one
+/// level below it is held, waited for while another process of the same parent holds it. A process waits only on a
+/// lock one level below every lock its ancestors hold, so no wait can close a loop. The git then runs in an in-process
+/// place (`take_in_process_place`: N places, 1 when a token was inherited) when the token says so, when the folder is
+/// unusable (`git_slot_folder_usable`), or when the slot file cannot be opened, is not the user's own or cannot be
+/// locked, before or during the wait: the cap must never be why a question gets no answer, and no git runs uncapped.
+/// The slot's `GitGroup` is the git's own only when no token was inherited and the call armed on this thread has a
+/// deadline or a handle (`CallScope::armed`): a hook's own questions stay in the parent git's group, so the parent's
+/// stop reaches them. None only when the call is stopped (`CallScope::check`) during the wait (`git_slot_wait`).
+pub(crate) fn take_git_slot() -> Option<GitSlot> {
+    let (token, folder, count) = SETUP.get_or_init(|| {
+        let folder = git_slot_folder_usable();
+        let token = read_git_slot_token(std::env::var_os(GIT_SLOT_VAR).as_deref(), folder.as_deref());
+        (token, folder, git_slot_count(std::thread::available_parallelism().ok()))
+    });
+    let file = match (token, folder) {
+        (GitSlotToken::Fresh, Some(folder)) => take_fresh(folder, *count),
+        (GitSlotToken::Nested(path), _) => wait_file(path.clone()),
+        (GitSlotToken::Fresh, None) | (GitSlotToken::InProcess, _) => SlotTry::Unusable,
     };
-    let count = *SLOT_COUNT.get_or_init(|| git_slot_count(std::thread::available_parallelism().ok()));
+    let own = *token == GitSlotToken::Fresh && CallScope::armed();
+    match file {
+        SlotTry::Took((file, path)) => Some(GitSlot {
+            held: GitSlotHeld::File(file),
+            token: path.into_os_string(),
+            group: GitGroup::new(own),
+        }),
+        SlotTry::Busy => None,
+        SlotTry::Unusable => take_in_process_place(if *token == GitSlotToken::Fresh { *count } else { 1 }, own),
+    }
+}
+
+/// One of the N slot files in `folder`: each tried once in `git_slot_order`'s order, then the first waited for.
+fn take_fresh(folder: &Path, count: usize) -> SlotTry<(File, PathBuf)> {
     let order = git_slot_order(std::process::id(), count);
     for &index in &order {
-        let Some(file) = open(&folder, index) else {
-            return GitSlot { held: None };
-        };
-        match file.try_lock() {
-            Ok(()) => return GitSlot { held: Some(file) },
-            Err(TryLockError::WouldBlock) => {}
-            Err(TryLockError::Error(_)) => return GitSlot { held: None },
+        let path = folder.join(format!("slot-{index}"));
+        match try_slot_file(&path) {
+            SlotTry::Took(file) => return SlotTry::Took((file, path)),
+            SlotTry::Busy => {}
+            SlotTry::Unusable => return SlotTry::Unusable,
         }
     }
-    let held = order.first().and_then(|&index| open(&folder, index)).filter(|file| file.lock().is_ok());
-    GitSlot { held }
+    match order.first() {
+        Some(index) => wait_file(folder.join(format!("slot-{index}"))),
+        None => SlotTry::Unusable,
+    }
 }
 
-/// Opens `slot-<index>` in `folder` for locking, made if missing and never emptied (its contents are never used).
-/// Rust opens every file close-on-exec, so the git started next never inherits this descriptor: only this process
-/// holds the lock, and a git's own children cannot keep the slot held after it exits. On macOS and Linux it is made
-/// owner-only and opened without following a link (`O_NOFOLLOW`: a link at the slot's name fails the open, so nothing
-/// is made or locked through it), then checked on the open handle by `is_private_slot_file`, so the file checked is
-/// the file locked; None when it is not the user's own. Used for every try and for the wait.
-#[cfg(unix)]
-fn open(folder: &Path, index: usize) -> Option<File> {
-    use super::is_private_slot_file::is_private_slot_file;
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(folder.join(format!("slot-{index}")))
-        .ok()?;
-    let found = file.metadata().ok()?;
-    // SAFETY: getuid takes no arguments, touches no memory and cannot fail.
-    let uid = unsafe { libc::getuid() };
-    is_private_slot_file(uid, found.file_type().is_file(), found.uid(), found.mode(), found.nlink()).then_some(file)
-}
-
-/// Opens `slot-<index>` in `folder` for locking, made if missing and never emptied (its contents are never used).
-/// Rust opens every file close-on-exec, so the git started next never inherits this descriptor.
-#[cfg(not(unix))]
-fn open(folder: &Path, index: usize) -> Option<File> {
-    OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(folder.join(format!("slot-{index}")))
-        .ok()
+/// The slot file at `path`, tried until it is held or found unusable (`git_slot_wait`), with its path.
+fn wait_file(path: PathBuf) -> SlotTry<(File, PathBuf)> {
+    match git_slot_wait(|| try_slot_file(&path)) {
+        SlotTry::Took(file) => SlotTry::Took((file, path)),
+        SlotTry::Busy => SlotTry::Busy,
+        SlotTry::Unusable => SlotTry::Unusable,
+    }
 }

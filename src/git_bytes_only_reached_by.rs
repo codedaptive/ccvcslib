@@ -3,6 +3,7 @@
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::reply_line::reply_line;
 use super::{GitEnvPolicy, VcsError};
@@ -19,7 +20,8 @@ const REFUSED: [&str; 10] = ["..", "@{", "^", "~", ":", "?", "*", "[", "\\", "\0
 /// older commit) is still counted. No refs is 0 without running git. Before git runs, each ref must start with
 /// `refs/`, else Failed("not a full ref name"), and one holding `REFUSED` or whitespace is Failed naming it. An
 /// unknown ref is git's exit 128, whose words (`bad revision '<ref>'`) name it. Bounded, with
-/// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand and `GIT_ENV_STORED`, so the objects
+/// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, `GIT_ENV_STORED` and `GIT_READ_ENV`, so
+/// the objects
 /// reached are the stored ones.
 pub(crate) fn git_bytes_only_reached_by(policy: GitEnvPolicy, dir: &Path, refs: &[String]) -> Result<u64, VcsError> {
     if refs.is_empty() {
@@ -39,7 +41,7 @@ pub(crate) fn git_bytes_only_reached_by(policy: GitEnvPolicy, dir: &Path, refs: 
     args.extend(["--all", "--not", "--end-of-options"]);
     args.extend(refs.iter().map(String::as_str));
     args.push("--");
-    let line = reply_line(git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))?;
+    let line = reply_line(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))?;
     if !line.bytes().all(|c| c.is_ascii_digit()) {
         return Err(VcsError::Failed(format!("not a byte count: {line:?}").into()));
     }

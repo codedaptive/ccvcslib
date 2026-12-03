@@ -4,6 +4,7 @@ use super::check_full_revision_id::check_full_revision_id;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::parse_commit_details::parse_commit_details;
 use super::reply_bytes::reply_bytes;
@@ -22,13 +23,13 @@ use std::path::Path;
 /// `--no-show-signature` and `--no-color` keep user config out of the answer; the trailing `--` keeps a file named
 /// like the id from making the id ambiguous. `commit` must be a full id
 /// (`is_full_revision_id`), else Failed("not a revision id") before git runs. Both runs are Bounded, with
-/// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand and `GIT_ENV_STORED`, so the object is
-/// the stored one, never a replace ref's or a graft's.
+/// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, `GIT_ENV_STORED` and `GIT_READ_ENV`, so
+/// the object is the stored one, never a replace ref's or a graft's.
 pub(crate) fn git_commit_details(policy: GitEnvPolicy, dir: &Path, commit: &Revision) -> Result<CommitDetails, VcsError> {
     check_full_revision_id(commit)?;
     let input = format!("{}\n", commit.0);
     let args = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch"]].concat();
-    let reply = git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, Some(input.as_bytes()), GitLimit::Bounded);
+    let reply = git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), Some(input.as_bytes()), GitLimit::Bounded);
     let log_args = [
         GIT_READ_CONFIG.as_slice(),
         &[
@@ -47,6 +48,6 @@ pub(crate) fn git_commit_details(policy: GitEnvPolicy, dir: &Path, commit: &Revi
     ]
     .concat();
     parse_commit_details(&reply_bytes(reply)?, commit, || {
-        reply_bytes(git_run_with_input(dir, &log_args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))
+        reply_bytes(git_run_with_input(dir, &log_args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))
     })
 }

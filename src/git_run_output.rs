@@ -7,19 +7,21 @@
 use super::git_limit::GitLimit;
 use super::git_run_child::git_run_child;
 use super::git_spawn::git_spawn;
-use super::GitEnvPolicy;
+use super::{GitEnvPolicy, VcsError};
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Output, Stdio};
 
 /// Runs `git_spawn`'s `git <args>` in `cwd` under `policy` with this run's `env`, its slot taken before the spawn, then
-/// `git_run_child` runs it to its end and gives the slot back when `git_wait` returns. Stdin is closed when `input` is
+/// `git_run_child` runs it to its end and gives the slot back (once git exits when the call is unarmed, else once the
+/// readers end or its stop finishes: `git_run_joined`). Stdin is closed when `input` is
 /// None; otherwise `input` is written to it on a thread of its own and the pipe closed after it, a write error ignored
 /// (git's exit decides the answer). Stdout and stderr are each read on a thread, so a chatty git cannot fill either
-/// pipe and stall while this thread waits for its exit. `limit` sets `git_wait`'s wait. Some with git's exit status,
-/// stdout and stderr whatever the exit; None when `git_spawn` answers None (no git, or git cannot be spawned), a pipe
-/// cannot be read (`git_abandon` then kills git, waits for it and gives back its slot), `git_wait` answers None, or
-/// a reader thread fails.
+/// pipe and stall while this thread waits for its exit. `limit` sets `git_wait`'s wait. Git's exit status, stdout and
+/// stderr whatever the exit; Unavailable when `git_spawn` answers None (no git, git cannot be spawned, or the call is
+/// stopped before git starts); otherwise `git_run_child`'s error: Failed when git's wait failed and git was stopped,
+/// Unavailable when a pipe cannot be read, the call is stopped while git runs or while the readers are joined, a
+/// bounded wait gives up, or a reader thread fails.
 pub(crate) fn git_run_output<S: AsRef<OsStr>>(
     cwd: &Path,
     args: &[S],
@@ -27,8 +29,8 @@ pub(crate) fn git_run_output<S: AsRef<OsStr>>(
     env: &[(&str, Option<&str>)],
     input: Option<&[u8]>,
     limit: GitLimit,
-) -> Option<Output> {
+) -> Result<Output, VcsError> {
     let stdin = if input.is_some() { Stdio::piped() } else { Stdio::null() };
-    let (child, slot) = git_spawn(cwd, args, policy, env, stdin)?;
+    let (child, slot) = git_spawn(cwd, args, policy, env, stdin).ok_or(VcsError::Unavailable)?;
     git_run_child(child, slot, cwd, args, input, limit)
 }
