@@ -63,7 +63,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    fetch: reads keep no version floor, and none is added for this, since refusing a read on older git would stop
    every caller that never uses a partial clone.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
-   Stuck means no thread of git's process is running or ready to run (on Linux, every task's state is read).
+   A git is working when a thread of its process is running or ready to run (on Linux every task's state is read),
+   or its cpu time (user plus kernel) grew since the last look; stuck means neither. On Windows only the cpu time is
+   read (`GetProcessTimes`). Where neither can be read, git is never taken as stuck; only the total limit applies.
    Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many bytes it reads is the
    caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
@@ -78,7 +80,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    never reaches stderr, where a reply reading git's words would take it for part of them. The exceptions are question
    51, which counts what plain git would print for the user, in git's English text (section 3, question 51), and
    question 74's two hook runs, which give the repository's hooks the repository as plain git shows it (section 9).
-   The other questions from 1 to 30 keep their behaviour.
+   The other questions from 1 to 30 keep their behaviour as to replace refs and grafts.
 
 ## 2. Reads already answered (no new question)
 
@@ -87,6 +89,12 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | R1 commit a revision expression names, peeled | 1, `resolve_revision` | Already peels with `^{commit}` and answers None for a name starting with `-`. |
 | R13 paths differing between two revisions, renames off | 2, `changed_between` | Already `--no-renames`; a rename is a deletion and an addition. |
 | R16 blob bytes | 14, `stored_contents` | |
+
+`ignore_rule_files` expands a leading `~` in `core.excludesFile` from `HOME`; on Windows, when `HOME` is unset, from
+`USERPROFILE`, as Git for Windows does, so it names the files git reads. With neither, `~` is kept as written.
+
+`make_working_copy_at` checks out with `core.autocrlf=false`, as `copy_repository_at` does, so a new copy holds the
+committed bytes on every system; the repository's own attributes (`eol`, `text`) still apply.
 
 ## 3. Reads to build
 
