@@ -299,7 +299,15 @@ Every write follows section 1, and also:
   itself is batch 3). gitio `git_replay.rs`, `read_replay.rs`, `git_replay_available.rs`.
 - **57. `files_as_tree(dir, base: &Revision, excludes: &[Exclude]) -> Revision`** (W7). Every file in `dir`'s working
   copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, taken into a
-  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries; the excludes are left
+  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries. In a partial copy, an
+  entry of `base` outside the cone that is absent from disk keeps `base`'s value and is never taken as deleted; a
+  file on disk outside the cone (new, or written over such an entry) is taken as any other file is; the reply is
+  never `Failed` for a path outside the cone. The cone is read from the copy's sparse patterns (`git sparse-checkout
+  check-rules`, git 2.41), not from its index, so an entry only `base` holds is placed too; a copy with
+  `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is `Failed`. Done by marking
+  `base`'s entries outside the cone skip-worktree in the
+  temporary index, then `add --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without the
+  marks drops those entries). The excludes are left
   out while the files are taken, never removed after. Nothing under an excluded folder, and nothing at an excluded
   path, is taken from the disk or hashed, and every entry `base` holds there stays as `base` has it, on disk or not.
   `Exclude` is:
@@ -308,7 +316,8 @@ Every write follows section 1, and also:
     taken.
   - `Path(String)`: one exact path from the top of the working copy, and only that path, never the paths under a
     folder of that name. So when a file the caller leaves out has replaced a folder `base` holds, that folder's
-    files, gone from disk, go from the tree.
+    files, gone from disk, go from the tree, except, in a partial copy, an entry outside the cone, which keeps
+    `base`'s value.
 
   Each exclude is literal: no character in it is a pattern, `*`, `?`, `[` and `\` included. An exclude with an
   empty, `.` or `..` part, a leading or trailing `/`, or a NUL is `Failed("not a usable exclude: ...")`
@@ -537,14 +546,14 @@ The toolchain must have `File::try_lock` (stable since Rust 1.89); `Cargo.toml` 
 ## 8. The operation label (batch 3, W20)
 
 - **72. `OperationLabel { name: String, value: String }`.** One environment variable the library sets on the git a
-  write starts, so the hooks git runs during it can read it. Questions 52, 53 and 69 take `label: Option<&OperationLabel>`
-  as their last argument. `None` sets nothing and removes nothing: the library knows no label name.
+  write starts, so the hooks git runs during it can read it. Questions 52, 53, 69 and 69a take
+  `label: Option<&OperationLabel>` as their last argument. `None` sets nothing and removes nothing: the library knows no label name.
 - **73. Which names are allowed.** `name` is 1 to 64 characters of `A-Z`, `0-9` and `_`, starting with a letter, and
   does not start with `GIT_` or `CCVCSLIB_`, and is not one of `PATH`, `HOME`, `IFS`, `SHELL`, `ENV`, `BASH_ENV`,
   `LD_PRELOAD`, `LD_LIBRARY_PATH`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH` or any name starting with `LD_` or
   `DYLD_`. `value` holds no NUL and no line break. Anything else is `Failed("label not allowed")` before git runs.
   The label is checked only when the question would run git: question 52 with no moves is `Moved`, and question 69
-  with no pushes an empty list, whatever the label.
+  with no pushes an empty list, whatever the label; so is question 69a.
   Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one.
 
 ## 9. Commits with the repository's hooks (W4)
@@ -742,8 +751,8 @@ for the systems it holds on, with the reason in the test, and the README says wh
 Asked by Orc-Mortar (codeteam-jj #23402, #23434; Wuji's publish and evidence record) and Orc-Tao (codeteam-jj #23416;
 Tao's approvals by signature), through creator acting for Bob. Each is a new method, so no signature changes.
 
-- **69a. `push_refs_atomic(dir, remote: &str, pushes: &[RefPush]) -> Vec<PushOutcome>`** (`VcsRemotes`). Question 69
-  with all its rules, checks, refusals before git runs and outcomes, made as one all-or-none push (`git push
+- **69a. `push_refs_atomic(dir, remote: &str, pushes: &[RefPush], label: Option<&OperationLabel>) -> Vec<PushOutcome>`**
+  (`VcsRemotes`; the label added after v0.5.0, section 8). Question 69 with all its rules, its label included, checks, refusals before git runs and outcomes, made as one all-or-none push (`git push
   --atomic`): either every ref moves, or none does. When any push is refused, each push git did not refuse for its
   own reason is `Refused(Other("atomic push failed"))`, git's words verbatim, and the remote holds what it held. A push whose
   ref already holds the pushed id is `UpToDate` there too, as git prints it (`[up to date]`): the ref is where the
