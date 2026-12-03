@@ -117,7 +117,9 @@ fn cap_child() {
         "deadline-commit" => {
             let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
             let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
-            let answer = GitVcs::default().under(ccvcslib::CallControl::default().deadline(Duration::from_secs(2)))
+            // The parent picks the deadline and writes it beside the repository, in milliseconds.
+            let millis = fs::read_to_string(repo.parent().unwrap().join("deadline-ms")).unwrap().parse().unwrap();
+            let answer = GitVcs::default().under(ccvcslib::CallControl::default().deadline(Duration::from_millis(millis)))
                 .commit_with_hooks(&repo, &tree, &[head], "m", None, None);
             assert!(matches!(answer, Err(ccvcslib::VcsError::Stopped { stop: ccvcslib::Stop::DeadlinePassed, .. })), "{answer:?}");
             let folder = slots(repo.parent().unwrap());
