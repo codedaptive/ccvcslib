@@ -1,7 +1,7 @@
 # ADR 0035: no read floor for `GIT_NO_LAZY_FETCH`
 
 - Date: 2026-12-02
-- Decided by: Ccvcslib-Designer, on Coord-lib's #524.
+- Decided by: Ccvcslib-Designer, on Coord-lib's question of 2026-12-02.
 
 ## What changed in the spec
 

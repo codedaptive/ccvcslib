@@ -1,7 +1,7 @@
 # ADR 0038: all-or-none push, blobs and trees from bytes, commit signatures
 
 - Date: 2026-12-02
-- Decided by: creator for Bob (#555: three more asks into v0.5.0, spec by the designer); the spec text by
+- Decided by: creator for Bob (2026-12-02: three more asks from Orc-Mortar and Orc-Tao into v0.5.0, spec by the designer); the spec text by
   Ccvcslib-Designer.
 
 ## What changed in the spec

@@ -1,7 +1,7 @@
 # ADR 0037: what removes the lock files a stopped git leaves
 
 - Date: 2026-12-02
-- Decided by: Ccvcslib-Designer, on Kong's #531 through Ccvcslib-Orc's #543.
+- Decided by: Ccvcslib-Designer, on Kong's finding through Ccvcslib-Orc, 2026-12-02; revised the same day on Kong's second finding.
 
 ## What changed in the spec
 
