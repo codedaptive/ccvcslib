@@ -13,6 +13,7 @@ mod test_temp_dir;
 pub use test_temp_dir::TempDir;
 
 /// Runs git in `cwd` with a fixed identity and no signing, so a commit never depends on the developer's config.
+/// Git's automatic maintenance and gc are off for these commands, so no background `maintenance run --auto` holds a lock or repacks.
 /// The repository-redirecting variables are removed so an inherited GIT_DIR cannot point it elsewhere.
 pub fn git(cwd: &Path, args: &[&str]) {
     let status = Command::new("git")
@@ -23,6 +24,10 @@ pub fn git(cwd: &Path, args: &[&str]) {
             "user.email=t@t",
             "-c",
             "commit.gpgsign=false",
+            "-c",
+            "maintenance.auto=false",
+            "-c",
+            "gc.auto=0",
         ])
         .args(args)
         .current_dir(cwd)
@@ -38,12 +43,19 @@ pub fn git(cwd: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?} failed in {}", cwd.display());
 }
 
+/// Turns off git's automatic maintenance and gc in `repo`'s config, so no background `maintenance run --auto` holds a lock or repacks there.
+pub fn quiet_maintenance(repo: &Path) {
+    git(repo, &["config", "maintenance.auto", "false"]);
+    git(repo, &["config", "gc.auto", "0"]);
+}
+
 /// A git repository at `dir` with one commit holding `src/deep/sub/leaf.ts` and `README.md`.
 pub fn init_repo(dir: &Path) -> PathBuf {
     std::fs::create_dir_all(dir.join("src/deep/sub")).expect("mkdir");
     std::fs::write(dir.join("README.md"), "# fixture\n").expect("write");
     std::fs::write(dir.join("src/deep/sub/leaf.ts"), "export const leaf = 1;\n").expect("write");
     git(dir, &["init", "-q"]);
+    quiet_maintenance(dir);
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "-q", "-m", "init"]);
     dir.to_path_buf()

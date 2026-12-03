@@ -20,34 +20,6 @@ impl Vcs for UnsupportedVcs {
 }
 
 #[test]
-fn file_at_revision_defaults_to_unavailable() {
-    assert_eq!(UnsupportedVcs.file_at_revision(Path::new("/any"), &Revision("abcd".into()), "file.txt"), Err(VcsError::Unavailable));
-}
-
-#[test]
-fn unit_a_resolve_revision_defaults_to_unavailable() {
-    assert_eq!(UnsupportedVcs.resolve_revision(Path::new("/any"), "HEAD"), Err(VcsError::Unavailable));
-}
-
-#[test]
-fn unit_a_common_ancestor_defaults_to_unavailable() {
-    assert_eq!(UnsupportedVcs.common_ancestor(Path::new("/any"), "main"), Err(VcsError::Unavailable));
-}
-
-#[test]
-fn unit_a_changes_defaults_to_unavailable() {
-    assert_eq!(
-        UnsupportedVcs.changes(Path::new("/any"), &crate::ChangesSince::LastRevision),
-        Err(VcsError::Unavailable)
-    );
-}
-
-#[test]
-fn unit_a_tracked_changes_defaults_to_unavailable() {
-    assert_eq!(UnsupportedVcs.tracked_changes(Path::new("/any")), Err(VcsError::Unavailable));
-}
-
-#[test]
 fn own_repository_variants_are_copyable_comparable_and_debuggable() {
     let embedded = OwnRepository::Embedded;
     let copied = embedded;
@@ -58,138 +30,108 @@ fn own_repository_variants_are_copyable_comparable_and_debuggable() {
     assert_eq!(format!("{embedded:?}"), "Embedded");
 }
 
-#[test]
-fn uncommitted_paths_defaults_to_unavailable() {
-    let answer: Result<Vec<crate::UncommittedPath>, VcsError> = UnsupportedVcs.uncommitted_paths(Path::new("/any"));
-    assert_eq!(answer, Err(VcsError::Unavailable));
-}
+mod capability_union {
+    use super::UnsupportedVcs;
+    use crate::{Expected, Listing, PushCheck, RefMove, RefPush, Revision, SeriesRange, VcsError};
+    use crate::{VcsHooks, VcsReads, VcsRemotes, VcsWorkingCopies, VcsWrites};
+    use std::path::Path;
 
-#[test]
-fn mid_rewrite_defaults_to_unavailable() {
-    let answer: Result<bool, VcsError> = UnsupportedVcs.mid_rewrite(Path::new("/any"));
-    assert_eq!(answer, Err(VcsError::Unavailable));
-}
-
-#[test]
-fn ref_and_remote_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    assert_eq!(UnsupportedVcs.ref_value(dir, "refs/heads/main"), Err(VcsError::Unavailable), "ref_value");
-    assert_eq!(UnsupportedVcs.refs_under(dir, "refs/"), Err(VcsError::Unavailable), "refs_under");
-    assert_eq!(UnsupportedVcs.is_valid_ref_name(dir, "refs/heads/main"), Err(VcsError::Unavailable), "is_valid_ref_name");
-    assert_eq!(UnsupportedVcs.remote_refs(dir, "origin", &[]), Err(VcsError::Unavailable), "remote_refs");
-    assert_eq!(UnsupportedVcs.remote_push_urls(dir, "origin"), Err(VcsError::Unavailable), "remote_push_urls");
-}
-
-#[test]
-fn own_repository_defaults_to_unavailable() {
-    let answer: Result<OwnRepository, VcsError> = UnsupportedVcs.own_repository(Path::new("/any"));
-    assert_eq!(answer, Err(VcsError::Unavailable));
-}
-
-#[test]
-fn working_copy_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    assert_eq!(UnsupportedVcs.own_store(dir), Err(VcsError::Unavailable), "own_store");
-    assert_eq!(UnsupportedVcs.checked_out(dir), Err(VcsError::Unavailable), "checked_out");
-    assert_eq!(UnsupportedVcs.working_copy_changes(dir), Err(VcsError::Unavailable), "working_copy_changes");
-    assert_eq!(UnsupportedVcs.partial_paths(dir), Err(VcsError::Unavailable), "partial_paths");
-}
-
-#[test]
-fn commit_and_history_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let id = Revision("a".repeat(40));
-    let range = || crate::SeriesRange { base: id.clone(), tip: id.clone() };
-    assert_eq!(UnsupportedVcs.commit_details(dir, &id), Err(VcsError::Unavailable), "commit_details");
-    assert_eq!(UnsupportedVcs.commits_between(dir, &id, &id), Err(VcsError::Unavailable), "commits_between");
-    assert_eq!(UnsupportedVcs.first_parent_line(dir, &id, &id), Err(VcsError::Unavailable), "first_parent_line");
-    assert_eq!(UnsupportedVcs.merge_base(dir, &id, &id), Err(VcsError::Unavailable), "merge_base");
-    assert_eq!(UnsupportedVcs.is_ancestor(dir, &id, &id), Err(VcsError::Unavailable), "is_ancestor");
-    assert_eq!(UnsupportedVcs.change_identity(dir, &id), Err(VcsError::Unavailable), "change_identity");
-    assert_eq!(UnsupportedVcs.series_comparison(dir, range(), range()), Err(VcsError::Unavailable), "series_comparison");
-}
-
-#[test]
-fn tree_hooks_trailer_and_size_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let id = Revision("a".repeat(40));
-    assert_eq!(UnsupportedVcs.tree_entry(dir, &id, Path::new("file")), Err(VcsError::Unavailable), "tree_entry");
-    assert_eq!(UnsupportedVcs.hooks_folder(dir), Err(VcsError::Unavailable), "hooks_folder");
-    assert_eq!(UnsupportedVcs.message_trailers(dir, "subject\n\nKey: value\n"), Err(VcsError::Unavailable), "message_trailers");
-    assert_eq!(UnsupportedVcs.bytes_only_reached_by(dir, &["refs/heads/main".into()]), Err(VcsError::Unavailable), "bytes_only_reached_by");
-    assert_eq!(UnsupportedVcs.listing_size(dir, crate::Listing::Status), Err(VcsError::Unavailable), "listing_size");
-}
-
-#[test]
-fn ref_write_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let moves = [crate::RefMove {
-        name: "refs/heads/main".into(),
-        expected: crate::Expected::MustNotExist,
-        new: Some(Revision("a".repeat(40))),
-    }];
-    assert_eq!(UnsupportedVcs.move_refs(dir, &moves, None), Err(VcsError::Unavailable), "move_refs");
-    assert_eq!(UnsupportedVcs.put_on_branch(dir, "refs/heads/main", None), Err(VcsError::Unavailable), "put_on_branch");
-}
-
-#[test]
-fn object_write_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let id = Revision("a".repeat(40));
-    assert_eq!(UnsupportedVcs.commit_tree(dir, &id, &[], "m", None, None), Err(VcsError::Unavailable), "commit_tree");
-    assert_eq!(UnsupportedVcs.commit_with_hooks(dir, &id, &[], "m", None, None), Err(VcsError::Unavailable), "commit_with_hooks");
-    assert_eq!(UnsupportedVcs.message_with_trailers(dir, "m", &[]), Err(VcsError::Unavailable), "message_with_trailers");
-}
-
-#[test]
-fn tree_write_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let id = Revision("a".repeat(40));
-    assert_eq!(UnsupportedVcs.merge_trees(dir, &id, &id, None, &id), Err(VcsError::Unavailable), "merge_trees");
-    assert_eq!(UnsupportedVcs.replay_onto(dir, &id, "refs/heads/main", &id, &id), Err(VcsError::Unavailable), "replay_onto");
-    assert_eq!(UnsupportedVcs.can_replay(dir), Err(VcsError::Unavailable), "can_replay");
-    assert_eq!(UnsupportedVcs.files_as_tree(dir, &id, &[]), Err(VcsError::Unavailable), "files_as_tree");
-    assert_eq!(UnsupportedVcs.index_as_tree(dir), Err(VcsError::Unavailable), "index_as_tree");
-    assert_eq!(UnsupportedVcs.tree_with_paths(dir, &id, &id, &[]), Err(VcsError::Unavailable), "tree_with_paths");
-}
-
-#[test]
-fn working_copy_write_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let id = Revision("a".repeat(40));
-    let paths = ["d".to_string()];
-    assert_eq!(UnsupportedVcs.set_index(dir, &id), Err(VcsError::Unavailable), "set_index");
-    assert_eq!(UnsupportedVcs.move_working_copy(dir, &id, &id), Err(VcsError::Unavailable), "move_working_copy");
-    assert_eq!(UnsupportedVcs.write_paths_from(dir, &id, &paths), Err(VcsError::Unavailable), "write_paths_from");
-    assert_eq!(
-        UnsupportedVcs.make_empty_working_copy(dir, Path::new("/any/copy"), &id, None),
-        Err(VcsError::Unavailable),
-        "make_empty_working_copy"
-    );
-    assert_eq!(UnsupportedVcs.fill_working_copy(dir), Err(VcsError::Unavailable), "fill_working_copy");
-    assert_eq!(UnsupportedVcs.choose_paths(dir, &paths), Err(VcsError::Unavailable), "choose_paths");
-    assert_eq!(UnsupportedVcs.add_paths(dir, &paths), Err(VcsError::Unavailable), "add_paths");
-    assert_eq!(
-        UnsupportedVcs.remove_working_copy(dir, Path::new("/any/copy"), false),
-        Err(VcsError::Unavailable),
-        "remove_working_copy"
-    );
-}
-
-#[test]
-fn remote_write_questions_default_to_unavailable() {
-    let dir = Path::new("/any");
-    let pushes = [crate::RefPush {
-        local: Some(Revision("a".repeat(40))),
-        remote_ref: "refs/heads/main".into(),
-        check: crate::PushCheck::MustNotExist,
-    }];
-    assert_eq!(UnsupportedVcs.fetch_ref(dir, "origin", "refs/heads/a", "refs/heads/b"), Err(VcsError::Unavailable), "fetch_ref");
-    assert_eq!(UnsupportedVcs.push_refs(dir, "origin", &pushes, None), Err(VcsError::Unavailable), "push_refs");
-    assert_eq!(UnsupportedVcs.pack_store(dir), Err(VcsError::Unavailable), "pack_store");
-}
-
-#[test]
-fn system_version_defaults_to_unavailable() {
-    assert_eq!(UnsupportedVcs.system_version(Path::new("/any")), Err(VcsError::Unavailable));
+    // `Vcs` is not in scope: each call below resolves only if exactly one capability trait declares the method
+    // (none: no method found; two: ambiguous), so this compiling proves each method named below is in exactly one
+    // capability; a new `Vcs` method goes in this list, in tests/vcs/git_vcs_capability_answers.rs, as a forward in
+    // src/git_vcs_under_vcs.rs and in its trait's `NoCapability` test (src/vcs_<trait>_tests.rs).
+    #[test]
+    fn every_vcs_method_is_in_exactly_one_capability() {
+        let (u, dir, id) = (UnsupportedVcs, Path::new("/any"), Revision("a".repeat(40)));
+        let range = || SeriesRange { base: id.clone(), tip: id.clone() };
+        let paths = ["d".to_string()];
+        let moves = [RefMove { name: "refs/heads/main".into(), expected: Expected::MustNotExist, new: Some(id.clone()) }];
+        let pushes =
+            [RefPush { local: Some(id.clone()), remote_ref: "refs/heads/main".into(), check: PushCheck::MustNotExist }];
+        // The 13 methods `Vcs` requires: UnsupportedVcs leaves them unimplemented, so they are only compiled.
+        let _required = || {
+            let _ = (u.revision(dir), u.changed_between(dir, &id, &id), u.dirty_paths(dir), u.files(dir));
+            let _ = (u.is_ignored(dir, dir), u.ignored_folders(dir), u.ignore_rule_files(dir));
+            let _ = (u.nested_repositories(dir), u.untracked_folders(dir), u.shared_store(dir));
+            let _ = (u.sibling_working_copies(dir), u.working_copy_root(dir), u.revision_distance(dir, &id, &id));
+        };
+        let defaulted = [
+            ("resolve_revision", u.resolve_revision(dir, "HEAD").err()),
+            ("changes", u.changes(dir, &crate::ChangesSince::LastRevision).err()),
+            ("tracked_changes", u.tracked_changes(dir).err()),
+            ("own_repository", u.own_repository(dir).err()),
+            ("common_ancestor", u.common_ancestor(dir, "main").err()),
+            ("mid_rewrite", u.mid_rewrite(dir).err()),
+            ("uncommitted_paths", u.uncommitted_paths(dir).err()),
+            ("file_at_revision", u.file_at_revision(dir, &id, "f").err()),
+            ("files_at_revision", u.files_at_revision(dir, &id).err()),
+            ("stored_contents", u.stored_contents(dir, &[]).err()),
+            ("tracked_entries", u.tracked_entries(dir).err()),
+            ("file_bytes_at_revision", u.file_bytes_at_revision(dir, &id, "f").err()),
+            ("added_lines", u.added_lines(dir, &id, &[]).err()),
+            ("nested_repository_pins", u.nested_repository_pins(dir).err()),
+            ("uncommitted_diff", u.uncommitted_diff(dir).err()),
+            ("untracked_entries", u.untracked_entries(dir).err()),
+            ("working_tree_diff", u.working_tree_diff(dir, &id).err()),
+            ("ref_value", u.ref_value(dir, "refs/heads/main").err()),
+            ("refs_under", u.refs_under(dir, "refs/").err()),
+            ("is_valid_ref_name", u.is_valid_ref_name(dir, "refs/heads/main").err()),
+            ("own_store", u.own_store(dir).err()),
+            ("checked_out", u.checked_out(dir).err()),
+            ("working_copy_changes", u.working_copy_changes(dir).err()),
+            ("partial_paths", u.partial_paths(dir).err()),
+            ("commit_details", u.commit_details(dir, &id).err()),
+            ("commits_between", u.commits_between(dir, &id, &id).err()),
+            ("first_parent_line", u.first_parent_line(dir, &id, &id).err()),
+            ("merge_base", u.merge_base(dir, &id, &id).err()),
+            ("is_ancestor", u.is_ancestor(dir, &id, &id).err()),
+            ("change_identity", u.change_identity(dir, &id).err()),
+            ("series_comparison", u.series_comparison(dir, range(), range()).err()),
+            ("tree_entry", u.tree_entry(dir, &id, Path::new("f")).err()),
+            ("message_trailers", u.message_trailers(dir, "m").err()),
+            ("bytes_only_reached_by", u.bytes_only_reached_by(dir, &[]).err()),
+            ("listing_size", u.listing_size(dir, Listing::Status).err()),
+            ("can_replay", u.can_replay(dir).err()),
+            ("message_with_trailers", u.message_with_trailers(dir, "m", &[]).err()),
+            ("system_version", u.system_version(dir).err()),
+            ("index_entries", u.index_entries(dir).err()),
+            ("commit_signature", u.commit_signature(dir, &id).err()),
+            ("record_nested_repository", u.record_nested_repository(dir, "p", &id).err()),
+            ("track_paths_with_kinds", u.track_paths_with_kinds(dir, &[]).err()),
+            ("stage_all", u.stage_all(dir).err()),
+            ("commit_index", u.commit_index(dir, "n", "e", "m").err()),
+            ("move_refs", u.move_refs(dir, &moves, None).err()),
+            ("put_on_branch", u.put_on_branch(dir, "refs/heads/main", None).err()),
+            ("commit_tree", u.commit_tree(dir, &id, &[], "m", None, None).err()),
+            ("merge_trees", u.merge_trees(dir, &id, &id, None, &id).err()),
+            ("replay_onto", u.replay_onto(dir, &id, "refs/heads/main", &id, &id).err()),
+            ("files_as_tree", u.files_as_tree(dir, &id, &[]).err()),
+            ("index_as_tree", u.index_as_tree(dir).err()),
+            ("tree_with_paths", u.tree_with_paths(dir, &id, &id, &[]).err()),
+            ("pack_store", u.pack_store(dir).err()),
+            ("write_blob", u.write_blob(dir, b"x").err()),
+            ("tree_of_entries", u.tree_of_entries(dir, &[]).err()),
+            ("make_working_copy_at", u.make_working_copy_at(dir, &id, Path::new("/any/copy")).err()),
+            ("make_repository", u.make_repository(dir).err()),
+            ("copy_repository_at", u.copy_repository_at(dir, &id, Path::new("/any/copy")).err()),
+            ("set_index", u.set_index(dir, &id).err()),
+            ("move_working_copy", u.move_working_copy(dir, &id, &id).err()),
+            ("write_paths_from", u.write_paths_from(dir, &id, &paths).err()),
+            ("make_empty_working_copy", u.make_empty_working_copy(dir, Path::new("/any/copy"), &id, None).err()),
+            ("fill_working_copy", u.fill_working_copy(dir).err()),
+            ("choose_paths", u.choose_paths(dir, &paths).err()),
+            ("add_paths", u.add_paths(dir, &paths).err()),
+            ("remove_working_copy", u.remove_working_copy(dir, Path::new("/any/copy"), false).err()),
+            ("remote_refs", u.remote_refs(dir, "origin", &[]).err()),
+            ("remote_push_urls", u.remote_push_urls(dir, "origin").err()),
+            ("fetch_ref", u.fetch_ref(dir, "origin", "refs/heads/a", "refs/heads/b").err()),
+            ("push_refs", u.push_refs(dir, "origin", &pushes, None).err()),
+            ("push_refs_atomic", u.push_refs_atomic(dir, "origin", &pushes).err()),
+            ("hooks_folder", u.hooks_folder(dir).err()),
+            ("commit_with_hooks", u.commit_with_hooks(dir, &id, &[], "m", None, None).err()),
+        ];
+        for (method, error) in defaulted {
+            assert_eq!(error, Some(VcsError::Unavailable), "{method}");
+        }
+    }
 }

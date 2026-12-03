@@ -1,39 +1,46 @@
-//! `git_wait`: how the crate's runs (`git_run_child`, `git_run_counted`) wait for their git, then give back its slot
-//! (a hook run, `git_hook_run`, holds none).
+//! `git_wait`: how the crate's runs (`git_run_child`, `git_run_counted`) wait for their git, stopping it with its
+//! group when the call is stopped; the runs keep the slot through it and give it back themselves.
 //!
 //! No sibling unit tests: it waits on a running git, which a unit test may not start; its ZITs are the runs'
-//! readers, `git_run`'s in `src/git_run_tests.rs`, the commit's in `tests/vcs/git_vcs_commit_writes.rs` and
-//! `listing_size`'s in `tests/vcs/git_vcs_tree_and_misc_reads.rs`.
+//! readers, `git_run`'s in `src/git_run_tests.rs`, the stopped hook runs' in `src/git_stop_tests.rs`, the commit's in
+//! `tests/vcs/git_vcs_commit_writes.rs` and `listing_size`'s in `tests/vcs/git_vcs_tree_and_misc_reads.rs`.
 
+use super::call_scope::CallScope;
 use super::git_limit::GitLimit;
 use super::git_limit_bounds::git_limit_bounds;
 use super::git_slot::GitSlot;
 use super::wait_bounded;
+use super::wait_until_stopped::wait_until_stopped;
+use super::VcsError;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Child, ExitStatus};
 
 /// The exit status of `child`, the `git <args>` started in `cwd` holding `slot`. `limit` sets the wait: Bounded is
-/// `wait_bounded` with `git_limit_bounds`' stall and cap, Unlimited waits until git exits. The bounds start here, after
-/// the slot was taken, so a wait for a slot is never counted as a stall. `slot` is dropped as soon as the wait returns:
-/// git has exited, been killed, or the wait itself failed (a failed unlimited wait may leave git running). None when the wait fails or
-/// (Bounded only) `wait_bounded` gives up on git (it is then killed).
+/// `wait_bounded` with `git_limit_bounds`' stall and cap, Unlimited is `wait_until_stopped`, which waits until git
+/// exits. Both stop git with the slot's group (`git_stop`) once the call armed on this thread is stopped
+/// (`CallScope::check`). The bounds start here, after the slot or in-process place was taken, so a wait for either is
+/// never counted as a stall. `slot` stays held through the wait: an unarmed run frees it when the wait returns, an
+/// armed run after its readers end or its stop finishes (`git_run_joined`). A wait that fails answers
+/// `stop_failed_wait`'s Failed, with no exit status, only after the stop is tried (git's group when the call is armed,
+/// git itself killed and waited for when not), so the slot is not freed before then. Unavailable when the call
+/// is stopped, or (Bounded only) `wait_bounded` gives up on git after a stall or at its cap (it is then killed).
 pub(crate) fn git_wait<S: AsRef<OsStr>>(
     child: &mut Child,
-    slot: GitSlot,
+    slot: &GitSlot,
     cwd: &Path,
     args: &[S],
     limit: GitLimit,
-) -> Option<ExitStatus> {
+) -> Result<ExitStatus, VcsError> {
     let bounds = git_limit_bounds(limit);
     let status = match bounds {
-        Some((stall, cap)) => wait_bounded(child, stall, cap),
-        None => child.wait().ok(),
+        Some((stall, cap)) => wait_bounded(child, &slot.group, stall, cap),
+        None => wait_until_stopped(child, &slot.group),
     };
-    drop(slot);
-    if status.is_none() {
-        // Said on stderr, labelled with this crate, since the caller only sees None. Only a bounded wait stops git;
-        // a failed unlimited wait has nothing to name.
+    if matches!(status, Err(VcsError::Unavailable)) && CallScope::check().is_none() {
+        // Said on stderr, labelled with this crate, since the caller only sees Unavailable. Only a bounded wait gives
+        // up on git; a stopped call answers Unavailable at this level, which `GitVcsUnder::run` turns into Stopped, and
+        // a failed wait said so in `stop_failed_wait`.
         if let Some((stall, cap)) = bounds {
             eprintln!(
                 "[ccvcslib] git {} in {} was stopped: stuck for {} s or running for {} s.",

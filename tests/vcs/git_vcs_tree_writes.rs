@@ -2,9 +2,112 @@
 
 use std::fs;
 use std::process::Command;
-use ccvcslib::{Exclude, Expected, GitVcs, IndexTreeOutcome, MergeOutcome, MoveRefsOutcome, RefMove, ReplayOutcome, Revision, TreeWithPathsOutcome, TreeWithPathsRefusal, Vcs, VcsError};
+use ccvcslib::{Exclude, Expected, GitVcs, IndexTreeOutcome, MergeOutcome, MoveRefsOutcome, RefMove, ReplayOutcome, Revision, RevisionEntryKind, TreeEntryAt, TreeWithPathsOutcome, TreeWithPathsRefusal, Vcs, VcsError};
 use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{git, init_repo, TempDir};
+
+#[test]
+fn tree_of_entries_wuji_record() {
+    let tmp = TempDir::new("entries-record");
+    let repo = init_repo(&tmp.join("repo"));
+    let index = stale_file_and_index_snapshot(&repo);
+    let vcs = GitVcs::default();
+    let evidence = vcs.write_blob(&repo, b"{\"result\":\"pass\"}\n").unwrap();
+    let attachment = vcs.write_blob(&repo, b"\x89PNG\0attachment").unwrap();
+    let tree = vcs.tree_of_entries(&repo, &[
+        TreeEntryAt { path: "evidence.json".into(), kind: RevisionEntryKind::File, id: evidence.clone() },
+        TreeEntryAt { path: "attachments/shot.png".into(), kind: RevisionEntryKind::File, id: attachment.clone() },
+    ]).unwrap();
+    assert_eq!(git_out(&repo, &["ls-tree", "-r", &tree.0]),
+        format!("100644 blob {}\tattachments/shot.png\n100644 blob {}\tevidence.json", attachment.0, evidence.0));
+    assert_index_unchanged(&repo, index);
+}
+
+#[test]
+fn tree_of_entries_kinds_and_paths() {
+    let tmp = TempDir::new("entries-kinds");
+    let repo = init_repo(&tmp.join("repo"));
+    let index = stale_file_and_index_snapshot(&repo);
+    let vcs = GitVcs::default();
+    let blob = vcs.write_blob(&repo, b"target text").unwrap();
+    let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    let mut failed = Vec::new();
+    for (path, kind, id, mode, object_type) in [
+        ("file", RevisionEntryKind::File, &blob, "100644", "blob"),
+        ("executable", RevisionEntryKind::ExecutableFile, &blob, "100755", "blob"),
+        ("link", RevisionEntryKind::Link, &blob, "120000", "blob"),
+        ("nested-repo", RevisionEntryKind::NestedRepository, &head, "160000", "commit"),
+        ("-x", RevisionEntryKind::File, &blob, "100644", "blob"),
+        ("one/two/leaf", RevisionEntryKind::File, &blob, "100644", "blob"),
+    ] {
+        let row = std::panic::catch_unwind(|| {
+            let tree = vcs.tree_of_entries(&repo, &[TreeEntryAt { path: path.into(), kind, id: id.clone() }]).unwrap();
+            assert_eq!(git_out(&repo, &["ls-tree", "-r", &tree.0]), format!("{mode} {object_type} {}\t{path}", id.0), "{path}");
+            assert_index_unchanged(&repo, index.clone());
+        });
+        if row.is_err() { failed.push(path); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[test]
+fn tree_of_entries_empty() {
+    let tmp = TempDir::new("entries-empty");
+    let repo = init_repo(&tmp.join("repo"));
+    let index = stale_file_and_index_snapshot(&repo);
+    assert_eq!(GitVcs::default().tree_of_entries(&repo, &[]), Ok(Revision("4b825dc642cb6eb9a060e54bf8d69288fbee4904".into())));
+    assert_index_unchanged(&repo, index);
+}
+
+#[test]
+fn tree_of_entries_refuses_unusable_entries() {
+    let tmp = TempDir::new("entries-invalid");
+    let repo = init_repo(&tmp.join("repo"));
+    let vcs = GitVcs::default();
+    let blob = vcs.write_blob(&repo, b"valid blob").unwrap();
+    let entry = |path: &str| TreeEntryAt { path: path.into(), kind: RevisionEntryKind::File, id: blob.clone() };
+    let index = stale_file_and_index_snapshot(&repo);
+    let mut failed = Vec::new();
+    for (label, entries) in [
+        ("empty", vec![entry("")]),
+        ("nul", vec![entry("a\0b")]),
+        ("leading slash", vec![entry("/a")]),
+        ("trailing slash", vec![entry("a/")]),
+        ("empty part", vec![entry("a//b")]),
+        ("leading dot", vec![entry("./a")]),
+        ("dot part", vec![entry("a/./b")]),
+        ("parent part", vec![entry("a/../b")]),
+        ("folder kind", vec![TreeEntryAt { kind: RevisionEntryKind::Folder, ..entry("a") }]),
+        ("short id", vec![TreeEntryAt { id: Revision("abc".into()), ..entry("a") }]),
+        ("nonhex id", vec![TreeEntryAt { id: Revision("g".repeat(40)), ..entry("a") }]),
+        ("duplicate", vec![entry("a"), entry("a")]),
+        ("parent first", vec![entry("a"), entry("a/b")]),
+        ("child first", vec![entry("a/b"), entry("a")]),
+    ] {
+        let row = std::panic::catch_unwind(|| {
+            let answer = vcs.tree_of_entries(&repo, &entries);
+            // An id that is not a full id is section 1 rule 3's bare refusal; every other row is an unusable entry.
+            let expected = if label.ends_with(" id") { "not a revision id" } else { "not a usable entry: " };
+            assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.message.starts_with(expected) && failure.exit_status.is_none()), "{label}: {answer:?}");
+            assert_index_unchanged(&repo, index.clone());
+        });
+        if row.is_err() { failed.push(label); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
+}
+
+#[test]
+fn tree_of_entries_missing_blob_reports_git_failure() {
+    let tmp = TempDir::new("entries-missing");
+    let repo = init_repo(&tmp.join("repo"));
+    let index = stale_file_and_index_snapshot(&repo);
+    let id = "1111111111111111111111111111111111111111";
+    let answer = GitVcs::default().tree_of_entries(&repo, &[TreeEntryAt {
+        path: "missing".into(), kind: RevisionEntryKind::File, id: Revision(id.into()),
+    }]);
+    assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.exit_status.is_some() && !failure.message.is_empty() && !failure.message.starts_with("not a usable entry: ") && failure.message.contains(id)), "{answer:?}");
+    assert_index_unchanged(&repo, index);
+}
 
 fn refs(repo: &std::path::Path) -> String {
     git_out(repo, &["for-each-ref", "--format=%(refname) %(objectname)"])
@@ -92,6 +195,7 @@ fn files_as_tree_snapshots_files_and_literal_excludes() {
     let base = Revision(commit_all(&repo, "base"));
     fs::write(repo.join("README.md"), "edited\n").unwrap();
     fs::write(repo.join("new"), "new\n").unwrap();
+    #[cfg(not(windows))]
     fs::write(repo.join("a*"), "literal\n").unwrap();
     fs::write(repo.join("ab"), "kept\n").unwrap();
     fs::remove_file(repo.join("deleted")).unwrap();
@@ -99,7 +203,11 @@ fn files_as_tree_snapshots_files_and_literal_excludes() {
     let head = git_out(&repo, &["rev-parse", "HEAD"]);
     let index = stale_file_and_index_snapshot(&repo);
     let vcs = GitVcs::default();
-    for (excludes, expected) in [(&[][..], "README.md\na*\nab\nnew\nsrc/deep/sub/leaf.ts"), (&[Exclude::Path("a*".into())][..], "README.md\nab\nnew\nsrc/deep/sub/leaf.ts")] {
+    #[cfg(not(windows))]
+    let all_names = "README.md\na*\nab\nnew\nsrc/deep/sub/leaf.ts";
+    #[cfg(windows)]
+    let all_names = "README.md\nab\nnew\nsrc/deep/sub/leaf.ts";
+    for (excludes, expected) in [(&[][..], all_names), (&[Exclude::Path("a*".into())][..], "README.md\nab\nnew\nsrc/deep/sub/leaf.ts")] {
         let tree = vcs.files_as_tree(&repo, &base, excludes).unwrap();
         assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]), expected);
         assert_eq!(git_out(&repo, &["show", &format!("{}:README.md", tree.0)]), "edited");
@@ -123,7 +231,12 @@ fn files_as_tree_excludes_folders_and_exact_paths_while_adding() {
         fs::write(repo.join(path), format!("base {path}")).unwrap();
     }
     let base = Revision(commit_all(&repo, "base"));
-    for path in ["node_modules/x", "a/target/y", "b/target/z", "nested/build/out/z", "t*/z", "tx/z", "target", "f?", "fa", "new-file", "-out/x", "a/-out/y", "-big.bin", "b/-big.bin"] {
+    for path in ["node_modules/x", "a/target/y", "b/target/z", "nested/build/out/z", "tx/z", "target", "fa", "new-file", "-out/x", "a/-out/y", "-big.bin", "b/-big.bin", "x/y"] {
+        fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+        fs::write(repo.join(path), format!("working {path}")).unwrap();
+    }
+    #[cfg(not(windows))]
+    for path in ["t*/z", "f?"] {
         fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
         fs::write(repo.join(path), format!("working {path}")).unwrap();
     }
@@ -132,18 +245,19 @@ fn files_as_tree_excludes_folders_and_exact_paths_while_adding() {
     let index = stale_file_and_index_snapshot(&repo);
     let vcs = GitVcs::default();
     type Case = (Vec<Exclude>, Vec<(&'static str, bool)>, bool, Vec<(&'static str, &'static str)>);
-    let cases: [Case; 8] = [
+    let cases: [Case; 9] = [
         (vec![Exclude::Folder("node_modules".into()), Exclude::Folder("target".into())],
             vec![("node_modules/x", true), ("a/target/y", true), ("b/target/z", false), ("target", true)], true, vec![]),
         (vec![Exclude::Path("new-file".into())], vec![("new-file", false)], false, vec![]),
         (vec![Exclude::Path("d".into())], vec![("d", false), ("d/f1", false), ("d/f2", false)], false, vec![]),
         (vec![Exclude::Folder("build/out".into())], vec![("nested/build/out/z", false)], false, vec![]),
-        (vec![Exclude::Folder("t*".into())], vec![("t*/z", false), ("tx/z", true)], false, vec![]),
-        (vec![Exclude::Path("f?".into())], vec![("f?", false), ("fa", true)], false, vec![]),
+        (vec![Exclude::Folder("t*".into())], vec![#[cfg(not(windows))] ("t*/z", false), ("tx/z", true)], false, vec![]),
+        (vec![Exclude::Path("f?".into())], vec![#[cfg(not(windows))] ("f?", false), ("fa", true)], false, vec![]),
         (vec![Exclude::Folder("-out".into())], vec![("-out/x", true), ("a/-out/y", true)], false,
             vec![("-out/x", "base -out/x"), ("a/-out/y", "base a/-out/y")]),
         (vec![Exclude::Path("-big.bin".into())], vec![("-big.bin", true), ("b/-big.bin", true)], false,
             vec![("-big.bin", "base -big.bin"), ("b/-big.bin", "working b/-big.bin")]),
+        (vec![Exclude::Path("x".into())], vec![("x/y", true)], false, vec![]),
     ];
     for (excludes, checks, preserve_base, contents) in cases {
         let answer = vcs.files_as_tree(&repo, &base, excludes.as_slice());
@@ -164,6 +278,68 @@ fn files_as_tree_excludes_folders_and_exact_paths_while_adding() {
         }
         assert_index_unchanged(&repo, index.clone());
     }
+}
+
+#[test]
+fn files_as_tree_excludes_literal_metacharacters() {
+    let mut failed = Vec::new();
+    for (literal, near) in [
+        ("a*b", "axb"), ("f?", "fa"), ("b[1]", "b1"), ("big]", "big"), ("!x", "x"), ("x", "y"),
+        #[cfg(unix)]
+        ("w\\z", "wz"),
+    ] {
+        for folder in [false, true] {
+            let row = std::panic::catch_unwind(|| {
+                let tmp = TempDir::new("files-tree-literal");
+                let repo = init_repo(&tmp.join("repo"));
+                let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+                let path = |name: &str| if folder { format!("{name}/f") } else { name.to_owned() };
+                for name in [near, literal] {
+                    if cfg!(windows) && name.contains(['*', '?']) { continue; }
+                    let file = repo.join(path(name));
+                    fs::create_dir_all(file.parent().unwrap()).unwrap();
+                    fs::write(file, "new").unwrap();
+                    if folder && name == literal {
+                        let nested = repo.join("c").join(path(name));
+                        fs::create_dir_all(nested.parent().unwrap()).unwrap();
+                        fs::write(nested, "new").unwrap();
+                    }
+                }
+                let exclude = if folder { Exclude::Folder(literal.into()) } else { Exclude::Path(literal.into()) };
+                let tree = GitVcs::default().files_as_tree(&repo, &base, &[exclude]).unwrap();
+                let names = git_out(&repo, &["ls-tree", "-rz", "--name-only", &tree.0]);
+                assert!(names.split('\0').any(|name| name == path(near)), "{literal:?} folder={folder}: near miss");
+                if !cfg!(windows) || !literal.contains(['*', '?']) {
+                    assert!(!names.split('\0').any(|name| name == path(literal)), "{literal:?} folder={folder}: excluded path");
+                    if folder {
+                        assert!(!names.split('\0').any(|name| name == format!("c/{}", path(literal))), "{literal:?}: nested folder");
+                    }
+                }
+            });
+            if row.is_err() { failed.push((literal, folder)); }
+        }
+    }
+    assert!(failed.is_empty(), "failed rows (literal, folder): {failed:?}");
+}
+
+#[cfg(windows)]
+#[test]
+fn files_as_tree_refuses_backslash_excludes_before_writing() {
+    let tmp = TempDir::new("files-tree-backslash");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    fs::write(repo.join("new"), "unwritten object").unwrap();
+    let objects = git_out(&repo, &["count-objects", "-v"]);
+    let mut failed = Vec::new();
+    for exclude in [Exclude::Folder("w\\z".into()), Exclude::Path("w\\z".into())] {
+        let row = std::panic::catch_unwind(|| {
+            let answer = GitVcs::default().files_as_tree(&repo, &base, std::slice::from_ref(&exclude));
+            assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.message.starts_with("not a usable exclude: ")), "{exclude:?}: {answer:?}");
+            assert_eq!(git_out(&repo, &["count-objects", "-v"]), objects, "{exclude:?}");
+        });
+        if row.is_err() { failed.push(exclude); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 #[test]

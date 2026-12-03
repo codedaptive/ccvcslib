@@ -1,4 +1,5 @@
-//! `refuse_tree_paths`: the refusal `tree_with_paths` answers for its paths before anything runs.
+//! `refuse_tree_paths`: the refusal `tree_with_paths` answers for its paths, and `refuse_tree_entries` for its
+//! entries' paths, before anything runs.
 
 use super::TreeWithPathsRefusal;
 
@@ -8,8 +9,9 @@ use super::TreeWithPathsRefusal;
 /// no such name. Only when every path passes both: Overlap for the first pair in the order given (the earlier path of
 /// the pair, then the later) where one path is a folder prefix of the other (`p` and `p/...`), the shorter named
 /// `folder`, since taking a folder's entry and an entry inside it would contradict each other. Any other text, `-x`,
-/// `a:b` and `a*` included, is taken as it is: the runs read each path after `--` with `GIT_LITERAL_PATHSPECS=1`, and
-/// on stdin to `update-index -z --index-info`, as a path whatever its first character.
+/// `a:b` and `a*` included, is taken as it is: `tree_with_paths` reads each path after `--` with `GIT_LITERAL_PATHSPECS=1`
+/// and on stdin to `update-index -z --index-info`, `tree_of_entries` on that stdin only, as a path whatever its first
+/// character.
 pub(crate) fn refuse_tree_paths(paths: &[String]) -> Option<TreeWithPathsRefusal> {
     for path in paths {
         if path.is_empty() || path.contains('\0') {

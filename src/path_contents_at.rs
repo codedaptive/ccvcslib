@@ -1,6 +1,7 @@
 //! `path_contents_at`: what the working tree holds at each path below a top level, in one batched hash-object call.
 
 use super::git_limit::GitLimit;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::hash_ids_reply::hash_ids_reply;
 use super::path_from_bytes::path_from_bytes;
@@ -35,7 +36,7 @@ pub(crate) fn path_contents_at(
             .flat_map(|(path, _)| stdin_path_line(path))
             .collect();
         let args = ["hash-object", "--stdin-paths"];
-        let reply = git_run_with_input(top, &args, policy, &[], Some(&input), GitLimit::Bounded);
+        let reply = git_run_with_input(top, &args, policy, &GIT_READ_ENV, Some(&input), GitLimit::Bounded);
         // hash_ids_reply gave exactly `count` ids, one for each answer still None, so every answer is filled.
         let mut ids = hash_ids_reply(&reply_text(reply)?, count)?.into_iter();
         for answer in answers.iter_mut().filter(|answer| answer.is_none()) {

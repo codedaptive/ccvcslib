@@ -1,15 +1,26 @@
 //! `VcsError`: why a version-control question got no answer.
 
-use super::VcsFailure;
+use super::{Stop, VcsFailure};
+use std::path::PathBuf;
 
 /// Why a `Vcs` method, or one of `GitVcs`'s own methods, gave no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VcsError {
     /// The folder is not inside a working copy.
     NotAWorkingCopy,
-    /// The version-control system could not be run, or was stopped before it answered.
+    /// The version-control system could not be run, or was stopped by the crate's own time limit (stuck, or past its cap).
     Unavailable,
     /// It ran and failed, or gave an answer that cannot be used: the failure carries the message that says why
     /// and, when git exited non-zero with a code, that code.
     Failed(VcsFailure),
+    /// The call passed its deadline or its handle was cancelled, so it stopped before it answered; a git it had
+    /// started was stopped first. What git wrote before the stop stays; the caller reads the state again before going
+    /// on.
+    Stopped {
+        /// What stopped the call.
+        stop: Stop,
+        /// Lock files in the caller's repository that a stopped write run left: absent before the run started and present
+        /// after it was stopped, as absolute paths. None is removed, since another git may hold it now.
+        locks_left: Vec<PathBuf>,
+    },
 }

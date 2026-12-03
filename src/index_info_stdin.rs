@@ -1,4 +1,5 @@
-//! `index_info_stdin`: the input `git update-index -z --index-info` reads to set or remove `tree_with_paths`' paths.
+//! `index_info_stdin`: the input `git update-index -z --index-info` reads to set or remove `tree_with_paths`' paths
+//! or to set `tree_of_entries`' entries.
 
 use super::mode_of::mode_of;
 use super::TreeEntry;
@@ -9,7 +10,8 @@ use super::TreeEntry;
 /// given. An absent entry is git's remove line, `0 SP <id_len zeros> TAB <path>`: mode 0 removes the path, and the
 /// zero id must have the repository's id length (40 for sha1, 64 for sha256), so the caller passes its base id's.
 /// A Folder entry has no index line (`mode_of` answers none) and is left out: an index holds the files under a
-/// folder, not the folder, and `git_tree_with_paths` refuses a folder path before it builds this input.
+/// folder, not the folder, and `git_tree_with_paths` and `refuse_tree_entries` refuse a folder before this input is
+/// built.
 pub(crate) fn index_info_stdin(entries: &[(&str, Option<&TreeEntry>)], id_len: usize) -> Vec<u8> {
     let mut input = Vec::new();
     for (path, entry) in entries {

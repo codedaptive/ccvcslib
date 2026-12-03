@@ -23,7 +23,7 @@ use std::path::Path;
 /// `--ref-action=print` is passed when the usage names it, so git prints the updates instead of making them; a replay
 /// without the option prints them by default. It is a write of objects only: git writes the replayed commits and moves
 /// no ref, index or file. Through `git_run_output`, since git answers a conflict with exit 1; Unavailable when git
-/// cannot run.
+/// cannot run, Failed when its wait failed (git is then stopped).
 pub(crate) fn git_replay_onto(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -45,7 +45,6 @@ pub(crate) fn git_replay_onto(
         args.push("--ref-action=print");
     }
     args.extend(["--onto", onto.0.as_str(), "--end-of-options", range.as_str()]);
-    let output =
-        git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded).ok_or(VcsError::Unavailable)?;
+    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
     read_replay(output.status.code(), &output.stdout, &output.stderr)
 }

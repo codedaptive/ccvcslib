@@ -3,6 +3,7 @@
 use super::check_full_revision_id::check_full_revision_id;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_reply::GitReply;
 use super::git_run_counted::git_run_counted;
 use super::is_option_like::is_option_like;
@@ -29,16 +30,16 @@ const STATUS: [&str; 4] = ["-c", "color.status=never", "status", "--long"];
 /// plain git prints. Every revision must be a full id (`is_full_revision_id`), else Failed("not a revision id"), and a
 /// path starting with `-` or holding a NUL is Failed("not a usable path"), both before git runs. Exit 0 is the count;
 /// any other exit is `reply_error`'s reading of git's exit code and stderr (NotAWorkingCopy outside a repository,
-/// else Failed); a None from `git_run_counted` is Unavailable. Bounded. The index stays byte-identical:
-/// `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`) and `diff.autoRefreshIndex=false` (`GIT_READ_CONFIG`, in `PLAIN`) together
-/// keep diff and status from writing a refreshed one; optional locks off alone still lets a diff against the working
-/// copy rewrite it.
+/// else Failed); `git_run_counted`'s error is the answer (Unavailable, or Failed when its wait failed). Bounded, with
+/// `GIT_READ_ENV`. The index stays
+/// byte-identical: `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`) and `diff.autoRefreshIndex=false` (`GIT_READ_CONFIG`, in
+/// `PLAIN`) together keep diff and status from writing a refreshed one; optional locks off alone still lets a diff
+/// against the working copy rewrite it.
 pub(crate) fn git_listing_size(policy: GitEnvPolicy, dir: &Path, listing: Listing) -> Result<u64, VcsError> {
     let args = listing_args(&listing)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let env = [("GIT_LITERAL_PATHSPECS", Some("1"))];
-    let (status, count, stderr) =
-        git_run_counted(dir, &args, policy, &env, GitLimit::Bounded).ok_or(VcsError::Unavailable)?;
+    let env = [[("GIT_LITERAL_PATHSPECS", Some("1"))].as_slice(), &GIT_READ_ENV].concat();
+    let (status, count, stderr) = git_run_counted(dir, &args, policy, &env, GitLimit::Bounded)?;
     if status.success() {
         return Ok(count);
     }

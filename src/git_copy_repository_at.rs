@@ -37,7 +37,7 @@ pub(crate) fn git_copy_repository_at(
     let Some(target) = into.to_str() else {
         return Err(VcsError::Failed(format!("{} is not valid UTF-8", into.display()).into()));
     };
-    let top = git_top_level(policy, dir)?;
+    let top = git_top_level(policy, dir, &[])?;
     let clone = [
         "-c",
         "protocol.file.allow=always",

@@ -6,8 +6,9 @@ use super::{PushOutcome, PushRefusal};
 /// of the second field. Flags ` ` (fast-forward), `+` (forced), `-` (deleted) and `*` (new) are Pushed, `=` is
 /// UpToDate, and `!` is Refused, read from the summary: "(stale info)" is Stale, "(non-fast-forward)" or
 /// "(fetch first)" NotFastForward, "hook declined)" (git's "(pre-receive hook declined)" and "(hook declined)")
-/// HookDeclined, and any other the summary verbatim as Other. None for any other line: `To <url>`, `Done`, a blank
-/// line, an unknown flag.
+/// HookDeclined, "(atomic push failed)" (a ref an all-or-none push left unpushed because another was refused)
+/// Other("atomic push failed"), and any other the summary verbatim as Other. None for any other line: `To <url>`,
+/// `Done`, a blank line, an unknown flag.
 pub(crate) fn push_record(line: &str) -> Option<(&str, PushOutcome)> {
     let mut fields = line.splitn(3, '\t');
     let (flag, refs, summary) = (fields.next()?, fields.next()?, fields.next()?);
@@ -29,6 +30,8 @@ fn refusal(summary: &str) -> PushRefusal {
         PushRefusal::NotFastForward
     } else if summary.contains("hook declined)") {
         PushRefusal::HookDeclined
+    } else if summary.contains("(atomic push failed)") {
+        PushRefusal::Other("atomic push failed".into())
     } else {
         PushRefusal::Other(summary.to_string())
     }

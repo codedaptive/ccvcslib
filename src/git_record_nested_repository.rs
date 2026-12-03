@@ -1,7 +1,9 @@
 //! `git_record_nested_repository`: a nested repository pinned in the index at one revision, without its folder.
 
+use super::git_run_lock_paths::git_run_lock_paths;
 use super::git_run_unlimited::git_run_unlimited;
 use super::is_revision_id::is_revision_id;
+use super::locks_left_after::locks_left_after;
 use super::reply_bytes::reply_bytes;
 use super::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
@@ -12,6 +14,8 @@ use std::path::Path;
 /// `--cacheinfo` argument, so it never reaches git as an option. A git failure is Failed with git's words.
 /// It writes the index, so it runs with no time limit (`git_run_unlimited`). Answers what Tensile's runners ask git
 /// when they pin a nested repository in a sealed copy's index.
+/// Lock paths: dir's own index.lock (`git_run_lock_paths`), named by `locks_left_after` for the update-index when the
+/// call is stopped.
 pub(crate) fn git_record_nested_repository(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -24,7 +28,8 @@ pub(crate) fn git_record_nested_repository(
     if path.is_empty() {
         return Err(VcsError::Failed("empty nested repository path".into()));
     }
+    let locks = git_run_lock_paths(policy, dir, true, &[], false, false)?;
     let cacheinfo = format!("160000,{},{path}", revision.0);
     let args = ["-c", "core.autocrlf=false", "update-index", "--add", "--cacheinfo", &cacheinfo];
-    reply_bytes(git_run_unlimited(dir, &args, policy)).map(drop)
+    reply_bytes(locks_left_after(&locks, || git_run_unlimited(dir, &args, policy))).map(drop)
 }

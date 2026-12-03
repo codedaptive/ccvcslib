@@ -1,6 +1,7 @@
 //! `git_uncommitted_paths`: the paths git lists as uncommitted under a folder, each with its working-tree content.
 
 use super::fork_path_order::fork_path_order;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run::git_run;
 use super::git_top_level::git_top_level;
 use super::path_contents_at::path_contents_at;
@@ -20,7 +21,7 @@ pub(crate) fn git_uncommitted_paths(policy: GitEnvPolicy, dir: &Path) -> Result<
     if paths.is_empty() {
         return Ok(Vec::new());
     }
-    let top = git_top_level(policy, dir)?;
+    let top = git_top_level(policy, dir, &GIT_READ_ENV)?;
     let contents = path_contents_at(policy, &top, &paths.iter().map(Vec::as_slice).collect::<Vec<_>>())?;
     let mut entries: Vec<UncommittedPath> =
         paths.into_iter().zip(contents).map(|(path, content)| UncommittedPath { path, content }).collect();
