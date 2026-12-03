@@ -57,7 +57,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    exception is question 49's `remote_refs`, which asks the network by design. Writes do not set it: a write that
    checks files out may need the blobs a partial clone fetches. Checked on git 2.56, in a `blob:none` clone:
    `cat-file --batch` printed `<id> missing` for an absent blob and fetched nothing; without the variable it fetched it.
-   A write's own reads inside it do not set it either; `GitVcs::release_tags` may set it or not (its `ls-remote`
+   A write's own reads inside it do not set it either, except question 63's two reads that find missing blobs
+   (section 5, question 63); `GitVcs::release_tags` may set it or not (its `ls-remote`
    fetches no object either way), and so may the usage probe (`replay -h`) that `can_replay` shares with question
    56's write, which reads no object. Git before 2.44 ignores the variable, so there a read in a partial clone may still
    fetch: reads keep no version floor, and none is added for this, since refusing a read on older git would stop
@@ -261,7 +262,7 @@ Every write follows section 1, and also:
    `--no-verify` or clears `core.hooksPath`, unlike questions 22, 29 and 30. The commit checks (W4) and the
    label hooks read (W20) are batch 3.
 3. **Limits.** A write of objects or refs is bounded. A write of a working copy's files (61-67), the network
-   writes (68, 69) and packing (70) run with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
+   writes (68, 69, and question 63's fetch of missing blobs) and packing (70) run with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
    the crate has two modes, bounded and unlimited, and no third. The network writes run with
    `GIT_TERMINAL_PROMPT=0`.
 4. **Outcomes are enums.** Each named outcome is a variant of one answer enum, one per file.
@@ -401,7 +402,13 @@ Every write follows section 1, and also:
   written: the question writes what the tree holds and never removes a file. An empty path, or one holding a NUL, is
   `Failed` before anything runs. A path starting with `-` is written as it is (section 1, rule 4). Checked on git 2.56:
   `ls-tree` and `restore --overlay --source=<tree> --staged --worktree` after `--` wrote `-x` and `a/-y` to the files
-  and the index as the tree has them. The cases to test include Designer-Mortar's
+  and the index as the tree has them. In a partial clone, the question first finds which of the named paths' blobs
+  are missing (two reads, `ls-tree -r` and `cat-file --batch-check`, both with `GIT_NO_LAZY_FETCH=1`; on git before
+  2.44 they may fetch, section 1, rule 6) and, when any are, fetches exactly those from the promisor remote
+  (`extensions.partialclone`, else the first `remote.<name>.promisor`; only that one) in a git run of its own,
+  moving no ref and writing no `FETCH_HEAD`; then it restores, with nothing left to fetch. The same on every system:
+  Git for Windows 2.56.1's restore fails on its own lazy fetch. A failed fetch is
+  `Failed` with git's stderr, and nothing is written. The cases to test include Designer-Mortar's
   (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 2). gitio `git_write_blob_paths.rs`.
 - **64. `make_empty_working_copy(dir, into: &Path, revision: &Revision, branch: Option<&str>) -> ()`** (W13). A new
   working copy at `into` (must not exist, its parent must) at `revision`, on a new branch `branch` (a full ref
@@ -521,7 +528,9 @@ The toolchain must have `File::try_lock` (stable since Rust 1.89); `Cargo.toml` 
   configuration would shape the trailers). The other reads (31-51) need no floor. None of the four checks the version
   itself: below its floor its answer may be wrong, and the caller asks 71 once, as for the writes. Writes 55, 56 and
   the label reaching reference-transaction hooks (73) need it: 2.43 for merge attributes from a commit, 2.44 for replay with them,
-  2.46.0 for git sending a symbolic-ref write to the reference-transaction hook. A version string that cannot be read
+  2.46.0 for git sending a symbolic-ref write to the reference-transaction hook. Question 63's fetch of missing blobs
+  uses `fetch --stdin` (git 2.29) and `fetch.negotiationAlgorithm=noop` (git 2.37), both under the write floor
+  (from git's release notes). A version string that cannot be read
   is `Failed`. A write does not check the floor itself; the caller asks 71 once. gitio `version_floor.rs`,
   `version_require_floor.rs`.
 
