@@ -16,14 +16,15 @@ use super::git_set_index_file::git_set_index_file;
 use super::person_env::person_env;
 use super::reply_bytes::reply_bytes;
 use super::reply_line::reply_line;
+use super::reply_tree_id::reply_tree_id;
 use super::run_folder::RunFolder;
 use super::temp_index::TempIndex;
 use super::{CommitHook, GitEnvPolicy, HookedCommit, Person, Revision, VcsError};
 use std::path::Path;
 
-/// The commit `git_commit_tree` makes of `tree`, `parents`, `message`, `author` and `committer`, made only once the
-/// repository's pre-commit and commit-msg hooks have run on it and neither refused, with the message as commit-msg
-/// left it. In order:
+/// The commit `git_commit_tree` makes of `parents`, `message`, `author`, `committer` and the private index's tree as
+/// the hooks left it (`tree` when no hook stages anything), made only once the repository's pre-commit and commit-msg
+/// hooks have run on `tree` and neither refused, with the message as commit-msg left it. In order:
 /// 1. Before any run, `git_commit_tree`'s refusals (Failed, no exit status): a tree or parent that is not a full id
 ///    ("not a revision id"), a refused person (`person_env`), a message holding NUL ("message contains NUL").
 /// 2. A `TempIndex` is set to `tree`: in a working copy by `git_set_index_file` (the tree check, `read-tree --reset`,
@@ -40,12 +41,16 @@ use std::path::Path;
 /// 5. A hook run exiting non-zero is `Refused` with its hook, git's exit code (the hook's) and its stdout then stderr
 ///    as lossy text; nothing is committed and after pre-commit's refusal commit-msg does not run. A hook run with no
 ///    exit code is Failed; one that cannot run is Unavailable.
-/// 6. `git_commit_tree` with the hooked message, answered as `Committed`.
+/// 6. `write-tree` on the private index as the hooks left it, with `-c GIT_NO_HOOKS` as the index set-up runs take,
+///    read by `reply_tree_id` (Failed with git's words when it exits non-zero, as for an unmerged index), then
+///    `git_commit_tree` of that tree with the hooked message, answered as `Committed`.
 ///
-/// The index set-up and both hook runs have no time limit (a hook runs as long as the repository's does) and the hook
-/// runs take no slot; `git_commit_tree` is bounded and takes one. It moves no ref, writes no index or file of `dir`'s
-/// and runs no other hook. The commit holds `tree` whatever a hook does: a hook's `git add` reaches only the private
-/// index. The index folder and the message folder are removed on every return.
+/// The index set-up and both hook runs have no time limit (a hook runs as long as the repository's does);
+/// `write-tree` and `git_commit_tree` are bounded. Every run takes a slot, the hook runs included, and the hooks'
+/// own questions take the nested slot below the hook run's (`take_git_slot`). It moves no ref, writes no index or
+/// file of `dir`'s and runs no other hook. The commit holds the private index as the hooks left it: a hook's
+/// `git add` is in it, a file edit it does not stage is not. The index folder and the message folder are removed
+/// on every return.
 pub(crate) fn git_commit_with_hooks(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -85,7 +90,15 @@ pub(crate) fn git_commit_with_hooks(
     if hooked.contains('\0') {
         return Err(VcsError::Failed("message contains NUL".into()));
     }
-    let commit = git_commit_tree(policy, dir, tree, parents, &hooked, author, committer)?;
+    let hooked_tree = reply_tree_id(git_run_with_input(
+        dir,
+        &["-c", GIT_NO_HOOKS, "write-tree"],
+        policy,
+        &[GIT_ENV_STORED.as_slice(), &index.env()].concat(),
+        None,
+        GitLimit::Bounded,
+    ))?;
+    let commit = git_commit_tree(policy, dir, &hooked_tree, parents, &hooked, author, committer)?;
     Ok(HookedCommit::Committed { commit, message: hooked })
 }
 
@@ -103,8 +116,8 @@ fn set_private_index(policy: GitEnvPolicy, dir: &Path, tree: &Revision, index: &
 }
 
 /// Runs one hook through `git_hook_run` with only `index`'s pairs added: None when it exits 0, `Refused` naming
-/// `hook` on any other exit code, Failed when the run has none (a signal ended git itself), Unavailable when it
-/// cannot run.
+/// `hook` on any other exit code, Failed when the run has none (a signal ended git itself), and `git_hook_run`'s error
+/// when it answers one (Unavailable when it cannot run, Failed when its wait failed and git was stopped).
 fn hook_refusal(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -112,7 +125,7 @@ fn hook_refusal(
     args: &[&str],
     index: &TempIndex,
 ) -> Result<Option<HookedCommit>, VcsError> {
-    let output = git_hook_run(policy, dir, args, &index.env()).ok_or(VcsError::Unavailable)?;
+    let output = git_hook_run(policy, dir, args, &index.env())?;
     match output.status.code() {
         Some(0) => Ok(None),
         Some(exit) => {

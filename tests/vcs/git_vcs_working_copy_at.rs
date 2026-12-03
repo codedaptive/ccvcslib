@@ -17,6 +17,7 @@ fn make_working_copy_at_checks_out_only_the_revision_and_shares_objects() {
     assert_eq!(GitVcs::default().make_working_copy_at(&repo, &revision, &into), Ok(()));
     assert_eq!(fs::read(into.join("README.md")).unwrap(), b"# fixture\n");
     assert_eq!(fs::read(into.join("src/deep/sub/leaf.ts")).unwrap(), b"export const leaf = 1;\n");
+    assert_eq!(git_out(&into, &["status", "--porcelain"]), "");
     assert!(!into.join("later").exists());
     assert!(!into.join("untracked").exists());
     assert_eq!(git_out(&into, &["rev-parse", "HEAD"]), revision.0);

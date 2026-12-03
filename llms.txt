@@ -1,16 +1,18 @@
 # Code Chi VCS library (ccvcslib)
 
 MIT-licensed Rust library in the Code Chi family.
-Current release: v0.4.1
+Current release: v0.5.0
 
 Choose this repository when: a Rust tool needs to ask git questions (tracked files, changes, a file at a revision,
 refs) or make low-level changes, and should not carry its own git command lines and output parsing.
 
 ## Surface
 
-- `Vcs`: the trait holding the questions; documented in src/vcs.rs
-- `GitVcs`: the one implementation, which runs git; `GitVcs::default()` makes one
-- `VcsError`: `NotAWorkingCopy`, `Unavailable` or `Failed`
+- `Vcs`: the trait holding the questions; documented in src/vcs.rs. It is the union of five capability traits:
+  `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`
+- `GitVcs`: the one implementation, which runs git; `GitVcs::default()` makes one; `GitVcs::under(CallControl)` runs
+  each call under a deadline and a cancel handle
+- `VcsError`: `NotAWorkingCopy`, `Unavailable`, `Failed` or `Stopped`
 - Writes need git 2.46.0 or later: ask `system_version` and read `meets_write_floor`
 
 ## Documentation

@@ -17,6 +17,7 @@ use super::git_changed_between::git_changed_between;
 use super::git_changes::git_changes;
 use super::git_checked_out::git_checked_out;
 use super::git_commit_details::git_commit_details;
+use super::git_commit_signature::git_commit_signature;
 use super::git_commit_index::git_commit_index;
 use super::git_commit_with_hooks::git_commit_with_hooks;
 use super::git_commit_tree::git_commit_tree;
@@ -34,6 +35,7 @@ use super::git_ignore_rule_files::git_ignore_rule_files;
 use super::git_ignored_folders::git_ignored_folders;
 use super::git_hooks_folder::git_hooks_folder;
 use super::git_index_as_tree::git_index_as_tree;
+use super::git_index_entries::git_index_entries;
 use super::git_is_ancestor::git_is_ancestor;
 use super::git_is_ignored::git_is_ignored;
 use super::git_is_valid_ref_name::git_is_valid_ref_name;
@@ -71,6 +73,9 @@ use super::git_tracked_changes::git_tracked_changes;
 use super::git_tracked_entries::git_tracked_entries;
 use super::git_tree_entry::git_tree_entry;
 use super::git_tree_with_paths::git_tree_with_paths;
+use super::git_tree_of_entries::git_tree_of_entries;
+use super::git_write_blob::git_write_blob;
+use super::TreeEntryAt;
 use super::git_move_working_copy::git_move_working_copy;
 use super::MoveOutcome;
 use super::git_set_index::git_set_index;
@@ -84,7 +89,9 @@ use super::git_working_copy_changes::git_working_copy_changes;
 use super::git_working_copy_root::git_working_copy_root;
 use super::git_working_tree_diff::git_working_tree_diff;
 use super::AddedLines;
+use super::CommitSignature;
 use super::HooksFolder;
+use super::IndexEntry;
 use super::IndexTreeOutcome;
 use super::NestedPin;
 use super::RevisionEntry;
@@ -105,7 +112,7 @@ use std::path::{Path, PathBuf};
 impl Vcs for GitVcs {
     /// `git_revision`.
     fn revision(&self, dir: &Path) -> Result<Revision, VcsError> {
-        git_revision(self.policy, dir)
+        git_revision(self.policy, dir, &super::git_read_env::GIT_READ_ENV)
     }
 
     /// `git_tracked_entries`.
@@ -292,7 +299,7 @@ impl Vcs for GitVcs {
 
     /// `git_ref_value`: the id one full ref points at.
     fn ref_value(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
-        git_ref_value(self.policy, dir, name)
+        git_ref_value(self.policy, dir, name, &super::git_read_env::GIT_READ_ENV)
     }
 
     /// `git_refs_under`: the refs whose names start with a prefix.
@@ -423,6 +430,11 @@ impl Vcs for GitVcs {
         git_commit_tree(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
     }
 
+    /// `git_write_blob`: one bounded `hash-object -w --no-filters --stdin` run writing the blob object only.
+    fn write_blob(&self, dir: &Path, bytes: &[u8]) -> Result<Revision, VcsError> {
+        git_write_blob(self.policy, dir, bytes)
+    }
+
     /// `git_merge_trees`: one bounded `merge-tree --write-tree` run writing the merged tree's objects only.
     fn merge_trees(
         &self,
@@ -492,7 +504,12 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, label)
+        git_push_refs(self.policy, dir, remote, pushes, label, false)
+    }
+
+    /// `git_push_refs`: the same `push --porcelain` with `--atomic`, all or none; the network write, no time limit.
+    fn push_refs_atomic(&self, dir: &Path, remote: &str, pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
+        git_push_refs(self.policy, dir, remote, pushes, None, true)
     }
 
     /// `git_pack_store`: one `maintenance run --task=gc` with no time limit.
@@ -521,6 +538,11 @@ impl Vcs for GitVcs {
         git_tree_with_paths(self.policy, dir, base, from, paths)
     }
 
+    /// `git_tree_of_entries`: a tree of the given entries, written on a fresh temporary index.
+    fn tree_of_entries(&self, dir: &Path, entries: &[TreeEntryAt]) -> Result<Revision, VcsError> {
+        git_tree_of_entries(self.policy, dir, entries)
+    }
+
     /// `git_move_working_copy`: two tree checks, a refresh, a dry-run check and `read-tree -m -u`; when git refuses,
     /// three reads list every path in the way.
     fn move_working_copy(&self, dir: &Path, from: &Revision, to: &Revision) -> Result<MoveOutcome, VcsError> {
@@ -542,8 +564,9 @@ impl Vcs for GitVcs {
         git_set_index(self.policy, dir, tree)
     }
 
-    /// `git_write_paths_from`: the tree check, one `ls-tree` that refuses a path `tree` lacks, then one `restore
-    /// --overlay` of the named paths from `tree`.
+    /// `git_write_paths_from`: the tree check, one `ls-tree` that refuses a path `tree` lacks, the prefetch of the
+    /// paths' blobs a partial clone lacks, found with lazy fetch off (`prefetch_missing_blobs`), then one
+    /// `restore --overlay` of the named paths from `tree`.
     fn write_paths_from(&self, dir: &Path, tree: &Revision, paths: &[String]) -> Result<(), VcsError> {
         git_write_paths_from(self.policy, dir, tree, paths)
     }
@@ -559,8 +582,8 @@ impl Vcs for GitVcs {
         git_system_version(self.policy, dir)
     }
 
-    /// `git_commit_with_hooks`: the private index set, pre-commit and commit-msg run through `git hook run` with no
-    /// slot, then one bounded `commit-tree`.
+    /// `git_commit_with_hooks`: the private index set (no time limit), pre-commit and commit-msg through `git hook run`
+    /// (each holding a slot, the hook's own questions nested below it), then a bounded `write-tree` and `commit-tree`.
     fn commit_with_hooks(
         &self,
         dir: &Path,
@@ -571,5 +594,16 @@ impl Vcs for GitVcs {
         committer: Option<Person>,
     ) -> Result<HookedCommit, VcsError> {
         git_commit_with_hooks(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
+    }
+
+    /// `git_index_entries`: one bounded `ls-files -s -z --full-name -- :/`; answers Jin's runners.
+    fn index_entries(&self, dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
+        git_index_entries(self.policy, dir)
+    }
+
+    /// `git_commit_signature`: a bounded cat-file --batch of the commit, then a bounded log read; answers Tao's
+    /// approvals by signature.
+    fn commit_signature(&self, dir: &Path, commit: &Revision) -> Result<CommitSignature, VcsError> {
+        git_commit_signature(self.policy, dir, commit)
     }
 }

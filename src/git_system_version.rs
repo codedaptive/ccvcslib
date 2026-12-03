@@ -7,6 +7,7 @@
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::read_system_version::read_system_version;
 use super::reply_utf8_line::reply_utf8_line;
@@ -14,11 +15,12 @@ use super::{GitEnvPolicy, SystemVersion, VcsError};
 use std::path::Path;
 
 /// One bounded run in `dir` of `git version`, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the
-/// subcommand, as the reads from 31 on run, and `GIT_ENV_STORED`, as every question from 31 on runs. The reply is read by `reply_utf8_line` (one
-/// trailing line feed stripped; empty or not UTF-8 is Failed) and then by `read_system_version`; a line it cannot
-/// read is Failed("git version not readable: <line, quoted>").
+/// subcommand, as the reads from 31 on run, and `GIT_ENV_STORED`, as every question from 31 on runs, and
+/// `GIT_READ_ENV`. The reply is read by `reply_utf8_line` (one trailing line feed stripped; empty or not UTF-8 is
+/// Failed) and then by `read_system_version`; a line it cannot read is Failed("git version not readable: <line,
+/// quoted>").
 pub(crate) fn git_system_version(policy: GitEnvPolicy, dir: &Path) -> Result<SystemVersion, VcsError> {
     let args = [GIT_READ_CONFIG.as_slice(), &["version"]].concat();
-    let line = reply_utf8_line(git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))?;
+    let line = reply_utf8_line(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))?;
     read_system_version(&line).ok_or_else(|| VcsError::Failed(format!("git version not readable: {line:?}").into()))
 }

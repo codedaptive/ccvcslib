@@ -4,6 +4,7 @@
 //! `parse_trailers` (tested in `src/parse_trailers_tests.rs`) and its ZIT is `message_trailers` in
 //! `tests/vcs/git_vcs_tree_and_misc_reads.rs`.
 
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_no_config::git_run_no_config;
 use super::parse_trailers::parse_trailers;
 use super::reply_bytes::reply_bytes;
@@ -15,5 +16,5 @@ use super::{GitEnvPolicy, VcsError};
 /// run folder that cannot be made is Failed before git runs.
 pub(crate) fn git_message_trailers(policy: GitEnvPolicy, message: &str) -> Result<Vec<(String, String)>, VcsError> {
     let args = ["interpret-trailers", "--parse", "--no-divider"];
-    parse_trailers(&reply_bytes(git_run_no_config(policy, &args, Some(message.as_bytes()))?)?)
+    parse_trailers(&reply_bytes(git_run_no_config(policy, &args, Some(message.as_bytes()), &GIT_READ_ENV)?)?)
 }

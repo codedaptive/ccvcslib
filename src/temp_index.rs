@@ -2,8 +2,8 @@
 //! return.
 //!
 //! No sibling unit tests: it makes and removes a real folder, which a unit test may not; its ZITs are
-//! `files_as_tree_*` and `tree_with_paths_*` in `tests/vcs/git_vcs_tree_writes.rs` and `commit_with_hooks_*` in
-//! `tests/vcs/git_vcs_commit_writes.rs`, which use `make`.
+//! `files_as_tree_*`, `tree_with_paths_*` and `tree_of_entries_*` in `tests/vcs/git_vcs_tree_writes.rs` and
+//! `commit_with_hooks_*` in `tests/vcs/git_vcs_commit_writes.rs`, which use `make`.
 //! `make`, `path` and `env` stay in one impl block with the struct, against small-files rule 1, on purpose: the index
 //! path must stay inside its own `RunFolder`, and splitting them across files would make the private fields visible
 //! crate-wide (`seeded`, in src/temp_index_seeded.rs, reads no field, only `make` and `path`).

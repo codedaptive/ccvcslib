@@ -2,6 +2,37 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.5.0 — 2026-12-03
+
+**Deadlines and cancellation, capability traits, and the whole suite tested on macOS, Windows and Linux.**
+
+Breaking, so read these two first:
+
+- `VcsError` has a new variant, `Stopped { stop, locks_left }`. A caller that matches `VcsError` exhaustively needs an
+  arm for it.
+- `Vcs` is now the union of five capability traits: `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes` and
+  `VcsHooks`. Every `Vcs` is each of them, and a test double implements only the trait and methods it uses. Where
+  you call a method on a concrete `GitVcs`, import `Vcs` or a capability trait, not both: rustc reports E0034.
+
+What arrives:
+
+- Deadlines and cancellation: `GitVcs::under(CallControl)` gives every call, network ones included, a deadline and a
+  cancel handle. A stopped call ends git with its whole process group (a job object on Windows) and names every lock
+  file it left in your repository; the library removes none.
+- New questions: `index_entries` (every index entry with its path, kind, object id and stage; the kind is the mode git
+  recorded, never the disk's), `push_refs_atomic` (all-or-none push), `write_blob` (a blob from the exact bytes given),
+  `tree_of_entries` (a tree from given entries, with the repository's own index untouched) and `commit_signature`
+  (git's verdict on a commit's signature; one git cannot check is `CannotCheck`, never `Unsigned`).
+- `commit_with_hooks` commits what the pre-commit hook staged, as git does.
+- The limit of `min(CPUs, 8)` git processes per user now holds for every call.
+- A read in a partial clone does not fetch from the network on git 2.44 or later.
+- `write_paths_from` in a partial clone fetches the missing blobs itself before it writes, which works around a Git
+  for Windows lazy-fetch bug.
+- Windows: an exclude pathspec no longer breaks git, and names holding `[`, `]`, `*` or `?` are left out literally;
+  path, line-ending, `HOME` and lock-name fixes; the CPU time of a process is read on Windows.
+- The whole suite and the lint run on macOS, Windows and Linux at every push (`.github/workflows/ci.yml`).
+- For a push to a URL or path, the library promises nothing about remote-tracking refs, since git versions differ.
+
 ## 0.4.1 — 2026-11-29
 
 **The first public release of the Code Chi VCS library.**

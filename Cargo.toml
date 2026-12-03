@@ -1,7 +1,7 @@
 # The Code Chi VCS library: the version-control questions and their git answers.
 [package]
 name = "ccvcslib"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.89"
 publish = false

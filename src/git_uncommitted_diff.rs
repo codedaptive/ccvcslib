@@ -5,6 +5,7 @@
 
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_reply::GitReply;
 use super::git_run::git_run;
 use super::git_run_with_input::git_run_with_input;
@@ -54,12 +55,12 @@ pub(crate) fn git_uncommitted_diff(policy: GitEnvPolicy, dir: &Path) -> Result<V
         GitReply::Ok(stdout) => String::from_utf8_lossy(&stdout).trim().to_string(),
         GitReply::Exit { status: Some(1), .. } => {
             let tree = ["hash-object", "-t", "tree", "--stdin"];
-            reply_text(git_run_with_input(dir, &tree, policy, &[], Some(&[]), GitLimit::Bounded))?.trim().to_string()
+            reply_text(git_run_with_input(dir, &tree, policy, &GIT_READ_ENV, Some(&[]), GitLimit::Bounded))?.trim().to_string()
         }
         GitReply::Exit { status, stderr } => {
             return Err(VcsError::Failed(VcsFailure { message: stderr.trim().to_string(), exit_status: status }))
         }
-        unavailable @ GitReply::Unavailable => return Err(reply_error(unavailable)),
+        other @ (GitReply::Failed(_) | GitReply::Unavailable) => return Err(reply_error(other)),
     };
     reply_bytes(git_run(dir, &[GIT_READ_CONFIG.as_slice(), &DIFF, &[base.as_str()]].concat(), policy))
 }

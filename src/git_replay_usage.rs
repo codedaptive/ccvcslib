@@ -21,7 +21,8 @@ static KEPT: Mutex<Option<(PathBuf, ReplayUsage)>> = Mutex::new(None);
 /// while `git_program` gives the same path; otherwise one bounded run under `policy` in `dir` of `git -c
 /// diff.autoRefreshIndex=false replay -h` (`GIT_READ_CONFIG`, `GIT_ENV_STORED`), read by `read_replay_usage`. It
 /// writes nothing. A Present or Missing answer is kept; a Failed one is not, so the next call asks again. Unavailable
-/// when there is no git or it cannot run. The lock is held through the run, so concurrent first calls run one probe.
+/// when there is no git or it cannot run, Failed when its wait failed (git is then stopped). The lock is held through
+/// the run, so concurrent first calls run one probe.
 pub(crate) fn git_replay_usage(policy: GitEnvPolicy, dir: &Path) -> Result<ReplayUsage, VcsError> {
     let program = git_program().ok_or(VcsError::Unavailable)?;
     let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -29,8 +30,7 @@ pub(crate) fn git_replay_usage(policy: GitEnvPolicy, dir: &Path) -> Result<Repla
         return Ok(*usage);
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["replay", "-h"]].concat();
-    let output =
-        git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded).ok_or(VcsError::Unavailable)?;
+    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
     let usage = read_replay_usage(output.status.code(), &output.stdout, &output.stderr)?;
     *kept = Some((program, usage));
     Ok(usage)

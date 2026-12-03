@@ -15,20 +15,51 @@ fn exclude_pathspec_refuses_unusable_paths() {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn exclude_pathspec_refuses_a_backslash_on_windows() {
+    for path in [r"w\z", r"\x"] {
+        for exclude in [Exclude::Folder(path.into()), Exclude::Path(path.into())] {
+            let answer = exclude_pathspec(&exclude);
+            let Err(VcsError::Failed(failure)) = &answer else { panic!("{exclude:?}: {answer:?}") };
+            assert_eq!(failure.exit_status, None, "{exclude:?}");
+            assert_eq!(failure.message, format!("not a usable exclude: {path:?}"), "{exclude:?}");
+        }
+    }
+}
+
 #[test]
 fn exclude_pathspec_forms_literal_patterns() {
-    for (exclude, expected) in [
+    let rows = [
         (Exclude::Folder("target".into()), r":(exclude,glob)**/target/**"),
+        (Exclude::Folder("a*b".into()), r":(exclude,glob)**/a[*]b/**"),
+        (Exclude::Folder("q?".into()), r":(exclude,glob)**/q[?]/**"),
+        (Exclude::Folder("b[1]".into()), r":(exclude,glob)**/b[[]1]/**"),
+        (Exclude::Folder("big]".into()), r":(exclude,glob)**/big]/**"),
         (Exclude::Folder("-out".into()), r":(exclude,glob)**/-out/**"),
-        (Exclude::Path("-big.bin".into()), r":(exclude,glob)\-big.bin"),
         (Exclude::Folder("build/out".into()), r":(exclude,glob)**/build/out/**"),
-        (Exclude::Folder("a*b".into()), r":(exclude,glob)**/a\*b/**"),
-        (Exclude::Path("big.bin".into()), r":(exclude,glob)\big.bin"),
-        (Exclude::Path("d/x[1].txt".into()), r":(exclude,glob)\d/x\[1].txt"),
-        (Exclude::Path("*x".into()), r":(exclude,glob)\*x"),
-        (Exclude::Path("back\\slash".into()), r":(exclude,glob)\back\\slash"),
-        (Exclude::Path("q?".into()), r":(exclude,glob)\q\?"),
-    ] {
+        (Exclude::Path("big.bin".into()), r":(exclude,glob)[b]ig.bin"),
+        (Exclude::Path("!x".into()), r":(exclude,glob)![x]"),
+        (Exclude::Path("^x".into()), r":(exclude,glob)^[x]"),
+        (Exclude::Path("]x".into()), r":(exclude,glob)[]]x"),
+        (Exclude::Path("big]".into()), r":(exclude,glob)[b]ig]"),
+        (Exclude::Path("*x".into()), r":(exclude,glob)[*]x"),
+        (Exclude::Path("?x".into()), r":(exclude,glob)[?]x"),
+        (Exclude::Path("[x".into()), r":(exclude,glob)[[]x"),
+        (Exclude::Path("a*b".into()), r":(exclude,glob)[a][*]b"),
+        (Exclude::Path("d/x[1].txt".into()), r":(exclude,glob)[d]/x[[]1].txt"),
+        (Exclude::Path("-big.bin".into()), r":(exclude,glob)[-]big.bin"),
+        (Exclude::Path("é.txt".into()), r":(exclude,glob)[é].txt"),
+        (Exclude::Path("!^/!".into()), r":(exclude,glob)!^/!"),
+        (Exclude::Path("!/x".into()), r":(exclude,glob)!/[x]"),
+    ];
+    #[cfg(not(windows))]
+    let rows = rows.into_iter().chain([
+        (Exclude::Folder(r"w\z".into()), r":(exclude,glob)**/w[\\]z/**"),
+        (Exclude::Path(r"\x".into()), r":(exclude,glob)[\\]x"),
+        (Exclude::Path(r"back\slash".into()), r":(exclude,glob)[b]ack[\\]slash"),
+    ]);
+    for (exclude, expected) in rows {
         assert_eq!(exclude_pathspec(&exclude), Ok(expected.into()), "{exclude:?}");
     }
 }

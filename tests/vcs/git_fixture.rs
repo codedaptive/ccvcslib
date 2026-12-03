@@ -1,16 +1,49 @@
 //! Helpers for the `GitVcs` integration tests: what plain git prints, the oracle the answers are checked against,
 //! a commit of everything, and a snapshot of the index to check a read leaves it unchanged.
 
-use std::path::Path;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
-use crate::test_repo::git;
+use crate::test_repo::{git, init_repo};
 
 /// `git <args>` in `cwd`, its stdout trimmed; panics when git fails.
 pub fn git_out(cwd: &Path, args: &[&str]) -> String {
     let out = Command::new("git").args(args).current_dir(cwd).output().expect("git runs");
     assert!(out.status.success(), "git {args:?} failed in {}", cwd.display());
     String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// A blob-filtered clone with no checkout, the commit id, and the absent README blob id.
+pub fn partial_clone(dir: &Path) -> (PathBuf, String, String) {
+    let source = init_repo(&dir.join("source"));
+    git(&source, &["config", "uploadpack.allowFilter", "true"]);
+    git(&source, &["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    let commit = git_out(&source, &["rev-parse", "HEAD"]);
+    let blob = git_out(&source, &["rev-parse", "HEAD:README.md"]);
+    let clone = dir.join("clone");
+    // A file URL's path is absolute with forward slashes: `file:///tmp/...` on unix, `file:///C:/work/...` on
+    // Windows, where `file://C:\...` is malformed and the lazy fetch from that promisor fails.
+    let path = source.to_string_lossy().replace('\\', "/");
+    let url = if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") };
+    git(dir, &["clone", "-q", "--filter=blob:none", "--no-checkout", &url, clone.to_str().unwrap()]);
+    crate::test_repo::own_config(&clone);
+    assert!(!object_present(&clone, &blob), "partial clone already has the blob");
+    (clone, commit, blob)
+}
+
+/// Checks the local object store without fetching from the promisor.
+pub fn object_present(repo: &Path, id: &str) -> bool {
+    Command::new("git")
+        .args(["cat-file", "-e", id])
+        .current_dir(repo)
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_COMMON_DIR")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status().expect("git runs").success()
 }
 
 /// Stages everything in `repo`, commits it as `message`, and returns the new revision id.

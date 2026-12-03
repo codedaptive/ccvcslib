@@ -90,8 +90,13 @@ fn ignore_rule_files_are_info_exclude_then_core_excludes_file_with_a_tilde_expan
     let repo = init_repo(&tmp.join("repo"));
     let exclude = repo.join(".git/info/exclude");
     git(&repo, &["config", "core.excludesFile", "~/ccvcslib-it-ignore"]);
-    let home = PathBuf::from(std::env::var("HOME").expect("HOME is set"));
-    assert_eq!(GitVcs::default().ignore_rule_files(&repo), Ok(vec![exclude.clone(), home.join("ccvcslib-it-ignore")]));
+    // `~/` expands from HOME; on Windows only, from USERPROFILE when HOME is unset; with neither it stays as
+    // written (the contract of `Vcs::ignore_rule_files`).
+    let home = std::env::var_os("HOME")
+        .or_else(|| if cfg!(windows) { std::env::var_os("USERPROFILE") } else { None });
+    let configured = home
+        .map_or_else(|| PathBuf::from("~/ccvcslib-it-ignore"), |home| PathBuf::from(home).join("ccvcslib-it-ignore"));
+    assert_eq!(GitVcs::default().ignore_rule_files(&repo), Ok(vec![exclude.clone(), configured]));
     let absolute = tmp.join("rules/ignore");
     git(&repo, &["config", "core.excludesFile", absolute.to_str().unwrap()]);
     assert_eq!(GitVcs::default().ignore_rule_files(&repo), Ok(vec![exclude, absolute]));

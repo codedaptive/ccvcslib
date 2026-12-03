@@ -23,9 +23,17 @@ fn init_repo(dir: &Path) -> PathBuf {
     dir.to_path_buf()
 }
 
-/// The top level `git rev-parse --show-toplevel` prints for `repo`, line end included: git_run keeps stdout as written.
-fn top_level_line(repo: &Path) -> Vec<u8> {
-    format!("{}\n", repo.to_str().expect("utf-8 temp path")).into_bytes()
+/// Asserts `reply` is `git rev-parse --show-toplevel`'s answer for `repo`: `Ok` with stdout kept as written, so ending
+/// in exactly one `\n`, and the rest naming the folder `repo`. The folder is compared as a `Path`, component by
+/// component, not as text, because git on Windows writes `C:/...` where the path is `C:\...`. `label` names the case.
+fn assert_top_level(reply: &GitReply, repo: &Path, label: &str) {
+    let GitReply::Ok(stdout) = reply else {
+        panic!("{label}: {reply:?}");
+    };
+    let text = std::str::from_utf8(stdout).expect("utf-8 top level");
+    let line = text.strip_suffix('\n').unwrap_or_else(|| panic!("{label}: no line end in {text:?}"));
+    assert!(!line.ends_with('\n'), "{label}: more than one line end in {text:?}");
+    assert_eq!(Path::new(line), repo, "{label}");
 }
 
 #[test]
@@ -33,7 +41,7 @@ fn a_successful_call_is_its_untrimmed_stdout() {
     let tmp = TempDir::new("grun-ok");
     let repo = init_repo(&tmp.join("repo"));
     let reply = git_run(&repo, &["rev-parse", "--show-toplevel"], GitEnvPolicy::Lifecycle);
-    assert_eq!(reply, GitReply::Ok(top_level_line(&repo)));
+    assert_top_level(&reply, &repo, "rev-parse");
 }
 
 #[test]
@@ -95,10 +103,10 @@ fn child_answers_from_its_cwd_despite_inherited_git_variables() {
         .current_dir(&repo)
         .output()
         .expect("git runs");
-    assert_eq!(String::from_utf8_lossy(&plain.stdout).trim(), foreign);
+    assert_eq!(Path::new(String::from_utf8_lossy(&plain.stdout).trim()), Path::new(&foreign));
     for policy in [GitEnvPolicy::Lifecycle, GitEnvPolicy::Hook] {
         let reply = git_run(Path::new(&repo), &["rev-parse", "--show-toplevel"], policy);
-        assert_eq!(reply, GitReply::Ok(top_level_line(Path::new(&repo))), "{policy:?}");
+        assert_top_level(&reply, Path::new(&repo), &format!("{policy:?}"));
     }
 }
 
@@ -117,7 +125,7 @@ fn child_sees_safe_git_environment_for_both_policies() {
             panic!("{policy:?}: {reply:?}");
         };
         let stdout = String::from_utf8(stdout).expect("utf-8 environment");
-        for expected in ["GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"] {
+        for expected in ["GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1"] {
             if !stdout.lines().any(|line| line == expected) {
                 failures.push(format!("{policy:?}: missing {expected}"));
             }

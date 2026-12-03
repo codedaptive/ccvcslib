@@ -12,6 +12,6 @@ pub(crate) fn stdin_path_line(path: &[u8]) -> Vec<u8> {
             _ => line.push(byte),
         }
     }
-    line.extend([b'"', b'\n']);
+    line.extend_from_slice(b"\"\n");
     line
 }

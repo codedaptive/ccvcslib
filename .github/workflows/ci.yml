@@ -1,0 +1,36 @@
+# The whole suite and the lint on macOS, Windows and Linux at every push to develop and main
+# (docs/spec/SPEC-wuji-questions.md, section 13). A tag is cut only after the develop push's run is green.
+# A push to a ci/ branch runs the same checks on a commit that has not landed yet; such a branch is deleted
+# once its run is read.
+name: ci
+
+on:
+  push:
+    branches: [develop, main, "ci/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: git version
+        run: git --version
+      - name: fetch dependencies
+        run: cargo fetch --locked
+      - name: tests
+        run: cargo test --offline --locked --no-fail-fast
+      - name: lint
+        if: success() || failure()
+        run: cargo clippy --offline --locked --all-targets -- -D warnings

@@ -1,4 +1,4 @@
-//! `git_command`: the `git <args>` command `git_spawn` and `git_hook_run` start.
+//! `git_command`: the `git <args>` command `git_spawn_sets` starts for `git_spawn` and `git_hook_run`.
 //!
 //! No sibling unit tests: what it builds is only seen by running git, which a unit test may not; its ZITs are the
 //! readers of the runs over `git_spawn`, `git_run`'s in `src/git_run_tests.rs`, the commits' in `tests/vcs/git_vcs_commit_writes.rs` and
@@ -16,8 +16,8 @@ use std::process::{Command, Stdio};
 /// after the one before because a command keeps the last write per name: under Hook the removal takes every inherited
 /// `GIT_*` name, so a pair set before it would be erased, and `env` comes last so one run can fix or drop a name
 /// whatever the caller's environment or the policy left. The program is `git_program`'s, found once on absolute
-/// `PATH` entries only, never a git in the working folder; None when there is none. `git_spawn` starts it after taking
-/// git's slot, `git_hook_run` with none.
+/// `PATH` entries only, never a git in the working folder; None when there is none. `git_spawn_sets` builds it after
+/// taking git's slot and sets the slot's token on it last.
 pub(crate) fn git_command<S: AsRef<OsStr>>(
     cwd: &Path,
     args: &[S],

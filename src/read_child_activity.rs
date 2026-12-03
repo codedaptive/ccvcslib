@@ -1,17 +1,31 @@
 //! Reading what a running process is doing, for `wait_bounded`.
 //!
-//! Uses `unsafe` on macOS only, for libc's `proc_pidinfo` and the buffer it fills, since std has no way to
-//! read another process's usage or scheduling state before it exits.
+//! Uses `unsafe` on macOS, for libc's `proc_pidinfo` and the buffer it fills, since std has no way to read another
+//! process's usage or scheduling state before it exits. The Windows reading's `unsafe` is in `windows_process_cpu`.
 
 use super::ChildActivity;
+#[cfg(target_os = "linux")]
+use super::activity_from_proc_stats::activity_from_proc_stats;
+#[cfg(windows)]
+use super::windows_process_cpu::windows_process_cpu;
 
 /// The activity of process `pid` now. None when the process cannot be read: it is gone, or (on macOS) it has
 /// exited and is not yet reaped, or the kernel will not describe it at the moment (seen on macOS, under a
-/// heavy load, for a git child that `try_wait` reported running for 5 s). A platform with no reading
-/// (anything but macOS and Linux) reports every process as idle with no CPU used, so a caller never mistakes
-/// it for working.
+/// heavy load, for a git child that `try_wait` reported running for 5 s). Windows reads CPU time only, so its
+/// readings are never runnable. A platform with no reading (anything but macOS, Linux and Windows) answers None
+/// for every process, which `wait_bounded` never counts as stuck.
+#[cfg(not(windows))]
 pub(crate) fn read_child_activity(pid: u32) -> Option<ChildActivity> {
     read(i32::try_from(pid).ok()?)
+}
+
+/// The CPU time `windows_process_cpu` reads; only CPU time is read on Windows, so `runnable` is always false.
+#[cfg(windows)]
+pub(crate) fn read_child_activity(pid: u32) -> Option<ChildActivity> {
+    windows_process_cpu(pid).map(|cpu| ChildActivity {
+        cpu,
+        runnable: false,
+    })
 }
 
 /// `proc_pidinfo(PROC_PIDTASKINFO)`: the task's CPU totals and how many of its threads are running, which
@@ -41,28 +55,22 @@ fn read(pid: i32) -> Option<ChildActivity> {
     })
 }
 
-/// `/proc/<pid>/stat`: the state is the first field after the command name, utime and stime the 12th and 13th.
-/// The name is in parentheses and may itself hold spaces or parentheses, so the fields start after the last
-/// `)`. State `R` is running or ready to run.
+/// cpu from `/proc/<pid>/stat`, the leader's stat, which counts the whole process; runnable when the leader's
+/// state or the state of any task under `/proc/<pid>/task` is `R`. A task that exits between the listing and its
+/// read is skipped, and a listing that fails leaves the leader's own state.
 #[cfg(target_os = "linux")]
 fn read(pid: i32) -> Option<ChildActivity> {
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let fields: Vec<&str> = stat
-        .get(stat.rfind(')')? + 1..)?
-        .split_whitespace()
+    let leader = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let tasks: Vec<String> = std::fs::read_dir(format!("/proc/{pid}/task"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| std::fs::read_to_string(entry.path().join("stat")).ok())
         .collect();
-    let user: u64 = fields.get(11)?.parse().ok()?;
-    let system: u64 = fields.get(12)?.parse().ok()?;
-    Some(ChildActivity {
-        cpu: user.saturating_add(system),
-        runnable: *fields.first()? == "R",
-    })
+    activity_from_proc_stats(&leader, tasks.iter().map(String::as_str))
 }
 
-#[cfg(not(any(target_vendor = "apple", target_os = "linux")))]
+#[cfg(not(any(target_vendor = "apple", target_os = "linux", windows)))]
 fn read(_pid: i32) -> Option<ChildActivity> {
-    Some(ChildActivity {
-        cpu: 0,
-        runnable: false,
-    })
+    None
 }

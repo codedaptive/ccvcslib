@@ -4,7 +4,7 @@ use std::fs;
 use std::process::Command;
 
 use ccvcslib::{GitVcs, Revision, Vcs, VcsError};
-use crate::git_fixture::{commit_all, git_out};
+use crate::git_fixture::{commit_all, git_out, object_present, partial_clone};
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[test]
@@ -51,6 +51,15 @@ fn is_ancestor_reads_stored_parents() {
     let unrelated = commit_all(&repo, "unrelated");
     git(&repo, &["replace", &child.0, &unrelated]);
     assert_eq!(GitVcs::default().is_ancestor(&repo, &parent, &child), Ok(true));
+}
+
+#[test]
+fn stored_contents_does_not_fetch_missing_blob() {
+    let tmp = TempDir::new("stored-no-lazy-fetch");
+    let (repo, _, blob) = partial_clone(&tmp.path);
+    let result = GitVcs::default().stored_contents(&repo, std::slice::from_ref(&blob));
+    assert!(matches!(result, Err(VcsError::Failed(_))), "{result:?}");
+    assert!(!object_present(&repo, &blob));
 }
 
 #[test]

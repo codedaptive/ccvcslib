@@ -28,6 +28,7 @@ code holds paths, revision ids and enums, and never sees a command line or a lin
 git library. The repository stays an ordinary git repository, and every other git tool keeps working on it.
 
 [![release](https://img.shields.io/github/v/tag/codedaptive/ccvcslib?label=release&color=success)](https://github.com/codedaptive/ccvcslib/tags)
+[![ci](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml/badge.svg)](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml)
 ![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)
 ![license](https://img.shields.io/badge/license-MIT-success)
 
@@ -51,20 +52,24 @@ Each of these removes something that goes wrong when a tool runs git by hand.
   match on an enum. You never split a line of `git diff` on tabs.
 - **File names that break parsers.** Paths are read from git separated by NUL bytes, so a space or a line break in
   a file name is one path, not two.
-- **Guessing what an error meant.** Every question answers with a `Result`, and the error is one of three things:
-  the folder is not in a working copy, git could not be run, or git ran and failed (with git's message and exit
-  code). You never search error text for "not a git repository".
+- **Guessing what an error meant.** Every question answers with a `Result`, and the error is one of four things:
+  the folder is not in a working copy, git could not be run, git ran and failed (with git's message and exit
+  code), or you stopped the call with a deadline or a cancel handle. You never search error text for "not a git repository".
 - **Names that git reads as options.** A revision or path beginning with `-` could be taken by git as a flag. Such
   a name either gets "nothing there" without git being run, or is passed so that git can only read it as a name.
 - **A git that hangs.** A read stops after 10 seconds without progress, or 60 seconds in all, and answers
   `Unavailable`. Git's terminal password prompt is turned off, so nothing waits on a terminal that is not there.
+  Any call, a network one included, can also run under a deadline and a cancel handle you choose
+  (`GitVcs::under(CallControl)`). A call that is stopped ends git with its whole process group and answers
+  `VcsError::Stopped`, which names every lock file the stopped git left in your repository; the library removes none.
 - **The wrong git, or the wrong repository.** The library runs the `git` found on absolute `PATH` entries only, so a
   program named `git` inside the repository being read is never run. Variables such as `GIT_DIR` that would point
   git somewhere else are removed before each call.
 - **Two writers overwriting each other.** A ref moves only if it still has the value you expected. If it does not,
   nothing moves and you are told which ref was stale.
 - **Commit hooks that run when you did not ask.** Staging and committing turn every git hook off. One commit,
-  `commit_with_hooks`, runs the repository's pre-commit and commit-msg hooks, and only those.
+  `commit_with_hooks`, runs the repository's pre-commit and commit-msg hooks, and only those, and commits what the
+  pre-commit hook staged, as git does.
 - **Too many git processes at once.** However many tools and threads ask, at most `min(CPUs, 8)` git processes
   started by the library run at a time for each user.
 
@@ -78,10 +83,14 @@ Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.4.1" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.5.0" }
 ```
 
-**Platforms.** ccvcslib builds on macOS, Linux and Windows. Its tests run on macOS and Linux.
+**Platforms.** ccvcslib builds on macOS, Linux and Windows, and its whole test suite and lint pass on all three at
+the commit v0.5.0 tags
+([run 47070043380](https://github.com/codedaptive/ccvcslib/actions/runs/47070043380)); the same checks run on
+GitHub Actions at every push. A few tests do not run on Windows because Windows cannot hold what they make, such as
+a file name with a `*` or `\` in it; each says why in the test.
 
 ### Quick start
 
@@ -244,6 +253,12 @@ cargo run --example guarded_move
 ccvcslib is a library, so it has no commands of its own. Its surface is the methods of `Vcs`. These are the main
 groups; [`src/vcs.rs`](src/vcs.rs) documents every one.
 
+`Vcs` is the union of five smaller traits: `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes` and `VcsHooks`.
+Every `Vcs` (so `GitVcs`) is each of them. Code that needs only one kind of question bounds on that trait
+(`fn f(vcs: &impl VcsReads)`), and a test double implements just that trait: every method defaults to `Unavailable`.
+Where you call a method on a concrete `GitVcs`, import `Vcs` or a capability trait, not both: rustc cannot tell which
+trait's method you mean (E0034).
+
 | Group | Some of the questions |
 |---|---|
 | Where am I | `working_copy_root`, `own_repository`, `shared_store`, `sibling_working_copies`, `checked_out` |
@@ -251,15 +266,17 @@ groups; [`src/vcs.rs`](src/vcs.rs) documents every one.
 | Files | `files`, `files_at_revision`, `file_at_revision`, `file_bytes_at_revision`, `tracked_entries` |
 | Changes | `dirty_paths`, `changed_between`, `changes`, `uncommitted_paths`, `uncommitted_diff`, `added_lines` |
 | Ignore rules | `is_ignored`, `ignored_folders`, `ignore_rule_files` |
-| Refs and remotes | `ref_value`, `refs_under`, `remote_refs`, `move_refs`, `fetch_ref`, `push_refs` |
+| Refs and remotes | `ref_value`, `refs_under`, `remote_refs`, `move_refs`, `fetch_ref`, `push_refs`, `push_refs_atomic` |
 | Commits and trees | `stage_all`, `commit_index`, `commit_with_hooks`, `commit_tree`, `merge_trees`, `replay_onto` |
+| The index and objects | `index_entries`, `write_blob`, `tree_of_entries`, `commit_signature` |
 | Working copies | `make_working_copy_at`, `set_index`, `move_working_copy`, `choose_paths`, `remove_working_copy` |
 | The system | `system_version`, `can_replay`, `pack_store` |
 
 Things to know before you call them:
 
 - **Check the version before the first write.** Ask `system_version` once and read `meets_write_floor`.
-- **Reads are bounded; long work is not.** Copies, writes and network calls take as long as they need.
+- **Reads are bounded; long work is not, unless you bound it.** Copies, writes and network calls take as long as
+  they need; give one a deadline with `GitVcs::under(CallControl)` to stop it sooner.
 - **Revisions are full ids.** Most questions take the id a revision has, not a name. `resolve_revision` turns a
   name into one.
 
@@ -310,6 +327,7 @@ git.
 | `tests/` | Integration tests that run real git in temporary repositories |
 | `examples/` | `quick_start.rs`, `what_changed.rs`, `refusals.rs`, `guarded_move.rs`: the programs shown above |
 | `docs/` | [`docs/README.md`](docs/README.md), the documentation index; the third-party licences; this page's pictures |
+| `.github/workflows/ci.yml` | The whole suite and the lint on macOS, Windows and Linux at every push |
 | `scripts/check-public.sh` | A release check: no private names, paths or secrets in the tree |
 
 To run the tests:
@@ -319,8 +337,10 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-The tests that run git make a throwaway repository in a temporary folder and remove it. On Windows the library
-builds but the tests are not run, so the cap on git processes is untested there.
+The tests that run git make a throwaway repository in a temporary folder and remove it. The ssh signing tests need
+`ssh-keygen`; on a system without it they return early. On Windows the rows that need what Windows cannot hold (a
+file name with a `*`, `?`, `:` or `\`, a name ending in a space) are left out, each with its reason in the test, and
+Windows has its own rows where its behaviour differs.
 
 ## Documentation
 

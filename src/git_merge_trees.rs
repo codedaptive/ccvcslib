@@ -17,7 +17,8 @@ use std::path::Path;
 /// <ours> <theirs>` with `GIT_ENV_STORED`, so merge attributes (`merge=union`) come from `attributes_from`'s tree,
 /// not the working copy, and without `base` git finds the merge base itself. It is a write of objects only: git
 /// writes the merged blobs and trees to the store and moves no ref, index or file. Through `git_run_output`, since git
-/// answers a conflict on stdout with exit 1; Unavailable when git cannot run.
+/// answers a conflict on stdout with exit 1; Unavailable when git cannot run, Failed when its wait failed (git is then
+/// stopped).
 pub(crate) fn git_merge_trees(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -32,7 +33,6 @@ pub(crate) fn git_merge_trees(
     let mut args = vec![attr_source.as_str(), "merge-tree", "--write-tree", "-z", "--name-only"];
     args.extend(merge_base.as_deref());
     args.extend(["--end-of-options", ours.0.as_str(), theirs.0.as_str()]);
-    let output =
-        git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded).ok_or(VcsError::Unavailable)?;
+    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
     read_merge_tree(output.status.code(), &output.stdout, &output.stderr)
 }

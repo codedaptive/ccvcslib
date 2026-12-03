@@ -1,11 +1,9 @@
 //! `git_run_unlimited`: the crate's git run over `git_spawn` with stdin closed and no time limit, for the questions
-//! that copy a repository or write its index and for the build id's two reads (`working_tree_diff`,
-//! `untracked_entries`). The working-copy writes 61 to 67 give git an environment, so they use `git_run_with_input`
-//! instead.
+//! that copy a repository or write its index. The working-copy writes 61 to 67 give git an environment, so they use
+//! `git_run_with_input` instead; the build id's two reads give `GIT_READ_ENV`, so they do too.
 //!
 //! No sibling unit tests: it runs git, which a unit test may not; its ZITs are the write questions' tests in
-//! `tests/vcs/git_vcs_runner_writes.rs` and `tests/vcs/git_vcs_working_copy_at.rs`, and the build id's reads' tests
-//! in `tests/vcs/git_vcs_build_reads.rs`.
+//! `tests/vcs/git_vcs_runner_writes.rs` and `tests/vcs/git_vcs_working_copy_at.rs`.
 
 use super::git_limit::GitLimit;
 use super::git_reply::GitReply;

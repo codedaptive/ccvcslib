@@ -7,7 +7,7 @@ use super::VcsError;
 /// dropped (so a last record without its NUL still counts). The path is everything after the first TAB, so a path
 /// holding spaces or tabs is kept whole. Failed, naming the record, for a record with no TAB, a header that is not
 /// three non-empty space-separated UTF-8 fields, or an empty path: an answer that cannot be read whole is not given
-/// in part. Reads the index listings of `parse_nested_pins` and `git_track_paths_with_kinds`.
+/// in part. Reads the index listings of `parse_nested_pins`, `parse_index_entries` and `git_track_paths_with_kinds`.
 pub(crate) fn parse_index_records(stdout: &[u8]) -> Result<Vec<IndexRecord>, VcsError> {
     stdout.split(|byte| *byte == 0).filter(|record| !record.is_empty()).map(read_record).collect()
 }

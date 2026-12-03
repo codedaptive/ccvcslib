@@ -3,6 +3,7 @@
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
+use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::is_usable_remote::is_usable_remote;
 use super::parse_push_urls::parse_push_urls;
@@ -16,13 +17,13 @@ use std::path::Path;
 /// configured remote. A remote that is not configured (a URL or a path included) is git's exit 2, Failed with that
 /// code. A remote `is_usable_remote` refuses is Failed("not a usable remote name") before git runs. Bounded: it reads
 /// configuration only. Runs with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand and
-/// `GIT_ENV_STORED`.
+/// `GIT_ENV_STORED` and `GIT_READ_ENV`.
 pub(crate) fn git_remote_push_urls(policy: GitEnvPolicy, dir: &Path, remote: &str) -> Result<Vec<String>, VcsError> {
     if !is_usable_remote(remote) {
         return Err(VcsError::Failed("not a usable remote name".into()));
     }
     let command = ["remote", "get-url", "--push", "--all", "--end-of-options", remote];
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
-    let reply = git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded);
+    let reply = git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded);
     parse_push_urls(&reply_bytes(reply)?)
 }

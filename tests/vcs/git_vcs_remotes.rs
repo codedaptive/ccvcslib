@@ -15,6 +15,7 @@ fn with_remote(tmp: &TempDir) -> (PathBuf, String, String, String) {
     let bare = tmp.join("remote.git");
     std::fs::create_dir_all(&bare).expect("mkdir");
     git(&bare, &["init", "-q", "--bare"]);
+    crate::test_repo::own_config(&bare);
     let bare = bare.to_str().expect("utf-8 path").to_string();
     git(&repo, &["remote", "add", "origin", &bare]);
     git(&repo, &["branch", "alpha"]);

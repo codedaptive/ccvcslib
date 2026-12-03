@@ -7,13 +7,13 @@
 use super::git_limit::GitLimit;
 use super::git_reply::GitReply;
 use super::git_run_output::git_run_output;
-use super::GitEnvPolicy;
+use super::{GitEnvPolicy, VcsError};
 use std::ffi::OsStr;
 use std::path::Path;
 
 /// `git_run_output` read as a `GitReply`: its stdout on exit 0, its exit code and stderr (as lossy UTF-8) on any
-/// other exit, dropping stdout, and Unavailable where `git_run_output` answers None. The environment, input and wait
-/// are `git_run_output`'s.
+/// other exit, dropping stdout; Failed with `git_run_output`'s failure when git's wait failed (git was stopped and its
+/// exit is unknown), and Unavailable for any other error. The environment, input and wait are `git_run_output`'s.
 pub(crate) fn git_run_with_input<S: AsRef<OsStr>>(
     cwd: &Path,
     args: &[S],
@@ -22,8 +22,13 @@ pub(crate) fn git_run_with_input<S: AsRef<OsStr>>(
     input: Option<&[u8]>,
     limit: GitLimit,
 ) -> GitReply {
-    let Some(output) = git_run_output(cwd, args, policy, env, input, limit) else {
-        return GitReply::Unavailable;
+    let output = match git_run_output(cwd, args, policy, env, input, limit) {
+        Ok(output) => output,
+        Err(VcsError::Unavailable) => return GitReply::Unavailable,
+        Err(VcsError::Failed(failure)) => return GitReply::Failed(failure),
+        // `git_run_output` answers neither: a stop reaches it as Unavailable, and `GitVcsUnder::run` answers Stopped
+        // from the call scope; NotAWorkingCopy comes only from reading an exit.
+        Err(VcsError::Stopped { .. } | VcsError::NotAWorkingCopy) => return GitReply::Unavailable,
     };
     if output.status.success() {
         return GitReply::Ok(output.stdout);

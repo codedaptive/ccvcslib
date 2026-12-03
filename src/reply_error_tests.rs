@@ -20,6 +20,15 @@ fn unit_a_other_exits_are_trimmed_failures_carrying_the_status() {
 }
 
 #[test]
+fn a_failed_reply_preserves_the_failure_without_an_exit_code() {
+    let failure = VcsFailure::from("the system did not report git's exit");
+    assert_eq!(
+        reply_error(GitReply::Failed(failure)),
+        VcsError::Failed(VcsFailure { message: "the system did not report git's exit".into(), exit_status: None })
+    );
+}
+
+#[test]
 fn unit_a_unavailable_is_preserved() {
     assert_eq!(reply_error(GitReply::Unavailable), VcsError::Unavailable);
 }

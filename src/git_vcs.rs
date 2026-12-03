@@ -2,20 +2,24 @@
 
 use super::GitEnvPolicy;
 
-/// The one `Vcs` implementation: each question but `own_repository` and `mid_rewrite` (file system reads) makes git
-/// calls, counted per question in the header of `lib.rs` (through `git_run`, `git_run_unlimited`,
-/// `git_run_with_input` or `git_run_counted`), under `policy`, which every call passes on (the worktree hook uses
-/// Hook, everything else Lifecycle). Its own methods off the trait (`release_tags` one call, `hooks_dir` two) make
-/// the calls named. Each call runs the command of the call it reproduces with that call's output handling; the one
-/// spawn, `git_spawn`, which takes the call's slot (`take_git_slot`), and the two runs over it, `git_run_output` and
-/// `git_run_counted` (the one `listing_size` runs), set the environment (`git_command`) and the wait (`git_wait`)
-/// under them all. Reads are bounded (10 s stuck, 60 s in all, `git_limit_bounds`), except `remote_refs`' network
-/// read and the build id's two (named last); the calls that copy or write a working copy (`make_working_copy_at`,
-/// `copy_repository_at`, `track_paths_with_kinds`, `make_repository`, `record_nested_repository`) run their copy or
-/// write with no time limit (the top-level read inside the first two and the prefix read inside
-/// `track_paths_with_kinds` stay bounded), as do the build id's reads `working_tree_diff` and `untracked_entries`,
-/// every run of the working-copy writes 61 to 67 (`set_index` to `remove_working_copy`), the network writes
-/// `fetch_ref` and `push_refs`, and `pack_store`'s packing.
+/// The `Vcs` that runs git (`GitVcsUnder` forwards to it): each question but `own_repository` and `mid_rewrite` (file
+/// system reads) makes git calls unless given nothing (`track_paths_with_kinds`, `stored_contents`,
+/// `bytes_only_reached_by`, `move_refs`, `push_refs`, `push_refs_atomic`), counted per
+/// question in the header of `lib.rs` (through `git_run`, `git_run_unlimited`, `git_run_with_input`
+/// or `git_run_counted`), under `policy`, which
+/// every call passes on (the worktree hook uses Hook, everything else Lifecycle). Its own methods off the trait
+/// (`release_tags` one call, `hooks_dir` two) make the calls named. Each call runs the command of the call it reproduces
+/// with that call's output handling; the one spawn, `git_spawn` (through `git_spawn_sets`, which takes the call's slot, `take_git_slot`), and the two
+/// runs over it, `git_run_output` and `git_run_counted` (the one `listing_size` runs), set the environment
+/// (`git_command`) and the wait (`git_wait`) under them all.
+/// Reads are bounded (10 s stuck, 60 s in all, `git_limit_bounds`), except `remote_refs`' network read, `stored_contents`' read and the build
+/// id's two (named last); the calls
+/// that copy or write a working copy (`make_working_copy_at`, `copy_repository_at`, `track_paths_with_kinds`,
+/// `make_repository`, `record_nested_repository`) run their copy or write with no time limit (the top-level read
+/// inside the first two and the prefix read inside `track_paths_with_kinds` stay bounded), as do the build id's reads
+/// `working_tree_diff` and `untracked_entries`, every run of the working-copy writes 61 to 67 (`set_index` to
+/// `remove_working_copy`), the network writes `fetch_ref`, `push_refs` and `push_refs_atomic`, and `pack_store`'s
+/// packing.
 #[derive(Debug, Clone, Copy)]
 pub struct GitVcs {
     pub policy: GitEnvPolicy,

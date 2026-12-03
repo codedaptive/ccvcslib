@@ -1,8 +1,8 @@
 //! Revision bytes and working-tree added lines against real git.
 
 use std::fs;
-use ccvcslib::{AddedLines, GitVcs, LineRange, Revision, Vcs};
-use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
+use ccvcslib::{AddedLines, GitVcs, LineRange, Revision, Vcs, VcsError};
+use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, object_present, partial_clone, stale_file_and_index_snapshot};
 use crate::test_repo::{init_repo, TempDir};
 
 #[test]
@@ -15,6 +15,15 @@ fn file_bytes_at_revision_preserves_bytes_and_resolves_paths_from_the_directory(
     for (path, expected) in [("binary", Some(b"\xff\0x\n".to_vec())), ("README.md", None), ("-option", None)] {
         assert_eq!(GitVcs::default().file_bytes_at_revision(&dir, &revision, path), Ok(expected), "{path}");
     }
+}
+
+#[test]
+fn file_bytes_at_revision_does_not_fetch_missing_blob() {
+    let tmp = TempDir::new("revision-bytes-no-lazy-fetch");
+    let (repo, commit, blob) = partial_clone(&tmp.path);
+    let result = GitVcs::default().file_bytes_at_revision(&repo, &Revision(commit), "README.md");
+    assert!(matches!(result, Err(VcsError::Failed(_))), "{result:?}");
+    assert!(!object_present(&repo, &blob));
 }
 
 #[test]

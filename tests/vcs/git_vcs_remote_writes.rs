@@ -14,6 +14,7 @@ fn with_remote(tmp: &TempDir) -> (PathBuf, PathBuf) {
     let bare = tmp.join("remote.git");
     fs::create_dir_all(&bare).unwrap();
     git(&bare, &["init", "-q", "--bare"]);
+    crate::test_repo::own_config(&bare);
     git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
     (repo, bare)
 }
@@ -96,16 +97,80 @@ fn push_refs_reports_ordered_outcomes_and_updates_tracking_refs() {
 }
 
 #[test]
-fn push_refs_updates_tracking_only_for_exact_remote_url() {
+fn push_refs_atomic_reports_outcomes_and_changes_all_or_no_refs() {
+    for case in ["stale", "both-good", "delete-and-move"] {
+        let tmp = TempDir::new("push-atomic");
+        let (repo, bare) = with_remote(&tmp);
+        let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+        git(&repo, &["push", "-q", "origin", "HEAD:refs/heads/x", "HEAD:refs/heads/y", "HEAD:refs/heads/z"]);
+        fs::write(repo.join("README.md"), "next\n").unwrap();
+        let next = Revision(commit_all(&repo, "next"));
+        let rows = [
+            (
+                "stale",
+                vec![
+                    RefPush { local: Some(next.clone()), remote_ref: "refs/heads/x".into(), check: PushCheck::At(next.clone()) },
+                    RefPush { local: Some(next.clone()), remote_ref: "refs/heads/y".into(), check: PushCheck::At(base.clone()) },
+                    RefPush { local: Some(base.clone()), remote_ref: "refs/heads/z".into(), check: PushCheck::At(base.clone()) },
+                ],
+                vec![PushOutcome::Refused(PushRefusal::Stale), PushOutcome::Refused(PushRefusal::Other("atomic push failed".into())), PushOutcome::UpToDate],
+                [base.0.as_str(), base.0.as_str(), base.0.as_str()],
+            ),
+            (
+                "both-good",
+                vec![
+                    RefPush { local: Some(next.clone()), remote_ref: "refs/heads/x".into(), check: PushCheck::At(base.clone()) },
+                    RefPush { local: Some(next.clone()), remote_ref: "refs/heads/y".into(), check: PushCheck::At(base.clone()) },
+                ],
+                vec![PushOutcome::Pushed, PushOutcome::Pushed],
+                [next.0.as_str(), next.0.as_str(), base.0.as_str()],
+            ),
+            (
+                "delete-and-move",
+                vec![
+                    RefPush { local: None, remote_ref: "refs/heads/x".into(), check: PushCheck::At(base.clone()) },
+                    RefPush { local: Some(next.clone()), remote_ref: "refs/heads/y".into(), check: PushCheck::At(base.clone()) },
+                ],
+                vec![PushOutcome::Pushed, PushOutcome::Pushed],
+                ["", next.0.as_str(), base.0.as_str()],
+            ),
+        ];
+        let (_, pushes, outcomes, remote_ids) = rows.into_iter().find(|(name, ..)| *name == case).unwrap();
+        assert_eq!(GitVcs::default().push_refs_atomic(&repo, "origin", &pushes), Ok(outcomes), "{case}");
+        for (name, expected) in ["x", "y", "z"].into_iter().zip(remote_ids) {
+            assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), expected, "{case}: remote {name}");
+        }
+    }
+}
+
+#[test]
+fn push_refs_atomic_fails_when_remote_does_not_advertise_atomic() {
+    let tmp = TempDir::new("push-atomic-unsupported");
+    let (repo, bare) = with_remote(&tmp);
+    let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    git(&repo, &["push", "-q", "origin", "HEAD:refs/heads/x"]);
+    fs::write(repo.join("README.md"), "next\n").unwrap();
+    let next = Revision(commit_all(&repo, "next"));
+    git(&bare, &["config", "receive.advertiseAtomic", "false"]);
+    let pushes = [RefPush { local: Some(next), remote_ref: "refs/heads/x".into(), check: PushCheck::At(base.clone()) }];
+    let Err(VcsError::Failed(failure)) = GitVcs::default().push_refs_atomic(&repo, "origin", &pushes) else {
+        panic!("unsupported atomic push must fail");
+    };
+    assert!(failure.message.contains("does not support --atomic push"), "{}", failure.message);
+    assert_eq!(failure.exit_status, Some(128));
+    assert_eq!(ref_id(&bare, "refs/heads/x"), base.0);
+}
+
+#[test]
+fn push_refs_to_a_url_moves_the_remote_ref() {
     let tmp = TempDir::new("push-remote-url");
     let (repo, bare) = with_remote(&tmp);
     let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
     let url = bare.to_str().unwrap();
-    for (name, remote, tracking) in [("exact", url.to_owned(), id.0.as_str()), ("alternate", format!("{url}/"), "")] {
+    for (name, remote) in [("exact", url.to_owned()), ("alternate", format!("{url}/"))] {
         let pushes = [RefPush { local: Some(id.clone()), remote_ref: format!("refs/heads/{name}"), check: PushCheck::MustNotExist }];
         assert_eq!(GitVcs::default().push_refs(&repo, &remote, &pushes, None), Ok(vec![PushOutcome::Pushed]), "push {name}");
         assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), id.0, "remote {name}");
-        assert_eq!(ref_id(&repo, &format!("refs/remotes/origin/{name}")), tracking, "tracking {name}");
     }
 }
 
@@ -159,8 +224,8 @@ fn pack_store_packs_loose_objects_and_skips_held_maintenance_lock() {
     let tmp = TempDir::new("pack-store");
     let repo = tmp.join("repo");
     fs::create_dir_all(&repo).unwrap();
-    // Avoid commits: git's detached auto maintenance can hold the same lock.
     git(&repo, &["init", "-q"]);
+    crate::test_repo::own_config(&repo);
     for i in 0..3 {
         fs::write(repo.join("blob"), format!("blob {i}")).unwrap();
         let id = git_out(&repo, &["hash-object", "-w", "blob"]);

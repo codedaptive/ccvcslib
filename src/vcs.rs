@@ -1,29 +1,36 @@
-//! `Vcs`: the questions Code Chi tools ask the version-control system.
-//! Past the charter's 150 lines because the trait is one declaration: its questions cannot be split across files.
+//! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
+//! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
+//! Past the charter's 150 lines because the trait is one declaration holding all 86 methods; the five capability
+//! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
 use super::{CheckedOut, CommitDetails, HookedCommit, RefValue, RevisionEntryKind, SeriesRange, WorkingCopyChanges};
-use super::{HooksFolder, Listing, SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError};
+use super::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError};
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use super::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
-use super::{Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion};
+use super::{CommitSignature, Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion, TreeEntryAt};
 use std::path::{Path, PathBuf};
 
-/// The questions: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files over the whole
-/// working copy are `files`' untracked entries asked at its top; 26's untracked listing is question 27's,
-/// `untracked_entries`); a question may have more than one method. Then questions 29 and 30, and questions 31 to 37
-/// and 39 to 51 (38 is a field of question 7's answer), the ref writes 52 and 53, the commit object write 54, the
-/// tree writes 55 to 59, the trailer formatting 60, the working-copy writes 61 to 67, and the remote writes 68 and 69
-/// and packing 70, and the system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no
-/// method); and 74, `commit_with_hooks`. Every method but `message_trailers` and `message_with_trailers` (which read
-/// no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
+/// The questions: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files
+/// over the whole working copy are `files`' untracked entries asked at its top; 26's untracked listing is question
+/// 27's, `untracked_entries`); a question may have more than one method. Then questions 29 and 30, and questions 31 to 37 and 39 to 51 (38 is a field of question 7's
+/// answer), the ref writes 52 and 53, the commit object write 54, the tree writes 55 to 59, the
+/// trailer formatting 60, the working-copy writes 61 to 67, and the remote writes 68, 69 and 69a and packing 70, and
+/// the system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no method); 74,
+/// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; and 78,
+/// `commit_signature`.
+/// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
-/// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed;
-/// `shared_store`'s answer is joined onto `dir`): callers keep their own walk-up and canonical step. Git's calls are
-/// bounded (10 s stuck, 60 s in all), except the copy and write calls of questions 19, 22, 23, 24, 25, 29 and 30, the
-/// reads of 27 and 28, the network read of 49's `remote_refs`, every run of the working-copy writes 61 to 67, the
-/// network writes 68 and 69 and packing 70, which have no time limit (the top-level read inside 19 and 25 is still
-/// bounded).
+/// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
+/// callers keep their own walk-up and canonical step.
+/// Git's calls are bounded (10 s stuck, 60 s in all), except the copy and write calls of questions 19, 22, 23, 24, 25,
+/// 29 and 30, the reads of 27 and 28, question 14's read (how many bytes it reads is the caller's), the network read
+/// of 49's `remote_refs`, every run of the working-copy writes 61 to 67, the network writes 68, 69 and 69a and packing
+/// 70, which have no time limit (the top-level read inside 19 and 25 is still bounded). Every read question's git runs
+/// with `GIT_NO_LAZY_FETCH=1`, but 49's `remote_refs` and the `replay -h` probe `can_replay` shares with 56's write
+/// (which run unmarked), so on git 2.44 and later a partial clone fetches nothing and an object it lacks is answered
+/// as one with no object. Of the writes' own reads, only 63's two that find missing blobs (`ls-tree` and
+/// `cat-file --batch-check`) run with it.
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
 // then wants the doc's later lines indented under it; the number is the method's question, not a list.
 #[allow(clippy::doc_lazy_continuation)]
@@ -76,12 +83,12 @@ pub trait Vcs {
     /// their own filtering.
     fn ignored_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError>;
 
-    /// 5. The ignore-rule files for `dir`'s working copy, in reading order: first the exclude file in the store
-    /// `dir`'s own store entry names (for a linked worktree that is its per-worktree folder, which git itself does
-    /// not read; git reads the common store's), returned whether or not it exists, then the file the user configured
-    /// outside it, a leading `~` expanded with `HOME`; empty when neither applies. A failure to read the
-    /// configuration is an Err only when there is no exclude file to return. The caller keeps the exists check and
-    /// the reading.
+    /// 5. The ignore-rule files read for `dir`'s working copy, in reading order: first the exclude file in the store
+    /// `dir`'s own store entry names (for a linked worktree that is its per-worktree folder, which git itself does not
+    /// read; git reads the common store's), returned whether or not it exists, then the file the user configured
+    /// outside it, a leading `~` expanded with `HOME` (on Windows, `USERPROFILE` when `HOME` is unset; with no home
+    /// set, `~` stays as written); empty when neither file applies. A failure to read the configuration is an Err only
+    /// when there is no exclude file to return. The caller keeps the exists check and the reading.
     fn ignore_rule_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError>;
 
     /// 6. The nested repositories `dir`'s working copy tracks by revision, in listing order.
@@ -157,7 +164,8 @@ pub trait Vcs {
 
     /// 14. The bytes of the stored objects `ids` names, in that order, repeats kept. Each id must be an object id
     /// (Failed otherwise, before anything runs); no ids is an empty answer without running anything; an id with no
-    /// object is Failed. A system that cannot answer keeps this default, Unavailable. Answers what callers ask git
+    /// object is Failed, and so is one absent from a partial clone, which is not fetched. No time limit: how many bytes
+    /// it reads is the caller's. A system that cannot answer keeps this default, Unavailable. Answers what callers ask git
     /// for stored objects' bytes.
     fn stored_contents(&self, _dir: &Path, _ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
         Err(VcsError::Unavailable)
@@ -197,12 +205,14 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
-    /// 19. Makes a new working copy of `dir`'s repository at `into`, which must not exist (its parent must), sharing
-    /// `dir`'s stored objects instead of copying them, with `revision` checked out and not on any branch: the
-    /// revision's tracked files and nothing else, nested repositories not filled in. `revision` must be an object id
-    /// (Failed otherwise, before anything runs); Failed with the system's words when it cannot make the copy. Runs
-    /// with no time limit: a copy of a working copy takes as long as the repository needs. A system that cannot
-    /// answer keeps this default, Unavailable. Answers what callers ask git when they make a scratch checkout.
+    /// 19. Makes a new working copy of `dir`'s repository at `into`, which must not exist (its parent must),
+    /// sharing `dir`'s stored objects instead of copying them, with `revision` checked out and not on any branch:
+    /// the revision's tracked files and nothing else, nested repositories not filled in. `revision` must be an
+    /// object id (Failed otherwise, before anything runs); Failed with the system's words when it cannot make the
+    /// copy. The copy's files are the committed bytes, not converted by the user's `core.autocrlf`; the repository's
+    /// own `eol` and `text` attributes still apply. Runs with no time limit: a copy of a working copy takes as long
+    /// as the repository needs. A system that cannot answer keeps this default, Unavailable. Answers what callers ask git
+    /// when they make a scratch checkout.
     fn make_working_copy_at(&self, _dir: &Path, _revision: &Revision, _into: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -581,10 +591,11 @@ pub trait Vcs {
     /// with `excludes` left out while the files are taken: nothing under an excluded path is read from disk, every
     /// entry `base` holds under an excluded folder stays as `base` has it, and a Path leaves out only its own path, so
     /// `base`'s entries under a folder it replaced go. The index and files are untouched. A `base` not 40
-    /// or 64 hex digits is Failed("not a revision id"); an exclude that is empty, has an empty, `.` or `..` part, a
-    /// leading or trailing `/` or a NUL is Failed("not a usable exclude: ..."), and one starting with `-` is taken as
-    /// it is; a `dir` that is not the top of its working copy is Failed("not the top of a working copy"); all before
-    /// anything is written.
+    /// or 64 hex digits is Failed("not a revision id"); each exclude is literal (no character a pattern, `*`, `?`, `[`
+    /// and `\` included); one that is empty, has an empty, `.` or `..` part, a leading or trailing `/` or a NUL, or on
+    /// Windows holds a `\`, is Failed("not a usable exclude: ..."), and one starting with `-` is taken as it is; a
+    /// `dir` that is not the top of its working copy is Failed("not the top of a working copy"); all before anything
+    /// is written.
     /// A system that cannot answer keeps this default, Unavailable.
     fn files_as_tree(&self, _dir: &Path, _base: &Revision, _excludes: &[Exclude]) -> Result<Revision, VcsError> {
         Err(VcsError::Unavailable)
@@ -651,7 +662,10 @@ pub trait Vcs {
     /// empty or holds NUL is Failed before anything runs (it is refused first); then a `tree` not 40 or 64 hex digits
     /// is Failed("not a revision id") before anything runs, and one that is not a tree's id Failed ("not a tree id"
     /// for another object, git's words for an unknown id) before anything is written. A path starting with `-` is
-    /// written as it is. A system that cannot answer keeps this default, Unavailable.
+    /// written as it is. In a partial clone the blobs of `paths` the store lacks are first found with lazy fetch off
+    /// (so on git 2.44 and later finding them fetches nothing; older git ignores it) and, when any are, fetched from
+    /// the promisor remote in a run of their own, moving no ref and writing no FETCH_HEAD; a failed fetch is Failed
+    /// with git's stderr, and nothing is written. A system that cannot answer keeps this default, Unavailable.
     fn write_paths_from(&self, _dir: &Path, _tree: &Revision, _paths: &[String]) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -719,9 +733,10 @@ pub trait Vcs {
     }
 
     /// 69. Sets or deletes each ref of `pushes` on the remote `remote` in one push, each only if it passes its check,
-    /// and answers one outcome per push, in order: Pushed, UpToDate, or Refused with why. The system also moves or
-    /// deletes the local remote-tracking ref the remote's fetch refspec maps a pushed ref to. A push the system
-    /// refuses before sending anything (a local pre-push hook) is Failed with its message and exit code. No pushes
+    /// and answers one outcome per push, in order: Pushed, UpToDate, or Refused with why. Given a configured
+    /// remote's name, the system also moves or deletes the local remote-tracking ref the remote's fetch refspec maps a
+    /// pushed ref to; given a URL or a path, nothing is promised about tracking refs. A push the system refuses before
+    /// sending anything (a local pre-push hook) is Failed with its message and exit code. No pushes
     /// is an empty answer without checking or running anything, whatever the remote and the label. A remote name that
     /// is empty, starts with `-` or holds a NUL is Failed("not a usable remote name"), a ref not starting with `refs/`
     /// Failed("not a full ref name"), an id not 40 or 64 hex digits Failed("not a revision id"), a ref holding a NUL,
@@ -737,6 +752,25 @@ pub trait Vcs {
         _pushes: &[RefPush],
         _label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 69a. As 69, but all or none: one push that either sets or deletes every ref of `pushes` on the remote
+    /// `remote`, or changes none of them, and answers one outcome per push, in order: Pushed, UpToDate, or Refused
+    /// with why. When any push is refused, the remote keeps every ref as it was, and each push the system did not
+    /// refuse for its own reason is Refused(Other("atomic push failed")); a push whose ref already holds the pushed id
+    /// is UpToDate, as the system prints it. A remote that cannot push all or none is
+    /// Failed with its message and exit code, and nothing is pushed ref by ref. Given a configured remote's name, the
+    /// system also moves or deletes the local remote-tracking ref the remote's fetch refspec maps a pushed ref to;
+    /// given a URL or a path, nothing is promised about tracking refs. A push the system refuses before
+    /// sending anything (a local pre-push hook) is Failed with its message and exit code. No pushes is an empty answer
+    /// without checking or running anything, whatever the remote. The same checks as 69 come before anything runs: a
+    /// remote name that is empty, starts with `-` or holds a NUL is Failed("not a usable remote name"), a ref not
+    /// starting with `refs/` Failed("not a full ref name"), an id not 40 or 64 hex digits Failed("not a revision
+    /// id"), a ref holding a NUL, a line break, `:`, `*` or `^`, or given twice, is Failed, and a delete not under At
+    /// is Failed("a delete needs At: <ref>"). The system's own hooks run. A network call: runs with no time limit. A
+    /// system that cannot answer keeps this default, Unavailable.
+    fn push_refs_atomic(&self, _dir: &Path, _remote: &str, _pushes: &[RefPush]) -> Result<Vec<PushOutcome>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -757,12 +791,13 @@ pub trait Vcs {
     /// 74. The commit question 54 makes of the same arguments, made only once the repository's pre-commit and
     /// commit-msg hooks have run on it and neither refused: `Committed` with the new commit and its message as
     /// commit-msg left it, byte for byte, or `Refused` naming the hook, its exit code and its output, with nothing
-    /// committed (after pre-commit refuses, commit-msg does not run). The hooks run as the system finds them, against
-    /// a private index holding `tree` (in a partial copy, the paths outside it marked as such) with the message in a
-    /// file of its own, both removed on every return; a hook's change to that index or to the files is not in the
-    /// commit. Moves no ref, writes no index and no file of `dir`'s, and runs no other hook. Question 54's refusals
-    /// come before anything runs; a message the hook leaves unreadable, not UTF-8 or holding NUL, and a hook run with
-    /// no exit code, are Failed. The hook runs have no time limit; the commit is bounded. A system that cannot answer
+    /// committed (after pre-commit refuses, commit-msg does not run). The hooks run as the system finds them, against a
+    /// private index holding `tree` (in a partial copy, the paths outside it marked as such) with the message in a file
+    /// of its own, both removed on every return. The commit holds the private index as the hooks left it: a hook's
+    /// staging is in it, a file edit it does not stage is not; a private index left unmerged is Failed. Moves no ref,
+    /// writes no index and no file of `dir`'s, and runs no other hook. Question 54's refusals come before anything
+    /// runs; a message the hook leaves unreadable, not UTF-8 or holding NUL, and a hook run with no exit code, are
+    /// Failed. The hook runs have no time limit; the write-tree and the commit are bounded. A system that cannot answer
     /// keeps this default, Unavailable.
     fn commit_with_hooks(
         &self,
@@ -773,6 +808,47 @@ pub trait Vcs {
         _author: Option<Person>,
         _committer: Option<Person>,
     ) -> Result<HookedCommit, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 75. Every entry of the index of `dir`'s working copy, whatever folder of it `dir` is, in the index's order, each
+    /// as the system records it: its path relative to the top of the working copy, its kind from its mode, the id of
+    /// the object it records and its stage (0 for a merged path, 1 to 3 for an unmerged path's base, ours and theirs),
+    /// so an unmerged path gives one entry per stage it has. A partial copy's entries outside its cone are listed. A
+    /// mode other than the four the system writes, or output that cannot be read whole, is Failed. A read that runs
+    /// bounded. A system that cannot answer keeps this default, Unavailable. Answers Jin's runners' index listing (mode
+    /// and object id per entry).
+    fn index_entries(&self, _dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 76. Stores `bytes` as a blob in `dir`'s repository, exactly as given, with no filter, attribute or line-ending
+    /// conversion, and answers its id; empty bytes store the empty blob. Writes only the object: no ref or index moves.
+    /// Nothing is refused before anything runs. Bounded. A system that cannot answer keeps this default, Unavailable.
+    fn write_blob(&self, _dir: &Path, _bytes: &[u8]) -> Result<Revision, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 77. Writes the tree holding exactly `entries`, folders made from their paths' parts, and answers its id; no
+    /// entries answer the empty tree. Failed("not a usable entry: ...") before anything runs for a path that is empty,
+    /// holds a NUL, has a leading or trailing `/` or an empty, `.` or `..` part, is given twice, or is a folder of
+    /// another entry's path; and for a `Folder` kind. An id not 40 or 64 hex digits is Failed("not a revision id")
+    /// before anything runs. A path starting with `-` is taken as it is. An id the store lacks is the system's own refusal, Failed with its exit code. Works on a
+    /// temporary index removed on every return; the working copy's index is not touched. Bounded. A system that cannot
+    /// answer keeps this default, Unavailable.
+    fn tree_of_entries(&self, _dir: &Path, _entries: &[TreeEntryAt]) -> Result<Revision, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 78. The verdict the system gives `commit`'s signature, checked by the repository's own settings, with the
+    /// signer and key it names (each None when it names none): good, bad, good with unknown validity, good but
+    /// expired, good by an expired key, good by a revoked key, cannot check (with the system's message), or unsigned.
+    /// A commit the system cannot check whose stored object holds a signature is cannot check, not unsigned; unsigned
+    /// is only a commit that holds none. It answers for the stored commit. `commit` must be a full id, else Failed
+    /// before anything runs; an unknown commit is Failed, and an id that is not a commit's, a tag's included, is
+    /// Failed("not a commit"), since a tag's own signature is not its commit's. A read that runs bounded. A system
+    /// that cannot answer keeps this default, Unavailable. Answers Tao's approvals by signature.
+    fn commit_signature(&self, _dir: &Path, _commit: &Revision) -> Result<CommitSignature, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
