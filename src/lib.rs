@@ -3,11 +3,13 @@
 //! questions, in neutral words), the five capability traits that split it (`VcsReads`, `VcsWrites`,
 //! `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`) and its implementations, `GitVcs` and `GitVcsUnder` (the same
 //! `GitVcs` with each call under a `CallControl`), where `GitVcs`'s methods each make at most three git calls
-//! (counted for a call with no deadline and no handle; with either, `commit_index`, `fetch_ref`, `move_refs`,
-//! `push_refs`, `push_refs_atomic`, `put_on_branch` and `set_index` first make at most one bounded `rev-parse
-//! --absolute-git-dir --git-common-dir` for their lock paths (none when there is no lock path to read), `commit_index`
-//! also `symbolic-ref`, `push_refs` and `push_refs_atomic` also `config`, and `make_repository` on an existing
-//! repository the rev-parse alone) but `track_paths_with_kinds`,
+//! (every count here is for a call with no deadline and no handle; with either, `add_paths`, `choose_paths`,
+//! `commit_index`, `fetch_ref`, `fill_working_copy`, `make_empty_working_copy`, `move_refs`, `move_working_copy`,
+//! `pack_store`, `push_refs`, `push_refs_atomic`, `put_on_branch`, `record_nested_repository`, `set_index`,
+//! `stage_all` and `track_paths_with_kinds` make at most one bounded `rev-parse --absolute-git-dir --git-common-dir`
+//! more for their lock paths (none when there is no lock path to read) and `write_paths_from` up to two (before the
+//! fetch and before the restore), `commit_index` also `symbolic-ref`, `push_refs` and `push_refs_atomic` also
+//! `config`, and `make_repository` on an existing repository the rev-parse alone) but `track_paths_with_kinds`,
 //! which makes four (add, the folder's prefix, the listing, the index write: the write
 //! reads its paths from the top of the working copy, so it needs the prefix, and the listing takes no pathspec file),
 //! `move_refs`, which makes one transaction plus, only when git refuses it, one read per ref up to the first stale
@@ -36,9 +38,10 @@
 //! `remove_working_copy` one, and `fetch_ref`, `push_refs`, `push_refs_atomic` and `pack_store` one each, bounded but
 //! for the build id's two reads, `stored_contents`' read, `remote_refs`' network read, the network writes of
 //! `fetch_ref`, `push_refs` and `push_refs_atomic`, `pack_store`'s packing and the copies and writes, which have no
-//! time limit (among them `track_paths_with_kinds`' add, listing and index write, every run of `set_index` but its
-//! lock paths' rev-parse, and every run of `move_working_copy`, `write_paths_from`, `make_empty_working_copy`,
-//! `fill_working_copy`, `choose_paths`, `add_paths` and `remove_working_copy`, and the set-up and hook runs of
+//! time limit (among them `track_paths_with_kinds`' add, listing and index write, every run but the lock-path
+//! rev-parses of `set_index`, `move_working_copy`, `write_paths_from`, `make_empty_working_copy`,
+//! `fill_working_copy`, `choose_paths` and `add_paths`, `stage_all`'s add -A, `record_nested_repository`'s
+//! update-index, `make_repository`'s init, every run of `remove_working_copy`, and the set-up and hook runs of
 //! `commit_with_hooks`); its prefix read, the ref writes of
 //! `move_refs` and `put_on_branch`, `commit_tree`'s and `write_blob`'s object writes, `commit_with_hooks`' write-tree and commit-tree, every run of
 //! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded. The
@@ -279,6 +282,7 @@ mod revision_entry_get_kind;
 mod wait_bounded;
 mod wait_until_stopped;
 mod stop_failed_wait;
+mod stop_git;
 mod join_unless_stopped;
 mod git_group;
 mod git_stop;

@@ -18,8 +18,8 @@ const POLL: Duration = Duration::from_millis(20);
 
 /// The exit status of `child`, a git started in `group`, however long it runs. With no deadline or handle armed on
 /// this thread (`CallScope::armed`) it blocks in `wait`; otherwise it looks every `POLL` and, once `CallScope::check`
-/// finds the call stopped, stops git with its group (`git_stop`) and answers Unavailable. When the wait itself fails,
-/// git is stopped and the answer is `stop_failed_wait`'s Failed.
+/// finds the call stopped, stops git's group when it has one, else git alone (`git_stop`), and answers Unavailable.
+/// When the wait itself fails, git is stopped and the answer is `stop_failed_wait`'s Failed.
 pub(crate) fn wait_until_stopped(child: &mut Child, group: &GitGroup) -> Result<ExitStatus, VcsError> {
     if !CallScope::armed() {
         return child.wait().map_err(|_| stop_failed_wait(child, group));

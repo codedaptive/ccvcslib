@@ -1,5 +1,5 @@
-//! `git_stop`: how a stopped call stops its git and waits for it: with every process in the git's group when the git
-//! leads one, the git alone otherwise.
+//! `git_stop`: how a stopped call stops its git and waits for it: with every process in the git's group when it
+//! has one (the process group it leads on macOS and Linux, its job object on Windows), the git alone otherwise.
 //!
 //! Uses `unsafe` on macOS and Linux for libc's `kill`, since std can signal only its own child, and only with
 //! `SIGKILL`: a group, `SIGTERM` and the probe for a group's end need the call itself. Its ZITs are
