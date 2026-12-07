@@ -18,13 +18,14 @@ use std::process::{Child, ExitStatus};
 
 /// The exit status of `child`, the `git <args>` started in `cwd` holding `slot`. `limit` sets the wait: Bounded is
 /// `wait_bounded` with `git_limit_bounds`' stall and cap, Unlimited is `wait_until_stopped`, which waits until git
-/// exits. Both stop git with the slot's group (`git_stop`) once the call armed on this thread is stopped
-/// (`CallScope::check`). The bounds start here, after the slot or in-process place was taken, so a wait for either is
-/// never counted as a stall. `slot` stays held through the wait: an unarmed run frees it when the wait returns, an
-/// armed run after its readers end or its stop finishes (`git_run_joined`). A wait that fails answers
-/// `stop_failed_wait`'s Failed, with no exit status, only after the stop is tried (git's group when the call is armed,
-/// git itself killed and waited for when not), so the slot is not freed before then. Unavailable when the call
-/// is stopped, or (Bounded only) `wait_bounded` gives up on git after a stall or at its cap (it is then killed).
+/// exits. Both stop git (`git_stop`: its group when it has one, else git alone) once the call armed on this thread
+/// is stopped (`CallScope::check`). The bounds start here, after the slot or in-process place was taken, so a wait for
+/// either is never counted as a stall. `slot` stays held through the wait: an unarmed run frees it when the wait
+/// returns, an armed run after its readers end or its stop finishes (`git_run_joined`). A wait that fails answers
+/// `stop_failed_wait`'s Failed, with no exit status, only after the stop is tried (`stop_git`: git's group when the
+/// call is armed and git has one, git alone otherwise; git itself killed and waited for when not armed), so the
+/// slot is not freed before then. Unavailable when the call is stopped, or (Bounded only) `wait_bounded` gives up on
+/// git after a stall or at its cap (git is then stopped as a failed wait's is, `stop_git`).
 pub(crate) fn git_wait<S: AsRef<OsStr>>(
     child: &mut Child,
     slot: &GitSlot,

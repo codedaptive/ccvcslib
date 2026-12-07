@@ -8,8 +8,8 @@ use super::git_slot::GitSlot;
 use super::git_stop::git_stop;
 use std::process::Child;
 
-/// Stops `child` with its group and waits for it (`git_stop`), then drops `slot`, so the slot is given back once git
-/// has exited or been killed.
+/// Stops `child`, its group when it has one, else it alone, and waits for it (`git_stop`), then drops `slot`, so the
+/// slot is given back once git has exited or been killed.
 pub(crate) fn git_abandon(mut child: Child, slot: GitSlot) {
     git_stop(&mut child, &slot.group);
     drop(slot);

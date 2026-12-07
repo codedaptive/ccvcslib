@@ -6,23 +6,19 @@
 
 use super::call_scope::CallScope;
 use super::git_group::GitGroup;
-use super::git_stop::git_stop;
+use super::stop_git::stop_git;
 use super::VcsError;
 use std::process::Child;
 
 /// Stops `child`, a git started in `group` whose wait failed, and answers `VcsError::Failed` with no exit status:
-/// git's exit is unknown, so no exit code is made up for it. An armed call (`CallScope::armed`) stops git with its
-/// group (`git_stop`); an unarmed one kills git and waits for it, either result ignored. Says on stderr, labelled with
-/// this crate, that git's exit was not reported. A git killed here answers Failed and names no locks, and marks the
-/// armed call (`CallScope::note_failed_wait`) so the call keeps that Failed over a stop a check finds only after the
-/// call answered (`GitVcsUnder::run`); a stop recorded earlier in the call still answers Stopped.
+/// git's exit is unknown, so no exit code is made up for it. Git is stopped as `stop_git` stops it: for an armed call
+/// (`CallScope::armed`) its group when it has one, else git alone (`git_stop`); for an unarmed one git killed and
+/// waited for, either result ignored. Says on stderr, labelled with this crate, that git's exit was not reported. A git
+/// killed here answers Failed and names no locks, and marks the armed call (`CallScope::note_failed_wait`) so the call
+/// keeps that Failed over a stop a check finds only after the call answered (`GitVcsUnder::run`); a stop recorded
+/// earlier in the call still answers Stopped.
 pub(crate) fn stop_failed_wait(child: &mut Child, group: &GitGroup) -> VcsError {
-    if CallScope::armed() {
-        git_stop(child, group);
-    } else {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
+    stop_git(child, group);
     eprintln!("[ccvcslib] the system did not report the exit of git (pid {}); git was stopped.", child.id());
     CallScope::note_failed_wait();
     VcsError::Failed("the system did not report git's exit; git was stopped".into())

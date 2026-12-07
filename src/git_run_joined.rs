@@ -15,7 +15,7 @@ use std::process::Child;
 /// call with no deadline or handle armed (`CallScope::armed`) drops `slot` before `join`, since a process git started
 /// may hold a pipe for as long as it lives; an armed call keeps it until `join` ends or its stop finishes. When `join`
 /// answers None and the armed call is stopped (`CallScope::check`; a process git started still holds a pipe), the
-/// git's group is stopped (`git_stop`) before the slot is given back.
+/// git's group is stopped when it has one, else git alone (`git_stop`), before the slot is given back.
 pub(crate) fn git_run_joined<T>(
     child: &mut Child,
     slot: GitSlot,
