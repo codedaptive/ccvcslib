@@ -37,7 +37,9 @@ that matches `VcsError` exhaustively needs an arm for it. The process cap holds 
 
 - A git call given up on for being stuck or for running past its total limit (spec 1.7) is now stopped the way a
   stopped call is: a call with a deadline or cancel handle ends git with its whole process group, so no child git
-  started is left running; any other call kills git itself, as before. No signature changes.
+  started is left running, except that a git started under a hook (it inherits `CCVCSLIB_GIT_SLOT`) has no group of
+  its own, so its own stop ends that git alone, never its parent's group; a call with neither kills git itself, as
+  before. No signature changes.
 
 ### Changed in 0.6.1
 
