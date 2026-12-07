@@ -67,8 +67,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    A git is working when a thread of its process is running or ready to run (on Linux every task's state is read),
    or its cpu time (user plus kernel) grew since the last look; stuck means neither. On Windows only the cpu time is
    read (`GetProcessTimes`). Where neither can be read, git is never taken as stuck; only the total limit applies.
-   Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many bytes it reads is the
-   caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
+   A git given up on at either limit is stopped as a failed wait is (section 6, item 1), before its slot is freed:
+   for a call with a deadline or a cancel handle, with its group, as section 11 stops it; for a call with neither,
+   git itself, killed. Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many
+   bytes it reads is the caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
    for the repository `dir` is in, from any of its working copies. The exception is questions 48 and 60, which read
    no configuration: they run `git interpret-trailers` in an empty temporary folder, removed on every return, with
@@ -671,11 +673,13 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   with every process it started (its hooks and theirs): each git of a call with a deadline or a cancel handle runs in
   a group of its own (on macOS and Linux its own process group; on Windows a job object), and the stop goes to the
   whole group. A git started under a hook (it inherits the slot token, section 6) stays in its parent's group, so the
-  parent's stop reaches it; a git of a call with neither can never be stopped and starts as it always has. On macOS
-  and Linux the group is sent `SIGTERM` first, so git removes its own lock files (`index.lock`, a ref's `.lock`) as
-  it does on that signal, and is killed if any of it still runs one second later; on Windows the job is ended. The
-  call then stops reading the git's output and answers; a reader left waiting on a pipe that a process outside the
-  group still holds is left to end on its own and never delays the answer. Its slot is
+  parent's stop reaches it; it has no group of its own, so its own call's stop, give-up (section 1, rule 7) or failed
+  wait (section 6, item 1) stops that git alone, never its parent's group. A git of a call with neither can never be
+  stopped and starts as it always has. On macOS and Linux the group is sent `SIGTERM` first, so git removes its own
+  lock files (`index.lock`, a ref's `.lock`) as it does on that signal, and is killed if any of it still runs one
+  second later; on Windows the job is ended. The call then stops reading the git's output and answers; a reader left
+  waiting on a pipe that a process outside the group still holds is left to end on its own and never delays the
+  answer. Its slot is
   freed and the call's temporary files and indexes, with their lock files, are removed, as on every return. The answer
   is `Err(VcsError::Stopped { stop: Stop, locks_left: Vec<PathBuf> })`, a new variant, never `Unavailable` or
   `Failed`. The deadline and the handle are checked again when the call has its answer: a stop found then makes the
