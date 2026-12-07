@@ -18,7 +18,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
-| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13), atomic push, blobs and trees from bytes, signatures (14) | this file |
+| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13, macOS only since creator #888), atomic push, blobs and trees from bytes, signatures (14) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -740,15 +740,15 @@ The split, by question:
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
-## 13. Where the tests run (Bob, 2026-12-02)
+## 13. Where the tests run (Bob, 2026-12-03, creator #888)
 
-The whole suite (`cargo test --offline`, unit and integration) and the lint run on GitHub Actions
-(`.github/workflows/ci.yml`) on `macos-latest`, `windows-latest` and `ubuntu-latest`, at every push to `develop` and
-`main`. A tag is cut only after the run for the `develop` push it tags is green. The README carries the CI badge and
-names a system as tested only once that run has passed there at the tagged commit, and names the run; until then it
-says the system is not yet tested. gammaAI's Windows and WSL Ubuntu, when up, are an extra check, never a gate. A
-test that cannot hold on a system (a `\` in a file name on Windows, a link where links are off) is written
-for the systems it holds on, with the reason in the test, and the README says which.
+The whole suite (`cargo test --offline`, unit and integration) and the lint run on macOS, at the landing gate. A tag
+waits only on that. Windows and Linux are supported by design and not run: no Unix-only call goes in without its
+Windows form, and the rules above that name a system hold as written. No GitHub Actions run and no gammaAI run is made
+or waited on. The README names the tags that passed GitHub Actions on `macos-latest`, `windows-latest` and
+`ubuntu-latest` at the tag, and says later tags were not run on Windows or Linux. A test that cannot hold on a system
+(a `\` in a file name on Windows, a link where links are off) is written for the systems it holds on, with the reason
+in the test.
 
 ## 14. All-or-none push, blobs and trees from bytes, signatures (milestone 4; creator #555, 2026-12-02)
 

@@ -1,7 +1,5 @@
 # ccvcslib
 
-[![ci](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml/badge.svg)](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml)
-
 The Code Chi VCS library: one Rust library through which every Code Chi tool asks its questions of version control
 and makes its low-level changes to it. Git is the only system behind it today.
 
@@ -76,9 +74,11 @@ not fetch from the network on git 2.44 or later (older git may still fetch); `co
 The tests that run git make a throwaway repository in a temporary folder and remove it. `tensile.toml` declares the
 same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
 
-The whole suite and the lint run on GitHub Actions (`.github/workflows/ci.yml`) on macOS, Windows and Linux at every
-push to `develop` and `main`; the badge above shows the latest run. Each tag is cut only after the run at its commit
-passed on macOS, Windows and Linux: v0.6.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47108068721>),
+Each tag is cut after the whole suite and the lint pass on macOS. Windows and Linux are supported by design: no
+Unix-only call without its Windows form. The suite is not run there, so tags after v0.6.1 were not run on Windows or
+Linux. From v0.5.0 to v0.6.1, each tag also passed the suite on macOS, Windows and Linux on GitHub Actions, in the run at its commit:
+v0.6.1 (<https://github.com/codedaptive/ccvcslib/actions/runs/47156439335>),
+v0.6.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47108068721>),
 v0.5.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47070043380>).
 
 The ssh signing tests need `ssh-keygen`; on a system without it they return early.
