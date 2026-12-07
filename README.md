@@ -28,7 +28,6 @@ code holds paths, revision ids and enums, and never sees a command line or a lin
 git library. The repository stays an ordinary git repository, and every other git tool keeps working on it.
 
 [![release](https://img.shields.io/github/v/tag/codedaptive/ccvcslib?label=release&color=success)](https://github.com/codedaptive/ccvcslib/tags)
-[![ci](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml/badge.svg)](https://github.com/codedaptive/ccvcslib/actions/workflows/ci.yml)
 ![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)
 ![license](https://img.shields.io/badge/license-MIT-success)
 
@@ -83,14 +82,15 @@ Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.1" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.2" }
 ```
 
-**Platforms.** ccvcslib builds on macOS, Linux and Windows, and its whole test suite and lint pass on all three at
-the commit v0.6.1 tags
-([run 47156439335](https://github.com/codedaptive/ccvcslib/actions/runs/47156439335)); the same checks run on
-GitHub Actions at every push. A few tests do not run on Windows because Windows cannot hold what they make, such as
-a file name with a `*` or `\` in it; each says why in the test.
+**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each
+tag is cut after the whole test suite and the lint pass on macOS; the suite is not run on Windows or Linux, so tags
+after v0.6.1 were not run there. Up to v0.6.1, each tag also passed the suite on all three systems on GitHub Actions
+([run 47156439335](https://github.com/codedaptive/ccvcslib/actions/runs/47156439335) for v0.6.1). A few tests do not
+run on Windows because Windows cannot hold what they make, such as a file name with a `*` or `\` in it; each says why
+in the test.
 
 ### Quick start
 
@@ -327,7 +327,6 @@ git.
 | `tests/` | Integration tests that run real git in temporary repositories |
 | `examples/` | `quick_start.rs`, `what_changed.rs`, `refusals.rs`, `guarded_move.rs`: the programs shown above |
 | `docs/` | [`docs/README.md`](docs/README.md), the documentation index; the third-party licences; this page's pictures |
-| `.github/workflows/ci.yml` | The whole suite and the lint on macOS, Windows and Linux at every push |
 | `scripts/check-public.sh` | A release check: no private names, paths or secrets in the tree |
 
 To run the tests:

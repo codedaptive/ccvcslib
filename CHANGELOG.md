@@ -2,6 +2,17 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.2 — 2026-12-07
+
+**A git call given up on is stopped like a failed wait.**
+
+What changes:
+
+- A git call given up on for being stuck or past its total limit is now stopped like a failed wait: a call with a
+  deadline or cancel handle ends git with its whole process group (a hook-started git is stopped alone); other calls
+  kill git as before.
+- No signature changes.
+
 ## 0.6.1 — 2026-12-03
 
 **`set_index` and `commit_with_hooks` leave a partial copy's files alone.**

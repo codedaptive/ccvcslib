@@ -1,3 +1,5 @@
+// Uses `unsafe` for libc's `waitpid`, to reap a child outside std so std's own wait fails, and `kill`, to probe a
+// process and to kill a test's process group, which std cannot signal.
 #[cfg(unix)]
 use crate::call_scope::CallScope;
 use crate::git_group::GitGroup;
@@ -74,6 +76,66 @@ fn a_child_that_makes_no_progress_is_killed_after_the_stall_bound() {
     );
 }
 
+// Unix process groups and pid probes are used here; Windows instead ends a job object.
+#[cfg(unix)]
+#[test]
+fn an_armed_give_up_stops_the_group() {
+    use crate::test_temp_dir::TempDir;
+    use std::{fs, thread};
+
+    struct GroupCleanup(libc::pid_t);
+    impl Drop for GroupCleanup {
+        fn drop(&mut self) {
+            // SAFETY: this group was created for this test; the negative pid targets only that group.
+            unsafe { libc::kill(-self.0, libc::SIGKILL) };
+        }
+    }
+
+    let control = CallControl::default().deadline(Duration::from_secs(3600));
+    let _scope = CallScope::enter(&control);
+    let tmp = TempDir::new("wait-bounded-group");
+    let pidfile = tmp.join("child.pid");
+    let quoted = pidfile.to_str().unwrap().replace('\'', "'\\''");
+    let mut cmd = Command::new("sh");
+    cmd.arg("-c")
+        .arg(format!("sleep 30 & echo $! > '{quoted}'; wait"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut group = GitGroup::new(true);
+    group.start(&mut cmd);
+    let mut child = cmd.spawn().unwrap();
+    let _cleanup = GroupCleanup(libc::pid_t::try_from(child.id()).unwrap());
+    group.join(&child);
+
+    let until = Instant::now() + Duration::from_secs(10);
+    let grandchild = loop {
+        if let Ok(contents) = fs::read_to_string(&pidfile) {
+            if let Ok(pid) = contents.trim().parse::<libc::pid_t>() {
+                break pid;
+            }
+        }
+        assert!(Instant::now() < until, "shell did not write its child's pid");
+        thread::sleep(Duration::from_millis(20));
+    };
+    // SAFETY: signal zero probes the pid of the process just started by the shell.
+    assert_eq!(unsafe { libc::kill(grandchild, 0) }, 0, "sleep {grandchild} was not running");
+    let status = wait_bounded(&mut child, &group, Duration::from_millis(200), Duration::from_secs(60));
+    assert_eq!(status, Err(VcsError::Unavailable));
+
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        // SAFETY: signal zero only probes the pid created by this test.
+        if unsafe { libc::kill(grandchild, 0) } == -1
+            && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+        {
+            break;
+        }
+        assert!(Instant::now() < until, "sleep {grandchild} still exists");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[test]
 fn the_cap_ends_a_child_that_never_stops_working() {
     let mut child = spinning_child(30_000);
@@ -110,6 +172,7 @@ fn a_failed_wait_answers_failed_with_no_exit_code() {
     let mut child = Command::new("true").spawn().unwrap();
     let mut status = 0;
     // Reap the child outside std so its subsequent wait reports ECHILD.
+    // SAFETY: the pid is this test's own unreaped child and status is a valid pointer for waitpid to write.
     assert_eq!(unsafe { libc::waitpid(child.id() as i32, &mut status, 0) }, child.id() as i32);
     let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(60), Duration::from_secs(60));
     assert!(matches!(status, Err(VcsError::Failed(VcsFailure { exit_status: None, .. }))), "{status:?}");

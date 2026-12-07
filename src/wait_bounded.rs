@@ -8,6 +8,7 @@ use super::git_group::GitGroup;
 use super::git_stop::git_stop;
 use super::read_child_activity;
 use super::stop_failed_wait::stop_failed_wait;
+use super::stop_git::stop_git;
 use super::VcsError;
 use std::process::{Child, ExitStatus};
 use std::time::{Duration, Instant};
@@ -15,9 +16,11 @@ use std::time::{Duration, Instant};
 /// How often a running child is checked for exit. Short against the usual few milliseconds of `rev-parse`.
 const POLL: Duration = Duration::from_millis(2);
 
-/// The exit status of `child`, a git started in `group`, or Unavailable when it is given up on (it is then killed and
-/// reaped): when it has been stuck for `stall`, or has run for `cap` in all. Each look also asks `CallScope::check`
-/// whether the call is stopped; when it is, git is stopped with its group (`git_stop`) and the answer is Unavailable.
+/// The exit status of `child`, a git started in `group`, or Unavailable when it is given up on: when it has been stuck
+/// for `stall`, or has run for `cap` in all. A git given up on is stopped as a failed wait stops it (`stop_git`): for
+/// an armed call (`CallScope::armed`) its group when it has one, else git alone (`git_stop`); for an unarmed one git
+/// alone killed and reaped. Each look also asks `CallScope::check` whether the call is stopped; when it is, `git_stop`
+/// stops git (its group when it has one, else git alone), and the answer is Unavailable.
 /// When the wait itself fails, git is stopped and the answer is `stop_failed_wait`'s Failed.
 ///
 /// Stuck means waiting on something: no thread running or ready to run, and no CPU used since the last look
@@ -59,8 +62,7 @@ pub(crate) fn wait_bounded(
             }
             Err(_) => return Err(stop_failed_wait(child, group)),
         }
-        let _ = child.kill();
-        let _ = child.wait();
+        stop_git(child, group);
         return Err(VcsError::Unavailable);
     }
 }
