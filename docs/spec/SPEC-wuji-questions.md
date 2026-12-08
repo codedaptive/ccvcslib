@@ -953,9 +953,14 @@ Asked by Mortar (#26873, #26736, #26828) and Jin (#26490), through Ccvcslib-Orc 
   Whole means both: no entry skip-worktree and sparse checkout off. A copy already whole is left as it is (`Ok`); a
   copy with sparse checkout on and no entry skip-worktree has sparse checkout turned off. A copy with no index file yet, as question 64 leaves one, is filled
   whole (every file of its checked-out revision written and the index set to it, as question 65 does) and then
-  turned off. Calling it again after a run that was stopped finishes the work. No time limit (section 5, rule 3).
+  turned off. That fill writes through a private index (a temporary file in the working copy's own git dir, given
+  as `GIT_INDEX_FILE`, removed on every return) and puts it in place as the index, under `index.lock`, only once
+  every file is written; so a run stopped during the fill leaves no index, and the next call takes this path again.
+  Calling it again after a run that was stopped finishes the work. No time limit (section 5, rule 3).
   Locks, named by a stopped call (section 11): `<git dir>/index.lock`, `config.lock` in the common dir and
-  `config.worktree.lock` in the working copy's own git dir. Tests (ZITs): a cone copy (the left-out files
+  `config.worktree.lock` in the working copy's own git dir; a stop during the private fill names none, as none is
+  held then (a temporary index a killed run leaves is not the index, and the next call does not read it).
+  Tests (ZITs): a no-index copy stopped after the fill's `read-tree`, then called again (every file written); a cone copy (the left-out files
   written; `is_sparse`, question 79, false after); a no-cone copy; a local edit, a deleted file and an untracked
   file each kept; a copy already whole (unchanged); a copy just made by question 64 (filled whole); a linked
   worktree (only it changes); a second call after the first (no change).

@@ -40,8 +40,9 @@ that matches `VcsError` exhaustively needs an arm for it. The process cap holds 
   rule 7).
 - New `VcsWorkingCopies` question `sparse_off` (85): makes a working copy whole, as `git sparse-checkout disable`
   does, keeping local edits, deleted files and untracked files; a copy already whole is unchanged, a copy with no
-  index yet is filled whole, and a call after a stopped run finishes it. No time limit; a stopped call names
-  `index.lock`.
+  index yet is filled whole, and a call after a stopped run finishes it. No time limit. A call stopped while
+  turning sparse checkout off names `index.lock`, `config.lock` and `config.worktree.lock`; one stopped while filling
+  a copy with no index (through a private index) names none, and the repeat finishes the fill.
 - `fill_working_copy` (65) now leaves the index's stat data fresh, so no tracked file shows as changed to
   `git status` or `git diff-files` without a refresh.
 - `folder_ignored_files` (83) skips any entry named `.jj`, file or folder, at any depth, whatever the `.gitignore`
