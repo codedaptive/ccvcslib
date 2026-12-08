@@ -116,6 +116,31 @@ fn sparse_off_fills_a_copy_without_an_index() {
 }
 
 #[test]
+fn sparse_off_fills_a_copy_without_an_index_from_a_relative_dir() {
+    let tmp = TempDir::new("sparse-off-relative-no-index");
+    let repo = fixture(&tmp).canonicalize().unwrap();
+    for path in ["README.md", "src/deep/sub/leaf.ts", "d/file", "d/deleted", "e/file"] {
+        fs::remove_file(repo.join(path)).unwrap();
+    }
+    fs::remove_file(repo.join(".git/index")).unwrap();
+
+    let cwd = std::env::current_dir().unwrap().canonicalize().unwrap();
+    let common = cwd.components().zip(repo.components()).take_while(|(a, b)| a == b).count();
+    let mut relative = PathBuf::new();
+    for _ in common..cwd.components().count() {
+        relative.push("..");
+    }
+    for component in repo.components().skip(common) {
+        relative.push(component.as_os_str());
+    }
+    assert!(relative.is_relative());
+    assert_eq!(GitVcs::default().sparse_off(&relative), Ok(()));
+    assert_files(&repo);
+    git(&repo, &["diff-index", "--cached", "--quiet", "HEAD"]);
+    assert_off(&repo);
+}
+
+#[test]
 fn sparse_off_changes_only_the_linked_copy() {
     let tmp = TempDir::new("sparse-off-linked");
     let repo = fixture(&tmp);

@@ -8,7 +8,7 @@
 //! `pack_store`, `push_refs`, `push_refs_atomic`, `put_on_branch`, `record_nested_repository`, `set_index`,
 //! `stage_all` and `track_paths_with_kinds` make at most one bounded `rev-parse --absolute-git-dir --git-common-dir`
 //! more for their lock paths (none when there is no lock path to read), `write_paths_from` up to two (before the
-//! fetch and before the restore) and `sparse_off` up to two (its own, and `fill_working_copy`'s with no index file),
+//! fetch and before the restore) and `sparse_off` one (its own; its private-index fill reads none),
 //! `commit_index` also `symbolic-ref`, `push_refs` and `push_refs_atomic` also
 //! `config`, and `make_repository` on an existing repository the rev-parse alone) but `track_paths_with_kinds`,
 //! which makes four (add, the folder's prefix, the listing, the index write: the write
@@ -37,16 +37,19 @@
 //! `fill_working_copy` two (read-tree --reset, checkout-index), `choose_paths` up to three (sparse-checkout set,
 //! rev-parse --git-path index, and read-tree -m -u only with no index file), `add_paths` one,
 //! `remove_working_copy` one, `sparse_off` two to four (rev-parse --git-path index; with no index file
-//! `fill_working_copy`'s two, then sparse-checkout disable; with one, the config read, `is_sparse`'s ls-files only
-//! when the index file cannot answer, then sparse-checkout disable unless the copy is whole), and `fetch_ref`,
+//! a fill through a private index, read-tree --reset and checkout-index, then sparse-checkout disable; with one,
+//! the config read, `is_sparse`'s ls-files only when the index file cannot answer, then sparse-checkout disable
+//! unless the copy is whole), and `fetch_ref`,
 //! `push_refs`, `push_refs_atomic` and `pack_store` one each, bounded but
 //! for the build id's two reads, `stored_contents`' read, `remote_refs`' network read, the network writes of
 //! `fetch_ref`, `push_refs` and `push_refs_atomic`, `pack_store`'s packing and the copies and writes, which have no
 //! time limit (among them `track_paths_with_kinds`' add, listing and index write, every run but the lock-path
 //! rev-parses of `set_index`, `move_working_copy`, `write_paths_from`, `make_empty_working_copy`,
-//! `fill_working_copy`, `choose_paths`, `add_paths` and `sparse_off`, `stage_all`'s add -A, `record_nested_repository`'s
+//! `fill_working_copy`, `choose_paths` and `add_paths`, `sparse_off`'s fill and disable, `stage_all`'s add -A,
+//! `record_nested_repository`'s
 //! update-index, `make_repository`'s init, every run of `remove_working_copy`, and the set-up and hook runs of
-//! `commit_with_hooks`); its prefix read, `sparse_off`'s ls-files, the ref writes of
+//! `commit_with_hooks`); its prefix read, `sparse_off`'s rev-parse --git-path index, config read and ls-files, the
+//! ref writes of
 //! `move_refs` and `put_on_branch`, `commit_tree`'s and `write_blob`'s object writes, `commit_with_hooks`' write-tree and commit-tree, every run of
 //! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded; of these bounded runs, the index
 //! writers (`read-tree`, `update-index`, `write-tree`) are never taken as stuck, only stopped at the
@@ -429,6 +432,7 @@ mod git_make_empty_working_copy;
 mod git_choose_paths;
 mod git_add_paths;
 mod git_remove_working_copy;
+mod git_fill_through_own_index;
 mod git_sparse_off;
 mod refspec_side_check;
 mod fetch_outcome;
@@ -446,6 +450,7 @@ mod git_push_refs;
 mod push_tracking_refs;
 mod ref_lock_paths;
 mod git_run_lock_paths;
+mod git_run_lock_paths_full;
 mod git_pack_store;
 pub use added_lines::AddedLines;
 pub use call_control::CallControl;
