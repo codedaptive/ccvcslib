@@ -433,6 +433,10 @@ mod git_choose_paths;
 mod git_add_paths;
 mod git_remove_working_copy;
 mod git_fill_through_own_index;
+mod index_env_pairs;
+mod private_index;
+mod private_index_drop;
+mod with_lock_suffix;
 mod git_sparse_off;
 mod refspec_side_check;
 mod fetch_outcome;
@@ -917,6 +921,10 @@ mod git_push_refs_tests;
 mod push_tracking_refs_tests;
 #[cfg(test)]
 mod ref_lock_paths_tests;
+#[cfg(test)]
+mod index_env_pairs_tests;
+#[cfg(test)]
+mod with_lock_suffix_tests;
 #[cfg(test)]
 #[path = "git_run_tests.rs"]
 mod git_run_integration;

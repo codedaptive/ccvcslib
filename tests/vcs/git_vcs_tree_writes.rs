@@ -31,7 +31,6 @@ fn tree_of_entries_kinds_and_paths() {
     let vcs = GitVcs::default();
     let blob = vcs.write_blob(&repo, b"target text").unwrap();
     let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    let mut failed = Vec::new();
     for (path, kind, id, mode, object_type) in [
         ("file", RevisionEntryKind::File, &blob, "100644", "blob"),
         ("executable", RevisionEntryKind::ExecutableFile, &blob, "100755", "blob"),
@@ -40,14 +39,12 @@ fn tree_of_entries_kinds_and_paths() {
         ("-x", RevisionEntryKind::File, &blob, "100644", "blob"),
         ("one/two/leaf", RevisionEntryKind::File, &blob, "100644", "blob"),
     ] {
-        let row = std::panic::catch_unwind(|| {
-            let tree = vcs.tree_of_entries(&repo, &[TreeEntryAt { path: path.into(), kind, id: id.clone() }]).unwrap();
-            assert_eq!(git_out(&repo, &["ls-tree", "-r", &tree.0]), format!("{mode} {object_type} {}\t{path}", id.0), "{path}");
-            assert_index_unchanged(&repo, index.clone());
-        });
-        if row.is_err() { failed.push(path); }
+        let tree = vcs
+            .tree_of_entries(&repo, &[TreeEntryAt { path: path.into(), kind, id: id.clone() }])
+            .unwrap_or_else(|e| panic!("{path}: {e:?}"));
+        assert_eq!(git_out(&repo, &["ls-tree", "-r", &tree.0]), format!("{mode} {object_type} {}\t{path}", id.0), "{path}");
+        assert_index_unchanged(&repo, index.clone());
     }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 #[test]
@@ -67,7 +64,6 @@ fn tree_of_entries_refuses_unusable_entries() {
     let blob = vcs.write_blob(&repo, b"valid blob").unwrap();
     let entry = |path: &str| TreeEntryAt { path: path.into(), kind: RevisionEntryKind::File, id: blob.clone() };
     let index = stale_file_and_index_snapshot(&repo);
-    let mut failed = Vec::new();
     for (label, entries) in [
         ("empty", vec![entry("")]),
         ("nul", vec![entry("a\0b")]),
@@ -84,16 +80,12 @@ fn tree_of_entries_refuses_unusable_entries() {
         ("parent first", vec![entry("a"), entry("a/b")]),
         ("child first", vec![entry("a/b"), entry("a")]),
     ] {
-        let row = std::panic::catch_unwind(|| {
-            let answer = vcs.tree_of_entries(&repo, &entries);
-            // An id that is not a full id is section 1 rule 3's bare refusal; every other row is an unusable entry.
-            let expected = if label.ends_with(" id") { "not a revision id" } else { "not a usable entry: " };
-            assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.message.starts_with(expected) && failure.exit_status.is_none()), "{label}: {answer:?}");
-            assert_index_unchanged(&repo, index.clone());
-        });
-        if row.is_err() { failed.push(label); }
+        let answer = vcs.tree_of_entries(&repo, &entries);
+        // An id that is not a full id is section 1 rule 3's bare refusal; every other row is an unusable entry.
+        let expected = if label.ends_with(" id") { "not a revision id" } else { "not a usable entry: " };
+        assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.message.starts_with(expected) && failure.exit_status.is_none()), "{label}: {answer:?}");
+        assert_index_unchanged(&repo, index.clone());
     }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 #[test]
@@ -282,44 +274,41 @@ fn files_as_tree_excludes_folders_and_exact_paths_while_adding() {
 
 #[test]
 fn files_as_tree_excludes_literal_metacharacters() {
-    let mut failed = Vec::new();
     for (literal, near) in [
         ("a*b", "axb"), ("f?", "fa"), ("b[1]", "b1"), ("big]", "big"), ("!x", "x"), ("x", "y"),
         #[cfg(unix)]
         ("w\\z", "wz"),
     ] {
         for folder in [false, true] {
-            let row = std::panic::catch_unwind(|| {
-                let tmp = TempDir::new("files-tree-literal");
-                let repo = init_repo(&tmp.join("repo"));
-                let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-                let path = |name: &str| if folder { format!("{name}/f") } else { name.to_owned() };
-                for name in [near, literal] {
-                    if cfg!(windows) && name.contains(['*', '?']) { continue; }
-                    let file = repo.join(path(name));
-                    fs::create_dir_all(file.parent().unwrap()).unwrap();
-                    fs::write(file, "new").unwrap();
-                    if folder && name == literal {
-                        let nested = repo.join("c").join(path(name));
-                        fs::create_dir_all(nested.parent().unwrap()).unwrap();
-                        fs::write(nested, "new").unwrap();
-                    }
+            let tmp = TempDir::new("files-tree-literal");
+            let repo = init_repo(&tmp.join("repo"));
+            let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+            let path = |name: &str| if folder { format!("{name}/f") } else { name.to_owned() };
+            for name in [near, literal] {
+                if cfg!(windows) && name.contains(['*', '?']) { continue; }
+                let file = repo.join(path(name));
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::write(file, "new").unwrap();
+                if folder && name == literal {
+                    let nested = repo.join("c").join(path(name));
+                    fs::create_dir_all(nested.parent().unwrap()).unwrap();
+                    fs::write(nested, "new").unwrap();
                 }
-                let exclude = if folder { Exclude::Folder(literal.into()) } else { Exclude::Path(literal.into()) };
-                let tree = GitVcs::default().files_as_tree(&repo, &base, &[exclude]).unwrap();
-                let names = git_out(&repo, &["ls-tree", "-rz", "--name-only", &tree.0]);
-                assert!(names.split('\0').any(|name| name == path(near)), "{literal:?} folder={folder}: near miss");
-                if !cfg!(windows) || !literal.contains(['*', '?']) {
-                    assert!(!names.split('\0').any(|name| name == path(literal)), "{literal:?} folder={folder}: excluded path");
-                    if folder {
-                        assert!(!names.split('\0').any(|name| name == format!("c/{}", path(literal))), "{literal:?}: nested folder");
-                    }
+            }
+            let exclude = if folder { Exclude::Folder(literal.into()) } else { Exclude::Path(literal.into()) };
+            let tree = GitVcs::default()
+                .files_as_tree(&repo, &base, &[exclude])
+                .unwrap_or_else(|e| panic!("{literal:?} folder={folder}: {e:?}"));
+            let names = git_out(&repo, &["ls-tree", "-rz", "--name-only", &tree.0]);
+            assert!(names.split('\0').any(|name| name == path(near)), "{literal:?} folder={folder}: near miss");
+            if !cfg!(windows) || !literal.contains(['*', '?']) {
+                assert!(!names.split('\0').any(|name| name == path(literal)), "{literal:?} folder={folder}: excluded path");
+                if folder {
+                    assert!(!names.split('\0').any(|name| name == format!("c/{}", path(literal))), "{literal:?} folder={folder}: nested folder");
                 }
-            });
-            if row.is_err() { failed.push((literal, folder)); }
+            }
         }
     }
-    assert!(failed.is_empty(), "failed rows (literal, folder): {failed:?}");
 }
 
 #[cfg(windows)]
@@ -330,16 +319,11 @@ fn files_as_tree_refuses_backslash_excludes_before_writing() {
     let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
     fs::write(repo.join("new"), "unwritten object").unwrap();
     let objects = git_out(&repo, &["count-objects", "-v"]);
-    let mut failed = Vec::new();
     for exclude in [Exclude::Folder("w\\z".into()), Exclude::Path("w\\z".into())] {
-        let row = std::panic::catch_unwind(|| {
-            let answer = GitVcs::default().files_as_tree(&repo, &base, std::slice::from_ref(&exclude));
-            assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.message.starts_with("not a usable exclude: ")), "{exclude:?}: {answer:?}");
-            assert_eq!(git_out(&repo, &["count-objects", "-v"]), objects, "{exclude:?}");
-        });
-        if row.is_err() { failed.push(exclude); }
+        let answer = GitVcs::default().files_as_tree(&repo, &base, std::slice::from_ref(&exclude));
+        assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.message.starts_with("not a usable exclude: ")), "{exclude:?}: {answer:?}");
+        assert_eq!(git_out(&repo, &["count-objects", "-v"]), objects, "{exclude:?}: objects written");
     }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 #[test]
@@ -538,23 +522,17 @@ fn tree_with_paths_adds_and_removes_a_leading_dash_path() {
     let without = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
     fs::write(repo.join("-x"), "dash contents\n").unwrap();
     let with = Revision(commit_all(&repo, "with dash path"));
-    let mut failed = Vec::new();
     for (label, base, from, expected) in [
         ("add", &without, &with, "-x"),
         ("remove", &with, &without, ""),
     ] {
-        let row = std::panic::catch_unwind(|| {
-            let answer = GitVcs::default().tree_with_paths(&repo, base, from, &["-x".into()]);
-            assert!(matches!(answer, Ok(TreeWithPathsOutcome::Tree(_))), "{label}: {answer:?}");
-            let Ok(TreeWithPathsOutcome::Tree(tree)) = answer else { unreachable!() };
-            assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0, "--", "-x"]), expected, "{label}");
-            if label == "add" {
-                assert_eq!(git_out(&repo, &["show", &format!("{}:-x", tree.0)]), "dash contents");
-            }
-        });
-        if row.is_err() { failed.push(label); }
+        let answer = GitVcs::default().tree_with_paths(&repo, base, from, &["-x".into()]);
+        let Ok(TreeWithPathsOutcome::Tree(tree)) = answer else { panic!("{label}: {answer:?}") };
+        assert_eq!(git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0, "--", "-x"]), expected, "{label}");
+        if label == "add" {
+            assert_eq!(git_out(&repo, &["show", &format!("{}:-x", tree.0)]), "dash contents", "{label}: contents");
+        }
     }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 #[test]

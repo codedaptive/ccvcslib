@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 /// `git_run_lock_paths_full` without config.worktree: the index's lock when `index`, each ref of `refs` and
 /// packed-refs, shallow when `shallow` and config when `config`, with no git run when the call is unarmed or nothing
-/// is asked.
+/// is asked. It stays for its callers, which never take config.worktree's lock; `git_run_lock_paths_full` is the
+/// full form, config.worktree's lock included.
 pub(crate) fn git_run_lock_paths(
     policy: GitEnvPolicy,
     dir: &Path,
