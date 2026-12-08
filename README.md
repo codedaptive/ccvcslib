@@ -13,7 +13,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.2" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.3" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -32,6 +32,19 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.3
+
+- Four new `VcsReads` questions (spec section 15), additive, so no signature changes: `is_sparse` (question 79),
+  whether a working copy leaves any tracked path out of its working tree, read from the index file with no git run
+  where it can be; `tracks_path` (80), whether the index tracks a path or anything under it as a folder, in one
+  literal pathspec read; `ignore_rule_files_by_role` (81), the ignore-rule files in reading order as
+  `IgnoreRuleFile`s with their roles (`IgnoreRole::WorkingCopyExclude`, `RepositoryExclude`, `ExcludesFile`;
+  `ignore_rule_files` is unchanged), naming the common repository's
+  `info/exclude` that git applies in a linked worktree; `worktree_link` (82), what a working copy's own `.git` entry
+  says (`WorktreeLink::Absent`, `Folder`, `Linked { admin, common }` or `Unknown`), from files only, so it answers
+  for a half-removed worktree where git fails. A type that implements `VcsReads` itself gets them as `Unavailable`. New public types:
+  `IgnoreRuleFile`, `IgnoreRole`, `WorktreeLink`.
 
 ### Changed in 0.6.2
 
