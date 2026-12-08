@@ -2,6 +2,25 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.3 — 2026-12-07
+
+**Four new questions on `VcsReads`.**
+
+What changes:
+
+- `is_sparse`: whether a working copy leaves any tracked path out of its working tree, read from the index file with
+  no git run where it can be.
+- `tracks_path`: whether the index tracks a path, or anything under it as a folder, in one literal pathspec read.
+- `ignore_rule_files_by_role`: the ignore-rule files in reading order as `IgnoreRuleFile`s with their roles
+  (`IgnoreRole::WorkingCopyExclude`, `RepositoryExclude`, `ExcludesFile`), naming the common repository's
+  `info/exclude` that git applies in a linked worktree. `ignore_rule_files` is unchanged.
+- `worktree_link`: what a working copy's own `.git` entry says (`WorktreeLink::Absent`, `Folder`,
+  `Linked { admin, common }` or `Unknown`), from files only, so it answers for a half-removed worktree where git
+  fails.
+- New public types: `IgnoreRuleFile`, `IgnoreRole`, `WorktreeLink`. A type that implements `VcsReads` itself gets the
+  new questions as `Unavailable`.
+- Additive: no signature changes.
+
 ## 0.6.2 — 2026-12-07
 
 **A git call given up on is stopped like a failed wait.**

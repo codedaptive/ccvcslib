@@ -4,13 +4,13 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 53 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 57 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
 use super::{CheckedOut, CommitDetails, RefValue, SeriesRange, WorkingCopyChanges, IndexEntry, Listing};
 use super::{SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError, WorkingCopyFiles, SystemVersion};
-use super::CommitSignature;
+use super::{CommitSignature, IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
@@ -459,6 +459,46 @@ pub trait VcsReads {
     fn commit_signature(&self, _dir: &Path, _commit: &Revision) -> Result<CommitSignature, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 79. Whether `dir`'s working copy leaves any tracked path out of its working tree: true when its index holds an
+    /// entry marked skip-worktree (a sparse index's folder entries included), false otherwise, and false when there is
+    /// no index file. This is what a sparse checkout leaves behind; the sparse-checkout setting and patterns file are
+    /// not read, since both outlive turning sparse checkout off. When `dir` has its own `.git` (a folder, or a pointer
+    /// file followed as question 5 follows it), its index file is read directly and nothing runs; an index the reader
+    /// does not handle, and a `dir` with no `.git` of its own, are answered by one read of the system's instead.
+    /// Bounded. A system that cannot answer keeps this default, Unavailable.
+    fn is_sparse(&self, _dir: &Path) -> Result<bool, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 80. Whether `dir`'s index tracks `path`, a `/`-separated path from `dir`: true when it holds `path` itself or
+    /// any path under it as a folder, whole parts only (`a` matches `a` and `a/b`, never `ab`), entries left out of the
+    /// working tree included. An empty path, an absolute one, or one with an empty, `.` or `..` part is Failed("not a
+    /// usable path: ...") before anything runs; a path starting with `-` is taken as it is. A read that runs bounded. A
+    /// system that cannot answer keeps this default, Unavailable.
+    fn tracks_path(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 81. The ignore-rule files for `dir`'s working copy, in reading order, each with its role: a linked worktree's
+    /// own exclude file, which the system does not read; the exclude file of the common dir, the one it reads (for a
+    /// working copy whose `.git` is a folder, its one exclude entry); then the user's excludes file, read as question
+    /// 5 reads it. The common dir is resolved from the files, `.` and `..` removed by name. Paths are given whether or
+    /// not the files exist; with no `.git` of its own, `dir` gets only the excludes file. A failure to read the
+    /// configuration is an Err only when no exclude entry is given. Question 5's `ignore_rule_files` is unchanged.
+    /// Bounded. A system that cannot answer keeps this default, Unavailable.
+    fn ignore_rule_files_by_role(&self, _dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 82. What `dir`'s own `.git` entry says, read from files only, so it answers where the system fails, as in a
+    /// half-removed worktree: absent (its own metadata, links not followed, reports it missing), a folder (a link to
+    /// one included), linked (a file whose first line is `gitdir: ` and a target, with the admin folder and the
+    /// common dir its `commondir` names, each resolved by name, neither checked to exist), or unknown (present but
+    /// none of these). A system that cannot answer keeps this default, Unavailable.
+    fn worktree_link(&self, _dir: &Path) -> Result<WorktreeLink, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -630,5 +670,17 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn commit_signature(&self, dir: &Path, commit: &Revision) -> Result<CommitSignature, VcsError> {
         Vcs::commit_signature(self, dir, commit)
+    }
+    fn is_sparse(&self, dir: &Path) -> Result<bool, VcsError> {
+        Vcs::is_sparse(self, dir)
+    }
+    fn tracks_path(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
+        Vcs::tracks_path(self, dir, path)
+    }
+    fn ignore_rule_files_by_role(&self, dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
+        Vcs::ignore_rule_files_by_role(self, dir)
+    }
+    fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
+        Vcs::worktree_link(self, dir)
     }
 }

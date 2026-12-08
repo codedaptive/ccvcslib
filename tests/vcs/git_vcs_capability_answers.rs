@@ -169,6 +169,10 @@ fn reads_answers() {
         system_version(),
         index_entries(),
         commit_signature(&id),
+        is_sparse(),
+        tracks_path("README.md"),
+        ignore_rule_files_by_role(),
+        worktree_link(),
     );
     assert_read_answers!(vcs, under, repo.join("src").as_path();
         tracked_changes(),

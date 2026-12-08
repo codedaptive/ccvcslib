@@ -3,7 +3,7 @@
 //! tree entries, hooks folders, message trailers, disk usage, listing sizes, ref writes, object writes, tree writes,
 //! working-copy writes, remote writes and packing, commit signatures, the git-process cap and the system's version.
 //! Every capability trait's methods are answered by GitVcs, not the trait default.
-//! Stored-object reads ignore replace refs.
+//! Stored-object reads ignore replace refs; sparse indexes, tracked paths, ignore roles and worktree links are covered.
 //! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
 
 mod git_fixture;
@@ -16,7 +16,9 @@ mod git_vcs_commit_writes;
 mod git_vcs_file_at_revision;
 mod git_vcs_file_bytes;
 mod git_vcs_history;
+mod git_vcs_ignore_rule_files_by_role;
 mod git_vcs_index_entries;
+mod git_vcs_is_sparse;
 mod git_vcs_listing;
 mod git_vcs_object_writes;
 mod git_vcs_process_cap;
@@ -31,6 +33,7 @@ mod git_vcs_runner_writes;
 mod git_vcs_skip_worktree;
 mod git_vcs_stored_objects;
 mod git_vcs_tracked_entries;
+mod git_vcs_tracks_path;
 mod git_vcs_tree_and_misc_reads;
 mod git_vcs_tree_writes;
 mod git_vcs_uncommitted_paths;
@@ -39,5 +42,6 @@ mod git_vcs_under_locks;
 mod git_vcs_working_copy_at;
 mod git_vcs_working_copy_reads;
 mod git_vcs_working_copy_writes;
+mod git_vcs_worktree_link;
 mod git_vcs_worktrees;
 mod test_repo;

@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 86 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 90 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -9,6 +9,7 @@ use super::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, TrackedEntry, 
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use super::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
 use super::{CommitSignature, Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion, TreeEntryAt};
+use super::{IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 /// The questions: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files
@@ -17,8 +18,9 @@ use std::path::{Path, PathBuf};
 /// answer), the ref writes 52 and 53, the commit object write 54, the tree writes 55 to 59, the
 /// trailer formatting 60, the working-copy writes 61 to 67, and the remote writes 68, 69 and 69a and packing 70, and
 /// the system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no method); 74,
-/// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; and 78,
-/// `commit_signature`.
+/// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; 78,
+/// `commit_signature`; and the questions a code-intelligence tool asks, 79 to 82: `is_sparse`, `tracks_path`,
+/// `ignore_rule_files_by_role` and `worktree_link`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -860,6 +862,46 @@ pub trait Vcs {
     /// Failed("not a commit"), since a tag's own signature is not its commit's. A read that runs bounded. A system
     /// that cannot answer keeps this default, Unavailable. Answers Tao's approvals by signature.
     fn commit_signature(&self, _dir: &Path, _commit: &Revision) -> Result<CommitSignature, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 79. Whether `dir`'s working copy leaves any tracked path out of its working tree: true when its index holds an
+    /// entry marked skip-worktree (a sparse index's folder entries included), false otherwise, and false when there is
+    /// no index file. This is what a sparse checkout leaves behind; the sparse-checkout setting and patterns file are
+    /// not read, since both outlive turning sparse checkout off. When `dir` has its own `.git` (a folder, or a pointer
+    /// file followed as question 5 follows it), its index file is read directly and nothing runs; an index the reader
+    /// does not handle, and a `dir` with no `.git` of its own, are answered by one read of the system's instead.
+    /// Bounded. A system that cannot answer keeps this default, Unavailable.
+    fn is_sparse(&self, _dir: &Path) -> Result<bool, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 80. Whether `dir`'s index tracks `path`, a `/`-separated path from `dir`: true when it holds `path` itself or
+    /// any path under it as a folder, whole parts only (`a` matches `a` and `a/b`, never `ab`), entries left out of the
+    /// working tree included. An empty path, an absolute one, or one with an empty, `.` or `..` part is Failed("not a
+    /// usable path: ...") before anything runs; a path starting with `-` is taken as it is. A read that runs bounded. A
+    /// system that cannot answer keeps this default, Unavailable.
+    fn tracks_path(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 81. The ignore-rule files for `dir`'s working copy, in reading order, each with its role: a linked worktree's
+    /// own exclude file, which the system does not read; the exclude file of the common dir, the one it reads (for a
+    /// working copy whose `.git` is a folder, its one exclude entry); then the user's excludes file, read as question
+    /// 5 reads it. The common dir is resolved from the files, `.` and `..` removed by name. Paths are given whether or
+    /// not the files exist; with no `.git` of its own, `dir` gets only the excludes file. A failure to read the
+    /// configuration is an Err only when no exclude entry is given. Question 5's `ignore_rule_files` is unchanged.
+    /// Bounded. A system that cannot answer keeps this default, Unavailable.
+    fn ignore_rule_files_by_role(&self, _dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 82. What `dir`'s own `.git` entry says, read from files only, so it answers where the system fails, as in a
+    /// half-removed worktree: absent (its own metadata, links not followed, reports it missing), a folder (a link to
+    /// one included), linked (a file whose first line is `gitdir: ` and a target, with the admin folder and the
+    /// common dir its `commondir` names, each resolved by name, neither checked to exist), or unknown (present but
+    /// none of these). A system that cannot answer keeps this default, Unavailable.
+    fn worktree_link(&self, _dir: &Path) -> Result<WorktreeLink, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
