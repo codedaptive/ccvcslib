@@ -18,6 +18,10 @@ use super::git_changes::git_changes;
 use super::git_checked_out::git_checked_out;
 use super::git_commit_details::git_commit_details;
 use super::git_commit_signature::git_commit_signature;
+use super::git_ignore_rule_files_by_role::git_ignore_rule_files_by_role;
+use super::git_is_sparse::git_is_sparse;
+use super::git_tracks_path::git_tracks_path;
+use super::git_worktree_link::git_worktree_link;
 use super::git_commit_index::git_commit_index;
 use super::git_commit_with_hooks::git_commit_with_hooks;
 use super::git_commit_tree::git_commit_tree;
@@ -90,6 +94,7 @@ use super::git_working_copy_root::git_working_copy_root;
 use super::git_working_tree_diff::git_working_tree_diff;
 use super::AddedLines;
 use super::CommitSignature;
+use super::{IgnoreRuleFile, WorktreeLink};
 use super::HooksFolder;
 use super::IndexEntry;
 use super::IndexTreeOutcome;
@@ -613,5 +618,26 @@ impl Vcs for GitVcs {
     /// approvals by signature.
     fn commit_signature(&self, dir: &Path, commit: &Revision) -> Result<CommitSignature, VcsError> {
         git_commit_signature(self.policy, dir, commit)
+    }
+
+    /// `git_is_sparse`: the index file read directly, or one bounded `ls-files -t -z -- :/`; answers Tessera's Done 9.
+    fn is_sparse(&self, dir: &Path) -> Result<bool, VcsError> {
+        git_is_sparse(self.policy, dir)
+    }
+
+    /// `git_tracks_path`: one bounded `ls-files -z --cached` of the literal path; answers Tessera's Done 9.
+    fn tracks_path(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
+        git_tracks_path(self.policy, dir, path)
+    }
+
+    /// `git_ignore_rule_files_by_role`: the exclude files from the git dir's files, then one bounded
+    /// `config --get core.excludesFile`; answers Tessera's Done 9.
+    fn ignore_rule_files_by_role(&self, dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
+        git_ignore_rule_files_by_role(self.policy, dir)
+    }
+
+    /// `git_worktree_link`: the `.git` entry and the files it names, no git run; answers Tessera's Done 9.
+    fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
+        git_worktree_link(dir)
     }
 }

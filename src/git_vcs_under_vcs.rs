@@ -8,6 +8,7 @@ use super::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnReposito
 use super::{RefPush, RefValue, ReplayOutcome, Revision, RevisionEntry, RevisionEntryKind, SeriesRange};
 use super::{SiblingWorkingCopy, SystemVersion, TrackedEntry, TreeEntry, TreeEntryAt, TreeWithPathsOutcome};
 use super::{GitVcsUnder, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles};
+use super::{IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 impl Vcs for GitVcsUnder {
@@ -417,5 +418,21 @@ impl Vcs for GitVcsUnder {
 
     fn commit_signature(&self, dir: &Path, commit: &Revision) -> Result<CommitSignature, VcsError> {
         self.run(|vcs| Vcs::commit_signature(vcs, dir, commit))
+    }
+
+    fn is_sparse(&self, dir: &Path) -> Result<bool, VcsError> {
+        self.run(|vcs| Vcs::is_sparse(vcs, dir))
+    }
+
+    fn tracks_path(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
+        self.run(|vcs| Vcs::tracks_path(vcs, dir, path))
+    }
+
+    fn ignore_rule_files_by_role(&self, dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
+        self.run(|vcs| Vcs::ignore_rule_files_by_role(vcs, dir))
+    }
+
+    fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
+        self.run(|vcs| Vcs::worktree_link(vcs, dir))
     }
 }
