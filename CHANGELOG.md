@@ -2,6 +2,20 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.4 — 2026-12-08
+
+**Two new questions on `VcsReads`.**
+
+What changes:
+
+- `folder_ignored_files`: the files under a folder that the folder's own `.gitignore` files keep out, with no `.git`
+  needed and no parent repository's rules, `info/exclude` or `core.excludesFile` applied.
+- `sparse_leaves_out`: whether a working copy's sparse patterns leave a path out, answered per path from
+  `info/sparse-checkout` in cone and no-cone mode alike.
+- Neither runs git. Both match by git's ignore-pattern rules (gitignore(5)). A type that implements `VcsReads`
+  itself gets the new questions as `Unavailable`.
+- Additive: no signature changes.
+
 ## 0.6.3 — 2026-12-07
 
 **Four new questions on `VcsReads`.**

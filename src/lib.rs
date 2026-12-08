@@ -50,7 +50,8 @@
 //! `is_sparse` none, reading the index file, or one bounded ls-files when the index is not read; `tracks_path` one
 //! ls-files, bounded; `ignore_rule_files_by_role` one config, bounded;
 //! `uncommitted_paths` up to three: status, top level, hash-object; `uncommitted_diff` up to three: rev-parse, hash-object, diff;
-//! `own_repository`, `mid_rewrite` and `worktree_link` none, reading the files; `track_paths_with_kinds`, `stored_contents`,
+//! `own_repository`, `mid_rewrite`, `worktree_link`, `folder_ignored_files` and `sparse_leaves_out` none, reading the
+//! files; `track_paths_with_kinds`, `stored_contents`,
 //! `bytes_only_reached_by`, `move_refs`, `push_refs` and `push_refs_atomic` none when given no paths, ids, refs,
 //! moves or pushes), with `GitVcs`'s own git-only methods off the trait (`hooks_dir`, `release_tags`). The two
 //! runs (`git_run_output`, which `git_run_with_input`, `git_run` and `git_run_unlimited` read, and
@@ -387,6 +388,18 @@ mod common_dir;
 mod gitdir_first_line;
 mod index_has_skip_worktree;
 mod repository_hash_length;
+mod ignore_pattern;
+mod parse_ignore_file;
+mod glob_matches;
+mod star_run;
+mod bracket_posix_class;
+mod ignore_verdict;
+mod sparse_query_path;
+mod cannot_read;
+mod check_usable_path;
+mod own_git_dir;
+mod git_folder_ignored_files;
+mod git_sparse_leaves_out;
 mod read_unmerged_paths;
 mod reply_tree_id;
 mod move_outcome;
@@ -611,6 +624,22 @@ mod gitdir_first_line_tests;
 mod index_has_skip_worktree_tests;
 #[cfg(test)]
 mod repository_hash_length_tests;
+#[cfg(test)]
+mod parse_ignore_file_tests;
+#[cfg(test)]
+mod glob_matches_tests;
+#[cfg(test)]
+mod star_run_tests;
+#[cfg(test)]
+mod bracket_posix_class_tests;
+#[cfg(test)]
+mod ignore_verdict_tests;
+#[cfg(test)]
+mod sparse_query_path_tests;
+#[cfg(test)]
+mod cannot_read_tests;
+#[cfg(test)]
+mod check_usable_path_tests;
 #[cfg(test)]
 mod parse_untracked_entries_tests;
 #[cfg(test)]

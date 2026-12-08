@@ -98,6 +98,8 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         commit_signature(dir, &id),
         is_sparse(dir),
         tracks_path(dir, "f"),
+        folder_ignored_files(dir),
+        sparse_leaves_out(dir, "f"),
         ignore_rule_files_by_role(dir),
         worktree_link(dir),
     );

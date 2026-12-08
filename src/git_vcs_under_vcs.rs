@@ -435,4 +435,12 @@ impl Vcs for GitVcsUnder {
     fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
         self.run(|vcs| Vcs::worktree_link(vcs, dir))
     }
+
+    fn folder_ignored_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        self.run(|vcs| Vcs::folder_ignored_files(vcs, dir))
+    }
+
+    fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
+        self.run(|vcs| Vcs::sparse_leaves_out(vcs, dir, path))
+    }
 }
