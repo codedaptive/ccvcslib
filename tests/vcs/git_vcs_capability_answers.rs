@@ -171,6 +171,8 @@ fn reads_answers() {
         commit_signature(&id),
         is_sparse(),
         tracks_path("README.md"),
+        folder_ignored_files(),
+        sparse_leaves_out("README.md"),
         ignore_rule_files_by_role(),
         worktree_link(),
     );

@@ -62,6 +62,6 @@ fn on_disk(path: &Path) -> Result<bool, VcsError> {
     match path.symlink_metadata() {
         Ok(_) => Ok(true),
         Err(error) if matches!(error.kind(), NotFound | NotADirectory) => Ok(false),
-        Err(error) => Err(VcsError::Failed(format!("cannot read {}: {error}", path.display()).into())),
+        Err(error) => Err(super::cannot_read::cannot_read(path, error)),
     }
 }

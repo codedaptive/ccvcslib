@@ -4,21 +4,19 @@
 //! (`index_has_skip_worktree`, `repository_hash_length`) have their own; it is proved by tests/vcs/git_vcs_is_sparse.rs.
 
 use super::common_dir::common_dir;
-use super::dot_git_entry::DotGitEntry;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
-use super::gitdir_target::gitdir_target;
 use super::index_has_skip_worktree::index_has_skip_worktree;
-use super::read_dot_git_entry::read_dot_git_entry;
+use super::own_git_dir::own_git_dir;
 use super::reply_bytes::reply_bytes;
 use super::repository_hash_length::repository_hash_length;
 use super::{GitEnvPolicy, VcsError};
 use std::fs;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// True when `dir`'s index holds an entry marked skip-worktree. When `dir` has its own `.git` (a folder, or a pointer
 /// file's `gitdir_target` joined to `dir`, as question 5 follows it), `<git dir>/index` is read with no git run: no
@@ -31,15 +29,6 @@ pub(crate) fn git_is_sparse(policy: GitEnvPolicy, dir: &Path) -> Result<bool, Vc
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
         Ok(index) => file_answer(&git_dir, &index).map_or_else(|| git_read(policy, dir), Ok),
         Err(_) => git_read(policy, dir),
-    }
-}
-
-/// `dir`'s own git dir: `dir/.git` for a folder, a pointer's target joined to `dir`; None otherwise.
-fn own_git_dir(dir: &Path) -> Option<PathBuf> {
-    match read_dot_git_entry(dir) {
-        DotGitEntry::Folder => Some(dir.join(".git")),
-        DotGitEntry::Pointer(text) => gitdir_target(&text).map(|target| dir.join(target)),
-        DotGitEntry::Absent => None,
     }
 }
 

@@ -4,7 +4,7 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 57 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 59 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -521,6 +521,39 @@ pub trait VcsReads {
     fn worktree_link(&self, _dir: &Path) -> Result<WorktreeLink, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 83. The files under `dir` that `dir`'s own `.gitignore` files keep out, for a folder whose rules are its own,
+    /// such as an outside folder holding a jj workspace that is not colocated. Only the `.gitignore` files in `dir` and
+    /// its sub-folders are read, each applying to its own folder and below by git's ignore-pattern rules; no parent
+    /// folder's rules, no `info/exclude`, no `core.excludesFile`, no configuration and no index are read, so a file an
+    /// index tracks is listed if the rules match it. Each ignored file is relative to `dir`, sorted by bytes; a file
+    /// inside an ignored folder is listed; a link is listed as a file and never followed. An entry named `.git` is
+    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. A `.gitignore` or folder
+    /// that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so it takes no
+    /// slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
+    /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
+    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin's
+    /// ccjin.
+    fn folder_ignored_files(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 84. Whether the sparse patterns of `dir`'s working copy leave `path` out: false when the last pattern that
+    /// matches `path` (or, when none does, the nearest folder above it that one matches) is a positive one, true
+    /// otherwise. `path` is `/`-separated from the working copy's top, which `dir` must be; one ending in `/` is asked
+    /// as a folder, any other as a file; it is checked as question 80 checks it (Failed("not a usable path: ...")), a
+    /// trailing `/` allowed. The patterns are `<git dir>/info/sparse-checkout`, the git dir found from `dir`'s own
+    /// `.git` as question 79 finds it; cone and no-cone files are read alike, every pattern read from the top (one
+    /// holding a `/` is anchored to the top, one without matches a name at any depth), and `core.sparseCheckoutCone` is
+    /// not read. The answer is what the file says, whether or not sparse checkout is on; with no file there it is false
+    /// for every path. A `dir` with no `.git` of its own is Failed("no .git of its own"); a file that cannot be read
+    /// for another reason is Failed naming it. It runs no git, so it takes no slot, and it takes no deadline or cancel
+    /// handle of its own; as every call (spec section 11) and as `worktree_link`, a call given an already-cancelled
+    /// handle or a zero deadline (through `GitVcsUnder`) answers Stopped before anything is read. A system that cannot
+    /// answer keeps this default, Unavailable. Answers Jin's ccjin.
+    fn sparse_leaves_out(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -704,5 +737,11 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
         Vcs::worktree_link(self, dir)
+    }
+    fn folder_ignored_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Vcs::folder_ignored_files(self, dir)
+    }
+    fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
+        Vcs::sparse_leaves_out(self, dir, path)
     }
 }
