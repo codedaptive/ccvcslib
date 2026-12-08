@@ -31,7 +31,7 @@ fn write_blob_stores_exact_bytes_without_moving_refs_or_index() {
         }
         assert_eq!(git_out(&repo, &["for-each-ref", "--format=%(refname) %(objectname)"]), refs, "{label}: refs");
         assert_eq!(git_out(&repo, &["symbolic-ref", "HEAD"]), head, "{label}: HEAD");
-        assert_index_unchanged(&repo, index.clone());
+        assert_index_unchanged(&repo, index.clone(), label);
     }
 }
 
@@ -60,7 +60,7 @@ fn commit_tree_records_exact_object_without_moving_refs_or_index() {
     assert_eq!(out.stdout, expected.as_bytes());
     assert_eq!(git_out(&repo, &["for-each-ref", "--format=%(refname) %(objectname)"]), refs);
     assert_eq!(git_out(&repo, &["symbolic-ref", "HEAD"]), head);
-    assert_index_unchanged(&repo, index);
+    assert_index_unchanged(&repo, index, "commit_tree");
 }
 
 #[test]

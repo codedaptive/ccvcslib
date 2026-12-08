@@ -145,7 +145,7 @@ fn put_on_branch_changes_only_the_requested_head() {
     assert_eq!(vcs.put_on_branch(&repo, "refs/heads/destination", None), Ok(()));
     assert_eq!(git_out(&repo, &["symbolic-ref", "HEAD"]), "refs/heads/destination");
     assert_eq!(fs::read(repo.join("README.md")).unwrap(), bytes);
-    assert_index_unchanged(&repo, index);
+    assert_index_unchanged(&repo, index, "after put_on_branch to destination");
     let result = vcs.put_on_branch(&repo, "refs/heads/missing", None);
     assert!(matches!(result, Err(VcsError::Failed(_))), "{result:?}");
     assert_eq!(git_out(&repo, &["symbolic-ref", "HEAD"]), "refs/heads/destination");

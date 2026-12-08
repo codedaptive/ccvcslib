@@ -1,5 +1,5 @@
-//! `TempIndex::env`: the env pairs that point a git run at this index and keep it whole, `index_env_pairs`' for the
-//! path `make` stored.
+//! `TempIndex::env`: the env pairs that point a git run at this index and keep it whole: `index_env_pairs` called with
+//! the path `make` stored.
 //!
 //! No sibling unit tests: it only forwards the stored path to `index_env_pairs`, whose pairs are unit-tested in
 //! src/index_env_pairs_tests.rs; its ZITs are `files_as_tree_*`, `tree_with_paths_*`, `tree_of_entries_*` and

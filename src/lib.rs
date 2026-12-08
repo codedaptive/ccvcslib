@@ -435,6 +435,7 @@ mod git_remove_working_copy;
 mod git_fill_through_own_index;
 mod index_env_pairs;
 mod private_index;
+mod private_index_beside;
 mod private_index_drop;
 mod with_lock_suffix;
 mod git_sparse_off;

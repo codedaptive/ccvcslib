@@ -22,7 +22,7 @@ use std::path::Path;
 /// runs in `dir`, each with no time limit and `GIT_ENV_STORED` plus a private index: `GIT_INDEX_FILE` set to
 /// `ccvcslib-fill-<pid>-<nanos>-<count>.index` beside `index`, a name git reads as nothing of its own, and
 /// `core.splitIndex=false` as environment config, so git writes that index whole and no `sharedindex.*` base lands
-/// in the git dir (those private-index pairs are `index_env_pairs`'). The file is not created first: git reads an
+/// in the git dir (those pairs are built by `index_env_pairs`). The file is not created first: git reads an
 /// absent index file as an empty index, while an empty file is a corrupt one. `read-tree --reset
 /// --no-sparse-checkout HEAD` sets the private index to HEAD's tree with no skip-worktree bit, then `checkout-index
 /// -a -f -u --ignore-skip-worktree-bits` writes every file and its stat data. Hooks run as git runs them. No lock
