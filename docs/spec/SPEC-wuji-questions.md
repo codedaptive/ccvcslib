@@ -21,6 +21,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13, macOS only since creator #888), atomic push, blobs and trees from bytes, signatures (14) | this file |
 | 7 | v0.6.3 (Bob 2026-12-07, for Tessera's Done 9): a sparse copy without a git run (79), whether the index tracks a path (80), ignore-rule files with their roles (81), a working copy's `.git` link read from files (82) (15) | this file |
 | 8 | v0.6.4 (Bob 2026-12-08, creator #986, for Jin's ccjin): the files a folder's own `.gitignore` files keep out (83), whether the sparse patterns leave a path out (84), no git run in either (16) | this file |
+| 9 | v0.6.5 (Bob 2026-12-08, creator #1032, for Mortar and Jin): index and file writers never taken as stuck (rule 7), a copy made whole (85), q65 leaves the index's stat data fresh, q83 skips `.jj` (17) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -60,7 +61,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    checks files out may need the blobs a partial clone fetches. Checked on git 2.56, in a `blob:none` clone:
    `cat-file --batch` printed `<id> missing` for an absent blob and fetched nothing; without the variable it fetched it.
    A write's own reads inside it do not set it either, except question 63's two reads that find missing blobs
-   (section 5, question 63); `GitVcs::release_tags` may set it or not (its `ls-remote`
+   (section 5, question 63) and question 85's whole-copy check (question 79's `ls-files`, which reads no object); `GitVcs::release_tags` may set it or not (its `ls-remote`
    fetches no object either way), and so may the usage probe (`replay -h`) that `can_replay` shares with question
    56's write, which reads no object. Git before 2.44 ignores the variable, so there a read in a partial clone may still
    fetch: reads keep no version floor, and none is added for this, since refusing a read on older git would stop
@@ -69,6 +70,11 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    A git is working when a thread of its process is running or ready to run (on Linux every task's state is read),
    or its cpu time (user plus kernel) grew since the last look; stuck means neither. On Windows only the cpu time is
    read (`GetProcessTimes`). Where neither can be read, git is never taken as stuck; only the total limit applies.
+   Nor is a bounded run of an index or file writer ever taken as stuck: `read-tree`, `update-index`,
+   `checkout-index` and `write-tree`, wherever they run (a private index included, as questions 57, 59 and 74 use).
+   Their work is disk work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar
+   #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load). Only the total limit applies to
+   them. Reads keep the stuck limit; a subcommand found to stall the same way is added to this list by name.
    A git given up on at either limit is stopped as a failed wait is (section 6, item 1), before its slot is freed:
    for a call with a deadline or a cancel handle, with its group, as section 11 stops it; for a call with neither,
    git itself, killed. Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many
@@ -265,9 +271,10 @@ Every write follows section 1, and also:
    for a push) lets git run them: that is git's behaviour, not the library running a program. No write here passes
    `--no-verify` or clears `core.hooksPath`, unlike questions 22, 29 and 30. The commit checks (W4) and the
    label hooks read (W20) are batch 3.
-3. **Limits.** A write of objects or refs is bounded. A write of a working copy's files (61-67), the network
+3. **Limits.** A write of objects or refs is bounded. A write of a working copy's files (61-67 and 85), the network
    writes (68, 69, and question 63's fetch of missing blobs) and packing (70) run with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
-   the crate has two modes, bounded and unlimited, and no third. The network writes run with
+   the crate has two modes, bounded and unlimited, and no third. A write's own small reads (the lock-path reads of
+  section 11, question 85's whole-copy check) stay bounded inside an unlimited write. The network writes run with
    `GIT_TERMINAL_PROMPT=0`.
 4. **Outcomes are enums.** Each named outcome is a variant of one answer enum, one per file.
 
@@ -433,8 +440,10 @@ Every write follows section 1, and also:
   starting with `refs/heads/`; anything else is `Failed` before anything runs) or detached, with no files written so
   its paths can be chosen first (66). gitio `git_worktree_add.rs`.
 - **65. `fill_working_copy(dir) -> ()`** (W14). Writes every file of `dir`'s checked-out revision, whatever its
-  partial settings, over local edits, and sets the index to that revision, staged entries included. gitio
-  `git_worktree_fill.rs`.
+  partial settings, over local edits, and sets the index to that revision, staged entries included. The index ends
+  with the stat data of the files written (`checkout-index -u`), so no tracked file shows as changed to `git
+  status` or `git diff-files`, with no refresh; untracked files are left as they are; that run takes the index lock (`<git dir>/index.lock`), and a stopped call names that lock as it names
+  the `read-tree`'s (section 11). gitio `git_worktree_fill.rs`.
 - **66. `choose_paths(dir, paths: &[String]) -> ()`** and **`add_paths(dir, paths: &[String]) -> ()`** (W15). Sets
   (cone mode) or extends the folders a partial copy holds, and writes them. An empty path or one with a line break is
   `Failed` before anything runs. gitio `git_sparse_set.rs`, `git_sparse_add.rs`.
@@ -694,7 +703,9 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   holds it), of each ref it moves or creates and of `packed-refs` for every run that writes a ref, of `shallow` for
   a fetch, of `packed-refs` for `pack_store` (its gc packs refs; the loose refs it deletes while packing keep their
   values and cannot be known before the run, so their locks are not named), for `make_empty_working_copy` of the
-  new worktree's `HEAD` (in the common dir, under `worktrees/<name>/`) and its branch, and of `config` for `make_repository` on a folder that is already a repository. A push names the local
+  new worktree's `HEAD` (in the common dir, under `worktrees/<name>/`) and its branch, and of `config` for `make_repository` on a folder that is already a repository; for `sparse_off`, `index.lock` and
+  the `.lock` of each config file its `disable` writes (`config` in the common dir, `config.worktree` in the
+  worktree's own git dir). A push names the local
   tracking refs its remote's fetch refspecs map each pushed ref to. A per-worktree ref (`HEAD`, `refs/bisect/`,
   `refs/worktree/`, `refs/rewritten/`) locks in the worktree's own git dir; every other ref, `packed-refs`,
   `shallow` and `config` in the common dir. An armed call may make up to four more bounded reads to find these
@@ -737,7 +748,7 @@ The split, by question:
 - **`VcsWorkingCopies`:** making and changing working copies: `make_working_copy_at` (19), `make_repository` (22),
   `copy_repository_at` (25), `set_index` (61), `move_working_copy` (62), `write_paths_from` (63),
   `make_empty_working_copy` (64), `fill_working_copy` (65), `choose_paths`, `add_paths` (66), `remove_working_copy`
-  (67).
+  (67), `sparse_off` (85).
 - **`VcsWrites`:** objects, refs and the index: `record_nested_repository` (23), `track_paths_with_kinds` (24),
   `stage_all` (29), `commit_index` (30), `move_refs` (52), `put_on_branch` (53), `commit_tree` (54), `merge_trees`
   (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77).
@@ -896,7 +907,9 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   `dir` inside another repository is answered with its own rules alone, and a file an index tracks is listed if the
   rules match it. Each ignored file is listed relative to `dir`, sorted by bytes; a file inside an ignored
   folder is listed (git still reads the folder). A link is listed as a file and never followed. An entry named
-  `.git` is skipped, and a sub-folder holding a `.git` entry is not entered (it is another repository). `dir` itself
+  `.git` is skipped, and a sub-folder holding a `.git` entry is not entered (it is another repository). An entry
+  named `.jj` is skipped too, at any depth, whatever its rules say, so a jj workspace's store is never walked
+  (v0.6.5, Jin #26490); this is the one place the answer differs from git's listing. `dir` itself
   may hold a `.git`; its `.gitignore` files are still the only rules read. An empty folder lists nothing. A
   `.gitignore` or folder that cannot be read is `Failed` naming it; `dir` missing or not a folder is `Failed`.
   Tests (ZITs): each answer equal to
@@ -907,8 +920,8 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   `core.excludesFile` out. Cases: a plain pattern, an anchored
   one, a trailing `/`, `**` in each place, `!` re-including a file, `!` failing under an excluded folder, an escaped
   `#` and trailing space, a nested `.gitignore` overriding its parent's, a `dir` inside a repository whose own
-  `.gitignore` ignores more (not applied), a jj workspace's `.jj` folder (its own `.gitignore` of `/*`), a sub-folder
-  with a `.git` (not entered).
+  `.gitignore` ignores more (not applied), a jj workspace's `.jj` folder (skipped: equal to git's
+  listing with every path under `.jj/` taken out), a sub-folder with a `.git` (not entered).
 - **84. `sparse_leaves_out(dir, path: &str) -> bool`.** Whether the sparse patterns of `dir`'s working copy leave
   `path` out: decided by the last pattern that matches `path` itself; when none does, by the last that matches the
   nearest folder above it, and so on up; false when the deciding pattern is a positive one, true when it is a `!`
@@ -926,3 +939,26 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   copy (a file at the top, a file in a parent of a cone folder, a file in the cone, one outside); a no-cone copy
   with `!` patterns and `**`; a linked worktree with its own patterns; after `disable` (the file's answer); and no
   patterns file (false), asserted alone, since `check-rules` is fatal with no patterns file.
+
+## 17. What Mortar and Jin ask for v0.6.5 (Bob, 2026-12-08, creator #1032)
+
+Asked by Mortar (#26873, #26736, #26828) and Jin (#26490), through Ccvcslib-Orc (#1037). Four changes:
+- **Index and file writers are never stopped as stuck** (section 1, rule 7). Test (ZIT): a bounded `read-tree` that
+  makes no progress for longer than the stuck limit (held on a blocked input, or with the stuck limit shortened for
+  the test) is not stopped; a read that stalls the same way still is; a writer past the total limit is still stopped.
+- **85. `sparse_off(dir) -> ()`,** in `VcsWorkingCopies`: makes `dir`'s working copy whole, as `git sparse-checkout
+  disable` does on git 2.56: every file the sparse patterns left out is written, no entry stays skip-worktree, and
+  sparse checkout is turned off for that working copy; a local edit, a deleted file and an untracked file are kept.
+  Whole means both: no entry skip-worktree and sparse checkout off. A copy already whole is left as it is (`Ok`); a
+  copy with sparse checkout on and no entry skip-worktree has sparse checkout turned off. A copy with no index file yet, as question 64 leaves one, is filled
+  whole (every file of its checked-out revision written and the index set to it, as question 65 does) and then
+  turned off. Calling it again after a run that was stopped finishes the work. No time limit (section 5, rule 3).
+  Locks, named by a stopped call (section 11): `<git dir>/index.lock`, `config.lock` in the common dir and
+  `config.worktree.lock` in the working copy's own git dir. Tests (ZITs): a cone copy (the left-out files
+  written; `is_sparse`, question 79, false after); a no-cone copy; a local edit, a deleted file and an untracked
+  file each kept; a copy already whole (unchanged); a copy just made by question 64 (filled whole); a linked
+  worktree (only it changes); a second call after the first (no change).
+- **Question 65 leaves the index's stat data fresh** (section 5, question 65): after it, with no refresh run first,
+  `git diff-files --quiet` exits 0 and `git status --porcelain` lists no tracked file (an untracked file still
+  shows as `??`).
+- **Question 83 skips `.jj`** (section 16, question 83), with no new parameter, so its signature stays.
