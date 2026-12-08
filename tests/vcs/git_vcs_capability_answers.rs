@@ -227,6 +227,7 @@ fn working_copies_answer() {
         choose_paths(dir, &paths),
         add_paths(dir, &paths),
         remove_working_copy(dir, &dir.join("copy"), false),
+        sparse_off(dir),
     );
 }
 

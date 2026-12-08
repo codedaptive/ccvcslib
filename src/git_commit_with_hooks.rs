@@ -47,11 +47,11 @@ use std::path::Path;
 ///    `git_commit_tree` of that tree with the hooked message, answered as `Committed`.
 ///
 /// The index set-up and both hook runs have no time limit (a hook runs as long as the repository's does);
-/// `write-tree` and `git_commit_tree` are bounded. Every run takes a slot, the hook runs included, and the hooks'
-/// own questions take the nested slot below the hook run's (`take_git_slot`). It moves no ref, writes no index or
-/// file of `dir`'s and runs no other hook. The commit holds the private index as the hooks left it: a hook's
-/// `git add` is in it, a file edit it does not stage is not. The index folder and the message folder are removed
-/// on every return.
+/// `write-tree` and `git_commit_tree` are bounded, `write-tree` never taken as stuck. Every run takes a slot, the
+/// hook runs included, and the hooks' own questions take the nested slot below the hook run's (`take_git_slot`). It
+/// moves no ref, writes no index or file of `dir`'s and runs no other hook. The commit holds the private index as the
+/// hooks left it: a hook's `git add` is in it, a file edit it does not stage is not. The index folder and the message
+/// folder are removed on every return.
 pub(crate) fn git_commit_with_hooks(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -97,7 +97,7 @@ pub(crate) fn git_commit_with_hooks(
         policy,
         &[GIT_ENV_STORED.as_slice(), &index.env()].concat(),
         None,
-        GitLimit::Bounded,
+        GitLimit::BoundedWrite,
     ))?;
     let commit = git_commit_tree(policy, dir, &hooked_tree, parents, &hooked, author, committer)?;
     Ok(HookedCommit::Committed { commit, message: hooked })

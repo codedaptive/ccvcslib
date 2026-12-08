@@ -1,11 +1,18 @@
-//! `GitLimit`: whether one git call of the crate is time-limited.
+//! `GitLimit`: whether one git call of the crate is time-limited, and how.
 
 /// How long a git call may run. Crate-private: the question decides it, never a caller of the crate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GitLimit {
     /// A read, except the build id's two, the stored contents and the remote listing (see `Unlimited`), or a write of
-    /// objects or refs: stopped when stuck or past its cap (`git_limit_bounds`), since a tool call waits on it.
+    /// objects or refs, or an index write by `add --sparse -A`, other than the three index writers (see
+    /// `BoundedWrite`): stopped when stuck or past its
+    /// cap (`git_limit_bounds`), since a tool call waits on it.
     Bounded,
+    /// A bounded run of an index writer (`read-tree`, `update-index`, `write-tree`),
+    /// wherever it runs, a private index included: never taken as stuck, only stopped past its cap
+    /// (`git_limit_bounds`). Its work is disk work, and a git waiting on a busy disk shows neither a running thread
+    /// nor CPU growth, so the stuck check would stop a writer that is still working.
+    BoundedWrite,
     /// A copy or write of a working copy (clone, checkout, init, add, update-index): it takes as long as the
     /// repository needs, and stopping it halfway would leave a partial copy or index behind. Also the build id's two
     /// reads (the working tree's diff, its untracked entries): stopping either would leave the build id unknown.

@@ -128,6 +128,7 @@ mod capability_union {
             ("choose_paths", u.choose_paths(dir, &paths).err()),
             ("add_paths", u.add_paths(dir, &paths).err()),
             ("remove_working_copy", u.remove_working_copy(dir, Path::new("/any/copy"), false).err()),
+            ("sparse_off", u.sparse_off(dir).err()),
             ("remote_refs", u.remote_refs(dir, "origin", &[]).err()),
             ("remote_push_urls", u.remote_push_urls(dir, "origin").err()),
             ("fetch_ref", u.fetch_ref(dir, "origin", "refs/heads/a", "refs/heads/b").err()),

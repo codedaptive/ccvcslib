@@ -190,3 +190,111 @@ fn a_stopped_call_ends_the_wait_with_no_status() {
     assert_eq!(CallScope::stopped(), Some(Stop::DeadlinePassed));
     assert!(child.try_wait().is_ok_and(|s| s.is_some()), "stopped and reaped");
 }
+
+#[cfg(unix)]
+mod writer_limits {
+    use crate::git_limit::GitLimit;
+    use crate::git_reply::GitReply;
+    use crate::git_run_with_input::git_run_with_input;
+    use crate::git_tree_with_paths::git_tree_with_paths;
+    use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
+    use crate::stop_test_repo::stop_test_repo;
+    use crate::test_temp_dir::TempDir;
+    use crate::{GitEnvPolicy, Revision, TreeWithPathsOutcome, VcsError};
+    use std::fs::OpenOptions;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::process::{Command, Stdio};
+    use std::sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc};
+    use std::thread::{self, JoinHandle};
+    use std::time::{Duration, Instant};
+
+    struct ResetBounds;
+    impl Drop for ResetBounds {
+        fn drop(&mut self) {
+            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
+        }
+    }
+
+    struct Feeder {
+        stop: mpsc::Sender<()>,
+        thread: Option<JoinHandle<()>>,
+        opened: Arc<AtomicBool>,
+    }
+    impl Drop for Feeder {
+        fn drop(&mut self) {
+            let _ = self.stop.send(());
+            self.thread.take().unwrap().join().unwrap();
+        }
+    }
+
+    fn blocked_repo() -> (TempDir, Revision, Revision, Feeder) {
+        let dir = TempDir::new("writer-limits");
+        stop_test_repo(&dir.path);
+        let git = |args: &[&str]| {
+            let output = Command::new("git").args(args).current_dir(&dir.path).stdin(Stdio::null()).output().unwrap();
+            assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        };
+        git(&["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "base"]);
+        let base = Revision(git(&["rev-parse", "HEAD"]));
+        let tree = Revision(git(&["rev-parse", "HEAD^{tree}"]));
+        let fifo = dir.join(".git/hold-config");
+        assert!(Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+        writeln!(OpenOptions::new().append(true).open(dir.join(".git/config")).unwrap(), "\n[include]\n\tpath = hold-config").unwrap();
+
+        let (stop, receiver) = mpsc::channel();
+        let opened = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&opened);
+        let thread = thread::spawn(move || {
+            let until = Instant::now() + Duration::from_secs(90);
+            let mut first = true;
+            while Instant::now() < until {
+                if let Ok(writer) = OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK).open(&fifo) {
+                    seen.store(true, Ordering::SeqCst);
+                    if first {
+                        first = false;
+                        if receiver.recv_timeout(Duration::from_secs(4)).is_ok() {
+                            break;
+                        }
+                    }
+                    drop(writer);
+                }
+                if receiver.recv_timeout(Duration::from_millis(10)).is_ok() {
+                    break;
+                }
+            }
+        });
+        (dir, base, tree, Feeder { stop, thread: Some(thread), opened })
+    }
+
+    #[test]
+    fn stalled_read_tree_completes_after_the_stall_limit() {
+        let (dir, base, tree, feeder) = blocked_repo();
+        let _reset = ResetBounds;
+        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
+        let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
+        assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
+        assert_eq!(result, Ok(TreeWithPathsOutcome::Tree(tree)));
+    }
+
+    #[test]
+    fn stalled_bounded_read_is_stopped() {
+        let (dir, _, _, feeder) = blocked_repo();
+        let _reset = ResetBounds;
+        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
+        let result = git_run_with_input(&dir.path, &["rev-parse", "HEAD"], GitEnvPolicy::Lifecycle, &[], None, GitLimit::Bounded);
+        assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
+        assert_eq!(result, GitReply::Unavailable);
+    }
+
+    #[test]
+    fn stalled_writer_is_stopped_at_the_total_limit() {
+        let (dir, base, _, feeder) = blocked_repo();
+        let _reset = ResetBounds;
+        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
+        let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
+        assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
+        assert_eq!(result, Err(VcsError::Unavailable));
+    }
+}

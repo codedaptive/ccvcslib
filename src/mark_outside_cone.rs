@@ -22,7 +22,8 @@ use std::path::Path;
 /// not from the copy's own index, so an entry that index does not hold is placed by the same rule git's own add
 /// uses. With `only_absent`, an entry's file is on disk or absent by `on_disk`, at `top` joined with its path
 /// (`path_from_bytes`, so off unix a path that is not UTF-8 is Failed); without it, neither is called. Each run
-/// under `limit`, with `config` (git options) then `GIT_READ_CONFIG` before its subcommand.
+/// under `limit`, but `update-index` under `BoundedWrite` (never taken as stuck) when `limit` is `Bounded`, with
+/// `config` (git options) then `GIT_READ_CONFIG` before its subcommand.
 pub(crate) fn mark_outside_cone(
     policy: GitEnvPolicy,
     top: &Path,
@@ -31,11 +32,11 @@ pub(crate) fn mark_outside_cone(
     limit: GitLimit,
     only_absent: bool,
 ) -> Result<(), VcsError> {
-    let run = |args: &[&str], input: Option<&[u8]>| {
+    let run = |args: &[&str], input: Option<&[u8]>, limit| {
         git_run_with_input(top, &[config, GIT_READ_CONFIG.as_slice(), args].concat(), policy, env, input, limit)
     };
-    let entries = reply_bytes(run(&["ls-files", "-z"], None))?;
-    let inside = reply_bytes(run(&["sparse-checkout", "check-rules", "-z"], Some(&entries)))?;
+    let entries = reply_bytes(run(&["ls-files", "-z"], None, limit))?;
+    let inside = reply_bytes(run(&["sparse-checkout", "check-rules", "-z"], Some(&entries), limit))?;
     let inside: HashSet<&[u8]> = inside.split(|byte| *byte == 0).collect();
     let mut marked = Vec::new();
     for path in entries.split(|byte| *byte == 0).filter(|path| !path.is_empty() && !inside.contains(path)) {
@@ -48,7 +49,8 @@ pub(crate) fn mark_outside_cone(
     if marked.is_empty() {
         return Ok(());
     }
-    reply_bytes(run(&["update-index", "-z", "--skip-worktree", "--stdin"], Some(&marked))).map(drop)
+    let write_limit = if limit == GitLimit::Bounded { GitLimit::BoundedWrite } else { limit };
+    reply_bytes(run(&["update-index", "-z", "--skip-worktree", "--stdin"], Some(&marked), write_limit)).map(drop)
 }
 
 /// Whether anything is at `path` on disk, read as git's own sparse code decides presence, with lstat (metadata read

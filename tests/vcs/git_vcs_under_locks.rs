@@ -306,7 +306,7 @@ fn index_hook_case(kind: &str, linked: bool) {
         crate::test_repo::add_worktree(&repo, &worktree);
         worktree
     } else { repo.clone() };
-    if kind == "add_paths" { git(&dir, &["sparse-checkout", "set", "--cone", "d"]); }
+    if kind == "add_paths" || kind == "sparse_off" { git(&dir, &["sparse-checkout", "set", "--cone", "d"]); }
     if kind.starts_with("track") { std::fs::write(dir.join("new"), "new\n").unwrap(); }
     let target = if kind == "move_read_tree" {
         std::fs::write(dir.join("README.md"), "target\n").unwrap();
@@ -320,9 +320,17 @@ fn index_hook_case(kind: &str, linked: bool) {
     } else { tree.clone() };
     let marker = tmp.join("ready");
     let lock = if linked { repo.join(".git/worktrees/linked/index.lock") } else { repo.join(".git/index.lock") };
-    if kind == "track_index_info" || kind == "move_read_tree" {
+    if kind == "sparse_off" {
         use crate::git_vcs_process_cap::shell_quote;
-        let gate = if kind == "track_index_info" {
+        let config = repo.join(".git/config.lock");
+        let worktree_config = if linked { repo.join(".git/worktrees/linked/config.worktree.lock") }
+            else { repo.join(".git/config.worktree.lock") };
+        hook(&repo.join(".git/hooks/post-index-change"), &format!(
+            "touch {} {} {}\ntouch {}\nsleep 300", shell_quote(&lock), shell_quote(&config),
+            shell_quote(&worktree_config), shell_quote(&marker)));
+    } else if kind == "track_index_info" || kind == "move_read_tree" || kind == "fill_checkout_index" {
+        use crate::git_vcs_process_cap::shell_quote;
+        let gate = if kind == "track_index_info" || kind == "fill_checkout_index" {
             format!("if [ ! -e {} ]; then touch {}; exit 0; fi", shell_quote(&tmp.join("first")), shell_quote(&tmp.join("first")))
         } else {
             format!("if ! grep -q '^target$' {}; then exit 0; fi", shell_quote(&dir.join("README.md")))
@@ -337,18 +345,25 @@ fn index_hook_case(kind: &str, linked: bool) {
         match kind {
             "set_index" => vcs.set_index(&dir, &tree),
             "add_paths" => vcs.add_paths(&dir, &["e".into()]),
+            "sparse_off" => vcs.sparse_off(&dir),
             "choose_paths" => vcs.choose_paths(&dir, &["d".into()]),
             "track" | "track_index_info" => vcs.track_paths_with_kinds(&dir, &[("new".into(), RevisionEntryKind::ExecutableFile)]),
             "nested" => vcs.record_nested_repository(&dir, "nested", &head),
             "move" | "move_read_tree" => vcs.move_working_copy(&dir, &tree, &target).map(drop),
-            "fill" => vcs.fill_working_copy(&dir),
+            "fill" | "fill_checkout_index" => vcs.fill_working_copy(&dir),
             "write" => vcs.write_paths_from(&dir, &tree, &["README.md".into()]),
             _ => unreachable!(),
         }
     });
     assert!(marker.exists(), "post-index-change did not run for {kind}");
     assert!(lock.exists(), "hook lock missing for {kind}");
-    stopped(answer, Stop::Cancelled, &[lock]);
+    if kind == "sparse_off" {
+        let worktree_config = if linked { repo.join(".git/worktrees/linked/config.worktree.lock") }
+            else { repo.join(".git/config.worktree.lock") };
+        stopped(answer, Stop::Cancelled, &[lock, repo.join(".git/config.lock"), worktree_config]);
+    } else {
+        stopped(answer, Stop::Cancelled, &[lock]);
+    }
 }
 
 // Sleeping hooks need sh on Unix.
@@ -364,10 +379,21 @@ macro_rules! index_hook_tests {
 index_hook_tests! {
     set_index_names_index_lock => "set_index",
     add_paths_names_index_lock => "add_paths",
+    sparse_off_names_index_and_config_locks => "sparse_off",
     choose_paths_names_index_lock => "choose_paths",
     record_nested_repository_names_index_lock => "nested",
-    fill_working_copy_names_index_lock => "fill",
     write_paths_from_names_index_lock => "write",
+}
+
+// Sleeping hooks need sh on Unix.
+#[cfg(unix)]
+#[test]
+fn fill_working_copy_names_index_lock() {
+    let mut failed = Vec::new();
+    for row in ["fill", "fill_checkout_index"] {
+        if std::panic::catch_unwind(|| index_hook_case(row, false)).is_err() { failed.push(row); }
+    }
+    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 // Sleeping hooks need sh on Unix.
@@ -396,6 +422,10 @@ fn move_working_copy_names_index_lock() {
 #[cfg(unix)]
 #[test]
 fn set_index_linked_worktree_names_own_index_lock() { index_hook_case("set_index", true); }
+
+#[cfg(unix)]
+#[test]
+fn sparse_off_names_index_and_config_locks_linked_worktree() { index_hook_case("sparse_off", true); }
 
 // Sleeping hooks need sh on Unix.
 #[cfg(unix)]

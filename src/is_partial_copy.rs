@@ -1,8 +1,8 @@
 //! `is_partial_copy`: whether a working copy is a partial one, from its sparse setting.
 //! No sibling unit tests: a ZUT uses only pure code for real (rule 11), and this runs git, so its tests are ZITs,
 //! through its callers: tests/vcs/git_vcs_tree_writes.rs (`files_as_tree_*`),
-//! tests/vcs/git_vcs_working_copy_writes.rs (`set_index_*`) and the `commit_with_hooks_*` tests in
-//! tests/vcs/git_vcs_commit_writes.rs.
+//! tests/vcs/git_vcs_working_copy_writes.rs (`set_index_*`), the `commit_with_hooks_*` tests in
+//! tests/vcs/git_vcs_commit_writes.rs and tests/vcs/git_vcs_sparse_off.rs (`sparse_off_*`).
 
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;

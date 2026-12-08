@@ -33,6 +33,7 @@ fn every_vcs_working_copies_method_defaults_to_unavailable() {
         choose_paths(dir, &paths),
         add_paths(dir, &paths),
         remove_working_copy(dir, &copy, false),
+        sparse_off(dir),
     );
 }
 
