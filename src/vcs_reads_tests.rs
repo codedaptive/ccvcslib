@@ -96,6 +96,10 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         system_version(dir),
         index_entries(dir),
         commit_signature(dir, &id),
+        is_sparse(dir),
+        tracks_path(dir, "f"),
+        ignore_rule_files_by_role(dir),
+        worktree_link(dir),
     );
 }
 
