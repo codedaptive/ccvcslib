@@ -62,9 +62,10 @@ pub fn stale_file_and_index_snapshot(repo: &Path) -> (Vec<u8>, std::time::System
     (std::fs::read(&index).unwrap(), std::fs::metadata(&index).unwrap().modified().unwrap())
 }
 
-/// Panics unless the index's bytes and mtime equal the snapshot `stale_file_and_index_snapshot` returned.
-pub fn assert_index_unchanged(repo: &Path, before: (Vec<u8>, std::time::SystemTime)) {
+/// Panics unless the index's bytes and mtime equal the snapshot `stale_file_and_index_snapshot` returned; the
+/// failure message names `label`.
+pub fn assert_index_unchanged(repo: &Path, before: (Vec<u8>, std::time::SystemTime), label: &str) {
     let index = repo.join(".git/index");
-    assert!(std::fs::read(&index).unwrap() == before.0, "index bytes changed");
-    assert_eq!(std::fs::metadata(&index).unwrap().modified().unwrap(), before.1, "index mtime changed");
+    assert!(std::fs::read(&index).unwrap() == before.0, "{label}: index bytes changed");
+    assert_eq!(std::fs::metadata(&index).unwrap().modified().unwrap(), before.1, "{label}: index mtime changed");
 }

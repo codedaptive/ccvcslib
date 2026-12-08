@@ -253,32 +253,28 @@ fn move_working_copy_moves_or_reports_every_blocker() {
 
 #[test]
 fn move_working_copy_refuses_untracked_in_and_outside_cone() {
-    let mut failed = Vec::new();
     for path in ["a/new.txt", "b/new.txt"] {
-        let row = std::panic::catch_unwind(|| {
-            let tmp = TempDir::new("move-sparse-untracked");
-            let repo = init_repo(&tmp.join("repo"));
-            fs::create_dir_all(repo.join("a")).unwrap();
-            fs::write(repo.join("a/keep"), "keep\n").unwrap();
-            let head = commit_all(&repo, "from");
-            let from = tree(&repo, &head);
-            fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
-            fs::write(repo.join(path), "tree value\n").unwrap();
-            let to = tree(&repo, &commit_all(&repo, "to"));
-            git(&repo, &["reset", "--hard", &head]);
-            git(&repo, &["sparse-checkout", "set", "--cone", "a"]);
-            fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
-            fs::write(repo.join(path), "untracked value\n").unwrap();
-            let index = git_out(&repo, &["ls-files", "-s"]);
-            let outcome = GitVcs::default().move_working_copy(&repo, &from, &to);
-            assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head, "{path}");
-            assert_eq!(outcome, Ok(MoveOutcome::Refused { paths: vec![path.into()] }), "{path}");
-            assert_eq!(fs::read(repo.join(path)).unwrap(), b"untracked value\n", "{path}");
-            assert_eq!(git_out(&repo, &["ls-files", "-s"]), index, "{path}");
-        });
-        if row.is_err() { failed.push(path); }
+        let tmp = TempDir::new("move-sparse-untracked");
+        let repo = init_repo(&tmp.join("repo"));
+        fs::create_dir_all(repo.join("a")).unwrap();
+        fs::write(repo.join("a/keep"), "keep\n").unwrap();
+        let head = commit_all(&repo, "from");
+        let from = tree(&repo, &head);
+        fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+        fs::write(repo.join(path), "tree value\n").unwrap();
+        let to = tree(&repo, &commit_all(&repo, "to"));
+        git(&repo, &["reset", "--hard", &head]);
+        git(&repo, &["sparse-checkout", "set", "--cone", "a"]);
+        fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+        fs::write(repo.join(path), "untracked value\n").unwrap();
+        let index = git_out(&repo, &["ls-files", "-s"]);
+        let outcome = GitVcs::default().move_working_copy(&repo, &from, &to);
+        assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head, "{path}: HEAD");
+        assert_eq!(outcome, Ok(MoveOutcome::Refused { paths: vec![path.into()] }), "{path}: outcome");
+        let kept = fs::read(repo.join(path)).unwrap_or_else(|e| panic!("{path}: {e:?}"));
+        assert_eq!(kept, b"untracked value\n", "{path}: untracked file");
+        assert_eq!(git_out(&repo, &["ls-files", "-s"]), index, "{path}: index");
     }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
 }
 
 #[test]

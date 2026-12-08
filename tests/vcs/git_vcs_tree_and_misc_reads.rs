@@ -209,7 +209,7 @@ macro_rules! listing_index_case {
             let repo = init_repo(&tmp.join("repo"));
             let before = stale_file_and_index_snapshot(&repo);
             assert!(GitVcs::default().listing_size(&repo, $listing).is_ok());
-            assert_index_unchanged(&repo, before);
+            assert_index_unchanged(&repo, before, stringify!($name));
         }
     };
 }

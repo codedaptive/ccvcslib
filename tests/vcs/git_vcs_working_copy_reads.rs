@@ -29,7 +29,7 @@ fn checked_out_index_unchanged() {
     let branch = git_out(&repo, &["symbolic-ref", "HEAD"]);
     let before = stale_file_and_index_snapshot(&repo);
     assert_eq!(GitVcs::default().checked_out(&repo), Ok(checked(Some(&branch), Some(&head))));
-    assert_index_unchanged(&repo, before);
+    assert_index_unchanged(&repo, before, "checked_out");
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn working_copy_changes_index_unchanged() {
     let repo = init_repo(&tmp.join("repo"));
     let before = stale_file_and_index_snapshot(&repo);
     assert_eq!(GitVcs::default().working_copy_changes(&repo), Ok(WorkingCopyChanges::default()));
-    assert_index_unchanged(&repo, before);
+    assert_index_unchanged(&repo, before, "working_copy_changes");
 }
 
 #[test]

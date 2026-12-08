@@ -181,7 +181,7 @@ fn no_refresh_changes_touched_clean_index() {
     let before = stale_file_and_index_snapshot(&repo);
     assert_eq!(GitVcs::default().changes(&repo, &since(&base)),
         Ok(Some(Changes { paths: vec![], patch: Some(String::new()) })));
-    assert_index_unchanged(&repo, before);
+    assert_index_unchanged(&repo, before, "changes on a touched clean copy");
 }
 
 fn check_split_index(new_base: bool) {
@@ -256,7 +256,7 @@ fn no_refresh_changes_sparse_index() {
     let found = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap();
     assert_eq!(found.paths, [changed("src/deep/sub/leaf.ts", ChangeKind::Changed)]);
     assert_eq!(found.patch, Some(expected_patch));
-    assert_index_unchanged(&repo, before);
+    assert_index_unchanged(&repo, before, "changes in a sparse index");
     assert_eq!(git_out(&repo, &["diff", "--name-status", "--find-renames", "--relative", &base.0, "--"]),
         "M\tsrc/deep/sub/leaf.ts");
 }
@@ -309,7 +309,7 @@ fn tracked_changes_index_unchanged() {
     let repo = init_repo(&tmp.join("repo"));
     let before = stale_file_and_index_snapshot(&repo);
     assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false));
-    assert_index_unchanged(&repo, before);
+    assert_index_unchanged(&repo, before, "tracked_changes");
 }
 
 #[test]

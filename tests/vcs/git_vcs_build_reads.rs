@@ -82,5 +82,5 @@ fn working_tree_diff_index_unchanged() {
     let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
     let before = stale_file_and_index_snapshot(&repo);
     assert_eq!(GitVcs::default().working_tree_diff(&repo, &base), Ok(vec![]));
-    assert_index_unchanged(&repo, before);
+    assert_index_unchanged(&repo, before, "working_tree_diff");
 }

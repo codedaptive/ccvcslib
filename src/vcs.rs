@@ -947,8 +947,9 @@ pub trait Vcs {
     /// 85. Makes `dir`'s working copy whole and turns its partial checkout off: every file the partial patterns left
     /// out is written, no path stays left out, and a local edit, a deleted file and an untracked file are kept. A copy
     /// already whole is left as it is; one with no index file yet, as question 64 leaves one, is filled whole (as
-    /// question 65 does) and then turned off; a repeat after a stopped call finishes the work. Nothing is refused
-    /// before it runs. A system that cannot answer keeps this default, Unavailable.
+    /// question 65 does) and then turned off; the fill becomes the index only once every file is written, so a call
+    /// stopped during it leaves no index and the next call fills again. A repeat after a stopped call finishes the
+    /// work. Nothing is refused before it runs. A system that cannot answer keeps this default, Unavailable.
     fn sparse_off(&self, _dir: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }

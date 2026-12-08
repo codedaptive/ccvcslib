@@ -2,6 +2,17 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.6 — 2026-12-08
+
+**`sparse_off` fixes.**
+
+What changes:
+
+- `sparse_off` (85): a call stopped while filling a copy with no index now leaves no index behind, so the repeat
+  finishes writing every file. In 0.6.5 a repeat could answer `Ok` with files still unwritten.
+- Its `rev-parse` and whole-copy check run bounded.
+- Internal cleanups; no signature changed.
+
 ## 0.6.5 — 2026-12-08
 
 **Git writes are not stopped as stuck; a new question makes a working copy whole.**

@@ -82,7 +82,7 @@ Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.5" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.6" }
 ```
 
 **Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each
