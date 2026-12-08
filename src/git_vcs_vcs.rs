@@ -22,6 +22,8 @@ use super::git_ignore_rule_files_by_role::git_ignore_rule_files_by_role;
 use super::git_is_sparse::git_is_sparse;
 use super::git_tracks_path::git_tracks_path;
 use super::git_worktree_link::git_worktree_link;
+use super::git_folder_ignored_files::git_folder_ignored_files;
+use super::git_sparse_leaves_out::git_sparse_leaves_out;
 use super::git_commit_index::git_commit_index;
 use super::git_commit_with_hooks::git_commit_with_hooks;
 use super::git_commit_tree::git_commit_tree;
@@ -639,5 +641,15 @@ impl Vcs for GitVcs {
     /// `git_worktree_link`: the `.git` entry and the files it names, no git run; answers Tessera's Done 9.
     fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
         git_worktree_link(dir)
+    }
+
+    /// `git_folder_ignored_files`: the folder's own `.gitignore` files, no git run; answers Jin's ccjin.
+    fn folder_ignored_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        git_folder_ignored_files(dir)
+    }
+
+    /// `git_sparse_leaves_out`: the git dir's `info/sparse-checkout`, no git run; answers Jin's ccjin.
+    fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
+        git_sparse_leaves_out(dir, path)
     }
 }

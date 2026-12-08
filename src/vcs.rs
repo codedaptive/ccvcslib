@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 90 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 92 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -20,8 +20,9 @@ use std::path::{Path, PathBuf};
 /// trailer formatting 60, the working-copy writes 61 to 67, and the remote writes 68, 69 and 69a and packing 70, and
 /// the system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no method); 74,
 /// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; 78,
-/// `commit_signature`; and the questions Tessera asks, 79 to 82: `is_sparse`, `tracks_path`,
-/// `ignore_rule_files_by_role` and `worktree_link`.
+/// `commit_signature`; the questions Tessera asks, 79 to 82: `is_sparse`, `tracks_path`,
+/// `ignore_rule_files_by_role` and `worktree_link`; and the questions Jin asks, 83 and 84: `folder_ignored_files`
+/// and `sparse_leaves_out`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -927,6 +928,39 @@ pub trait Vcs {
     /// common dir its `commondir` names, each resolved by name, neither checked to exist), or unknown (present but
     /// none of these). A system that cannot answer keeps this default, Unavailable. Answers Tessera's Done 9.
     fn worktree_link(&self, _dir: &Path) -> Result<WorktreeLink, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 83. The files under `dir` that `dir`'s own `.gitignore` files keep out, for a folder whose rules are its own,
+    /// such as an outside folder holding a jj workspace that is not colocated. Only the `.gitignore` files in `dir` and
+    /// its sub-folders are read, each applying to its own folder and below by git's ignore-pattern rules; no parent
+    /// folder's rules, no `info/exclude`, no `core.excludesFile`, no configuration and no index are read, so a file an
+    /// index tracks is listed if the rules match it. Each ignored file is relative to `dir`, sorted by bytes; a file
+    /// inside an ignored folder is listed; a link is listed as a file and never followed. An entry named `.git` is
+    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. A `.gitignore` or folder
+    /// that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so it takes no
+    /// slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
+    /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
+    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin's
+    /// ccjin.
+    fn folder_ignored_files(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 84. Whether the sparse patterns of `dir`'s working copy leave `path` out: false when the last pattern that
+    /// matches `path` (or, when none does, the nearest folder above it that one matches) is a positive one, true
+    /// otherwise. `path` is `/`-separated from the working copy's top, which `dir` must be; one ending in `/` is asked
+    /// as a folder, any other as a file; it is checked as question 80 checks it (Failed("not a usable path: ...")), a
+    /// trailing `/` allowed. The patterns are `<git dir>/info/sparse-checkout`, the git dir found from `dir`'s own
+    /// `.git` as question 79 finds it; cone and no-cone files are read alike, every pattern read from the top (one
+    /// holding a `/` is anchored to the top, one without matches a name at any depth), and `core.sparseCheckoutCone` is
+    /// not read. The answer is what the file says, whether or not sparse checkout is on; with no file there it is false
+    /// for every path. A `dir` with no `.git` of its own is Failed("no .git of its own"); a file that cannot be read
+    /// for another reason is Failed naming it. It runs no git, so it takes no slot, and it takes no deadline or cancel
+    /// handle of its own; as every call (spec section 11) and as `worktree_link`, a call given an already-cancelled
+    /// handle or a zero deadline (through `GitVcsUnder`) answers Stopped before anything is read. A system that cannot
+    /// answer keeps this default, Unavailable. Answers Jin's ccjin.
+    fn sparse_leaves_out(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
