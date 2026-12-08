@@ -35,7 +35,7 @@ that matches `VcsError` exhaustively needs an arm for it. The process cap holds 
 
 ### Changed in 0.6.5
 
-- A bounded `read-tree`, `update-index`, `checkout-index` or `write-tree` is never stopped as stuck; only its total
+- A bounded `read-tree`, `update-index` or `write-tree` is never stopped as stuck; only its total
   limit applies, so a busy machine no longer fails a squash at 10 s. Reads keep the stuck limit (spec section 1,
   rule 7).
 - New `VcsWorkingCopies` question `sparse_off` (85): makes a working copy whole, as `git sparse-checkout disable`

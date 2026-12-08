@@ -70,8 +70,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    A git is working when a thread of its process is running or ready to run (on Linux every task's state is read),
    or its cpu time (user plus kernel) grew since the last look; stuck means neither. On Windows only the cpu time is
    read (`GetProcessTimes`). Where neither can be read, git is never taken as stuck; only the total limit applies.
-   Nor is a bounded run of an index or file writer ever taken as stuck: `read-tree`, `update-index`,
-   `checkout-index` and `write-tree`, wherever they run (a private index included, as questions 57, 59 and 74 use).
+   Nor is a bounded run of an index writer ever taken as stuck: `read-tree`, `update-index` and `write-tree`,
+   wherever they run (a private index included, as questions 57, 59 and 74 use).
    Their work is disk work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar
    #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load). Only the total limit applies to
    them. Reads keep the stuck limit; a subcommand found to stall the same way is added to this list by name.
@@ -273,7 +273,8 @@ Every write follows section 1, and also:
    label hooks read (W20) are batch 3.
 3. **Limits.** A write of objects or refs is bounded. A write of a working copy's files (61-67 and 85), the network
    writes (68, 69, and question 63's fetch of missing blobs) and packing (70) run with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
-   the crate has two modes, bounded and unlimited, and no third. A write's own small reads (the lock-path reads of
+   the crate has three modes: bounded, bounded for an index writer (never taken as stuck, section 1, rule 7) and
+  unlimited, and no fourth. A write's own small reads (the lock-path reads of
   section 11, question 85's whole-copy check) stay bounded inside an unlimited write. The network writes run with
    `GIT_TERMINAL_PROMPT=0`.
 4. **Outcomes are enums.** Each named outcome is a variant of one answer enum, one per file.
