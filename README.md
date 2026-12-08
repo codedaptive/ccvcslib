@@ -13,7 +13,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.3" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.4" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -32,6 +32,15 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.4
+
+- Two new `VcsReads` questions (spec section 16), additive, so no signature changes, and neither runs git:
+  `folder_ignored_files` (question 83), the files under a folder that the folder's own `.gitignore` files keep out,
+  with no `.git` needed and no parent repository's rules, `info/exclude` or `core.excludesFile` applied;
+  `sparse_leaves_out` (84), whether a working copy's sparse patterns leave a path out, answered per path from
+  `info/sparse-checkout` in cone and no-cone mode alike. Both match by git's ignore-pattern rules (gitignore(5)).
+  A type that implements `VcsReads` itself gets them as `Unavailable`.
 
 ### Changed in 0.6.3
 

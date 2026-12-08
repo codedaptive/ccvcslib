@@ -20,6 +20,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
 | 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13, macOS only since creator #888), atomic push, blobs and trees from bytes, signatures (14) | this file |
 | 7 | v0.6.3 (Bob 2026-12-07, for Tessera's Done 9): a sparse copy without a git run (79), whether the index tracks a path (80), ignore-rule files with their roles (81), a working copy's `.git` link read from files (82) (15) | this file |
+| 8 | v0.6.4 (Bob 2026-12-08, creator #986, for Jin's ccjin): the files a folder's own `.gitignore` files keep out (83), whether the sparse patterns leave a path out (84), no git run in either (16) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -39,7 +40,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `GIT_LITERAL_PATHSPECS=1`. These runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
    question 74's hook runs, which pass git no caller path, and whose hooks' pathspecs are their own (section 9).
-   Question 75's `ls-files` (and question 15's) also runs without it: its one pathspec is the library's own `:/`, the
+   Question 75's `ls-files` (and question 15's, and question 79's fallback read) also runs without it: its one pathspec is the library's own `:/`, the
    top of the working copy, which is magic, and it passes git no caller path.
    Questions 46, 59 and 63 take a path starting with `-` as it is: their paths go after `--` with
    `GIT_LITERAL_PATHSPECS=1` (and question 59's also on stdin to `update-index --index-info`), where git reads each as
@@ -742,7 +743,8 @@ The split, by question:
   (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77).
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
   `message_with_trailers` (60), `system_version` (71), `index_entries` (75), `commit_signature` (78), `is_sparse`
-  (79), `tracks_path` (80), `ignore_rule_files_by_role` (81) and `worktree_link` (82).
+  (79), `tracks_path` (80), `ignore_rule_files_by_role` (81), `worktree_link` (82), `folder_ignored_files` (83)
+  and `sparse_leaves_out` (84).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -812,8 +814,8 @@ Tao's approvals by signature), through creator acting for Bob. Each is a new met
 Asked by Orc-Tessera (codeteam-jj general log, 2026-12-07 15:01, 16:58 and 21:06) and Designer-Tessera
 (Q-done9-teardown-vcs), through creator acting for Bob: every question Tessera asks version control goes through
 ccvcslib. Each is a new method in `VcsReads` (section 12), so no signature changes and no caller breaks. Where the
-answer is in files, no git runs: questions 79 and 82 read files only, and 81 reads its exclude files' places from
-files and runs git only for `core.excludesFile`.
+answer is in files, no git runs: question 79 reads files where it can and runs one git read where it cannot; 82
+reads files only; and 81 reads its exclude files' places from files and runs git only for `core.excludesFile`.
 
 - **79. `is_sparse(dir) -> bool`.** Whether `dir`'s working copy leaves any tracked path out of its working tree: true
   when its index holds an entry marked skip-worktree (a sparse index's folder entries included), false otherwise,
@@ -824,7 +826,7 @@ files and runs git only for `core.excludesFile`.
   it answers false), entries read through to the first marked one; ids of the repository's hash length (SHA-1 or
   SHA-256, from `extensions.objectFormat` in the common dir's `config`, `[extensions]` section only). Anything the
   reader does not handle (another version, a split index's `link` extension, a hash length it cannot tell, a short
-  or broken file) and a `dir` with no `.git` of its own are answered by one read instead, `git ls-files -t -z`,
+  or broken file) and a `dir` with no `.git` of its own are answered by one read instead, `git ls-files -t -z -- :/`,
   true when any line is tagged `S`. Tests: a full copy (false); a cone copy with a folder left out (true); after
   `sparse-checkout disable` (false, the patterns file still there); a sparse index, `index.sparse=true` (true);
   index version 4; a linked worktree; a SHA-256 repository; `core.splitIndex=true` (answered by the read, same as
@@ -867,3 +869,60 @@ files and runs git only for `core.excludesFile`.
   after its admin folder is removed (`Linked`, `common` None); a relative `gitdir:` with `..` under a linked
   parent folder (resolved by name); no `.git` (`Absent`); a dangling `.git` link and a `.git` file of other text
   (`Unknown`).
+
+## 16. What Jin asks for ccjin (v0.6.4; Bob, 2026-12-08, creator #986)
+
+Asked by Jin (#26263, #26388) and the runners (#6265, #6421), through Ccvcslib-Orc (#989). Both are new methods in
+`VcsReads` (section 12), so no signature changes and no caller breaks. Neither runs git: each reads files only, so
+neither takes a slot (section 6) and neither has a git to stop, and section 1's rules 6, 7 and 9 do not apply.
+Under `GitVcs::under` (section 11), a deadline of zero or a handle already cancelled answers its `Stop` before
+anything is read, as question 82 does; past that point a deadline or a cancel has nothing to stop. Both
+match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once inside the crate and shared:
+- blank lines and lines starting with `#` match nothing; a leading `\` makes a `#` or `!` literal; trailing spaces
+  are dropped unless escaped with `\`; `!` re-includes what an earlier pattern excluded;
+- a pattern holding a `/` before its end is anchored to the folder its file belongs to; one without matches a name at
+  any depth below it; a trailing `/` matches folders only;
+- `*`, `?` and `[...]` never match `/`; a leading `**/`, a trailing `/**` and a `/**/` inside match any number of
+  folders; other `**` is `*`;
+- the last pattern that matches a path decides it; a path under a folder that is excluded stays excluded, whatever a
+  later `!` pattern says of the path itself;
+- bytes are compared exactly, case included (no `core.ignoreCase`: no configuration is read); a pattern that is not
+  UTF-8 is matched as bytes.
+
+- **83. `folder_ignored_files(dir) -> Vec<PathBuf>`.** The files under `dir` that `dir`'s own `.gitignore` files keep
+  out, for a folder whose rules are its own, such as an outside folder holding a jj workspace that is not colocated.
+  Only the `.gitignore` files in `dir` and its sub-folders are read, each applying to its own folder and below, as
+  git applies them; no parent folder's rules, no `info/exclude`, no `core.excludesFile` and no index are read, so a
+  `dir` inside another repository is answered with its own rules alone, and a file an index tracks is listed if the
+  rules match it. Each ignored file is listed relative to `dir`, sorted by bytes; a file inside an ignored
+  folder is listed (git still reads the folder). A link is listed as a file and never followed. An entry named
+  `.git` is skipped, and a sub-folder holding a `.git` entry is not entered (it is another repository). `dir` itself
+  may hold a `.git`; its `.gitignore` files are still the only rules read. An empty folder lists nothing. A
+  `.gitignore` or folder that cannot be read is `Failed` naming it; `dir` missing or not a folder is `Failed`.
+  Tests (ZITs): each answer equal to
+  `git --git-dir=<new repo> --work-tree=<dir> ls-files -o -i -z --exclude-per-directory=.gitignore` on the same
+  folder, run with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`. `<new repo>` is the git dir of a
+  repository just made by `git init` elsewhere: an empty folder is refused (git 2.56: `fatal: not a git
+  repository`), and the new one adds no rule, as its `info/exclude` holds only comments and the global setting keeps
+  `core.excludesFile` out. Cases: a plain pattern, an anchored
+  one, a trailing `/`, `**` in each place, `!` re-including a file, `!` failing under an excluded folder, an escaped
+  `#` and trailing space, a nested `.gitignore` overriding its parent's, a `dir` inside a repository whose own
+  `.gitignore` ignores more (not applied), a jj workspace's `.jj` folder (its own `.gitignore` of `/*`), a sub-folder
+  with a `.git` (not entered).
+- **84. `sparse_leaves_out(dir, path: &str) -> bool`.** Whether the sparse patterns of `dir`'s working copy leave
+  `path` out: decided by the last pattern that matches `path` itself; when none does, by the last that matches the
+  nearest folder above it, and so on up; false when the deciding pattern is a positive one, true when it is a `!`
+  one or none matches. `path` is `/`-separated from the working copy's top, which `dir` must be; one ending in `/` is asked as
+  a folder, any other as a file. The patterns are `<git dir>/info/sparse-checkout`, the git dir found from `dir`'s
+  own `.git` as question 79 finds it (so a linked worktree reads its own file). Cone and no-cone files are read the
+  same way, as the shared rules above with the file's folder taken as the working copy's top (so a pattern with
+  no `/` before its end, such as `*.txt`, still matches at any depth): a cone file is full patterns of a
+  narrower form and gives the cone answer, so `core.sparseCheckoutCone` is not read. The answer is what the file
+  says, whether or not sparse checkout is on (the file outlives `git sparse-checkout disable`); a caller that needs
+  both asks question 79 too. No file there: false for every path. A `dir` with no `.git` of its own is
+  `Failed("no .git of its own")`; a file that cannot be read for another reason is `Failed` naming it. `path` is
+  checked as question 80 checks it, a trailing `/` allowed. Tests (ZITs): each answer equal to `git sparse-checkout
+  check-rules -z` (given the path, run with `--no-cone` for a no-cone file) on the same copy, path by path: a cone
+  copy (a file at the top, a file in a parent of a cone folder, a file in the cone, one outside); a no-cone copy
+  with `!` patterns and `**`; a linked worktree with its own patterns; after `disable` (the file's answer); and no
+  patterns file (false), asserted alone, since `check-rules` is fatal with no patterns file.
