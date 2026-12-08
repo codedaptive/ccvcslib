@@ -6,6 +6,7 @@ use super::git_added_lines::git_added_lines;
 use super::git_choose_paths::git_choose_paths;
 use super::git_make_empty_working_copy::git_make_empty_working_copy;
 use super::git_remove_working_copy::git_remove_working_copy;
+use super::git_sparse_off::git_sparse_off;
 use super::git_fetch_ref::git_fetch_ref;
 use super::git_pack_store::git_pack_store;
 use super::git_system_version::git_system_version;
@@ -499,6 +500,12 @@ impl Vcs for GitVcs {
         git_remove_working_copy(self.policy, dir, copy, even_with_changes)
     }
 
+    /// `git_sparse_off`: rev-parse --git-path index, the fill with no index file, else the whole-copy check (the
+    /// sparse setting, then `git_is_sparse`), then `sparse-checkout disable` unless the copy is whole.
+    fn sparse_off(&self, dir: &Path) -> Result<(), VcsError> {
+        git_sparse_off(self.policy, dir)
+    }
+
     /// `git_fetch_ref`: one forced `fetch` of one refspec, writing no other ref; the network write with no time limit.
     fn fetch_ref(&self, dir: &Path, remote: &str, remote_ref: &str, local_ref: &str) -> Result<FetchOutcome, VcsError> {
         git_fetch_ref(self.policy, dir, remote, remote_ref, local_ref)
@@ -587,7 +594,7 @@ impl Vcs for GitVcs {
     }
 
     /// `git_fill_working_copy`: `read-tree --reset --no-sparse-checkout HEAD`, then
-    /// `checkout-index -a -f --ignore-skip-worktree-bits`.
+    /// `checkout-index -a -f -u --ignore-skip-worktree-bits`.
     fn fill_working_copy(&self, dir: &Path) -> Result<(), VcsError> {
         git_fill_working_copy(self.policy, dir)
     }

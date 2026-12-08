@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 92 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 93 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -21,22 +21,24 @@ use std::path::{Path, PathBuf};
 /// the system's version 71; 72 and 73 are the operation label that 52, 53 and 69 take (a type, no method); 74,
 /// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; 78,
 /// `commit_signature`; the questions Tessera asks, 79 to 82: `is_sparse`, `tracks_path`,
-/// `ignore_rule_files_by_role` and `worktree_link`; and the questions Jin asks, 83 and 84: `folder_ignored_files`
-/// and `sparse_leaves_out`.
+/// `ignore_rule_files_by_role` and `worktree_link`; and the questions Jin asks, 83 and 84, and 85 with Mortar: `folder_ignored_files`,
+/// `sparse_leaves_out` and `sparse_off`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
 /// callers keep their own walk-up and canonical step. A method's doc may name the callers that ask its question, and names
 /// the fork code it reproduces, where there is one (paths from the repository root; `fork :N` is 4fdda779 src/extraction/index.ts:N;
 /// `blast/diff.ts`, `orphans/index.ts` and `shared/git.ts` are under 4fdda779 src/extensions/queries/).
-/// Git's calls are bounded (10 s stuck, 60 s in all), except the copy and write calls of questions 19, 22, 23, 24, 25,
+/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index` and
+/// `write-tree` are never taken as stuck), except the copy and write calls of questions 19, 22, 23, 24, 25,
 /// 29 and 30, the reads of 27 and 28, question 14's read (how many bytes it reads is the caller's), the network read
-/// of 49's `remote_refs`, every run of the working-copy writes 61 to 67, the network writes 68, 69 and 69a and packing
-/// 70, which have no time limit (the top-level read inside 19 and 25 is still bounded). Every read question's git runs
+/// of 49's `remote_refs`, every run but an armed call's lock-path `rev-parse` read of the working-copy writes 61 to 67 and 85, the network writes 68, 69 and 69a and
+/// packing 70, which have no time limit (the top-level read inside 19 and 25, and 85's read of the index as 79
+/// makes it when it cannot read the index file, are still bounded). Every read question's git runs
 /// with `GIT_NO_LAZY_FETCH=1`, but 49's `remote_refs` and the `replay -h` probe `can_replay` shares with 56's write
 /// (which run unmarked), so on git 2.44 and later a partial clone fetches nothing and an object it lacks is answered
 /// as one with no object. Of the writes' own reads, only 63's two that find missing blobs (`ls-tree` and
-/// `cat-file --batch-check`) run with it.
+/// `cat-file --batch-check`) and 85's bounded index read (79's `ls-files`, which reads no object) run with it.
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
 // then wants the doc's later lines indented under it; the number is the method's question, not a list.
 #[allow(clippy::doc_lazy_continuation)]
@@ -719,8 +721,10 @@ pub trait Vcs {
     }
 
     /// 65. Writes every file of the revision checked out in `dir`'s working copy, whatever its partial settings,
-    /// which stay as they are. Nothing is refused before it runs. A system that cannot answer keeps this default,
-    /// Unavailable.
+    /// which stay as they are, and sets the index to that revision with the stat data of the files written, so
+    /// no tracked file shows as changed to `git status` or `git diff-files`, with no refresh; untracked files are left
+    /// as they are. Nothing is refused before it runs. A system that cannot answer keeps
+    /// this default, Unavailable.
     fn fill_working_copy(&self, _dir: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -937,9 +941,10 @@ pub trait Vcs {
     /// folder's rules, no `info/exclude`, no `core.excludesFile`, no configuration and no index are read, so a file an
     /// index tracks is listed if the rules match it. Each ignored file is relative to `dir`, sorted by bytes; a file
     /// inside an ignored folder is listed; a link is listed as a file and never followed. An entry named `.git` is
-    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. A `.gitignore` or folder
-    /// that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so it takes no
-    /// slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
+    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. An entry named `.jj` is
+    /// skipped too, at any depth, whatever the rules say, so a jj workspace's store is never walked. A `.gitignore`
+    /// or folder that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so
+    /// it takes no slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
     /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
     /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin's
     /// ccjin.
@@ -961,6 +966,15 @@ pub trait Vcs {
     /// handle or a zero deadline (through `GitVcsUnder`) answers Stopped before anything is read. A system that cannot
     /// answer keeps this default, Unavailable. Answers Jin's ccjin.
     fn sparse_leaves_out(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 85. Makes `dir`'s working copy whole and turns its partial checkout off: every file the partial patterns left
+    /// out is written, no path stays left out, and a local edit, a deleted file and an untracked file are kept. A copy
+    /// already whole is left as it is; one with no index file yet, as question 64 leaves one, is filled whole (as
+    /// question 65 does) and then turned off; a repeat after a stopped call finishes the work. Nothing is refused
+    /// before it runs. A system that cannot answer keeps this default, Unavailable.
+    fn sparse_off(&self, _dir: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
 }

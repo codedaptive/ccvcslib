@@ -20,7 +20,8 @@ use std::path::Path;
 /// not ignored, as `add -A` takes them), starting from `base` so that paths a partial copy leaves out of its cone
 /// keep `base`'s entries, with `excludes` left out while the files are taken, and answers its id. Refused before git
 /// runs (Failed, no exit status): `base` not a full id ("not a revision id"), then the first exclude
-/// `exclude_pathspec` refuses ("not a usable exclude: ..."). Then, all bounded under `policy` with `GIT_ENV_STORED`:
+/// `exclude_pathspec` refuses ("not a usable exclude: ..."). Then, all bounded (`read-tree`, `update-index` and `write-tree` never taken as stuck) under `policy` with
+/// `GIT_ENV_STORED`:
 /// 1. `git -c diff.autoRefreshIndex=false rev-parse --show-prefix` in `dir`: any prefix but an empty one is
 ///    Failed("not the top of a working copy"), before anything is written, since `add -A -- .` from a sub-folder
 ///    would leave out the rest of the copy.
@@ -52,17 +53,17 @@ pub(crate) fn git_files_as_tree(
     let temp = TempIndex::make()?;
     let add_env = [GIT_ENV_STORED.as_slice(), &temp.env()].concat();
     let env = [add_env.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))]].concat();
-    let run = |args: &[&str], env: &[(&str, Option<&str>)]| {
-        git_run_with_input(dir, args, policy, env, None, GitLimit::Bounded)
+    let run = |args: &[&str], env: &[(&str, Option<&str>)], limit| {
+        git_run_with_input(dir, args, policy, env, None, limit)
     };
-    reply_bytes(run(&["read-tree", "--end-of-options", &base.0], &env))?;
+    reply_bytes(run(&["read-tree", "--end-of-options", &base.0], &env, GitLimit::BoundedWrite))?;
     if is_partial_copy(policy, dir, &env, &[], GitLimit::Bounded)? {
         mark_outside_cone(policy, dir, &env, &[], GitLimit::Bounded, false)?;
     }
     let add = [&["add", "--sparse", "-A", "--", "."][..], &pathspecs.iter().map(String::as_str).collect::<Vec<_>>()]
         .concat();
-    reply_bytes(run(&add, &add_env))?;
-    reply_tree_id(run(&["write-tree"], &env))
+    reply_bytes(run(&add, &add_env, GitLimit::Bounded))?;
+    reply_tree_id(run(&["write-tree"], &env, GitLimit::BoundedWrite))
 }
 
 /// Ok when `rev-parse --show-prefix` in `dir` prints no prefix (nothing, or one line feed): `dir` is its working

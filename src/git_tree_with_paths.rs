@@ -25,7 +25,7 @@ use std::path::Path;
 /// Refused(FolderInFrom), the first in path order. The paths `from` lacks, when there are any, get the same read on
 /// `base`; one naming a folder there is Refused(FolderInBase), since removing a folder's own name would leave the
 /// files under it. Both reads give `GIT_LITERAL_PATHSPECS=1` (each path names only itself) and `GIT_ENV_STORED`.
-/// Then three bounded runs on one `TempIndex`, each with `GIT_ENV_STORED` and the temp index's `GIT_INDEX_FILE` and
+/// Then three runs, bounded but never taken as stuck, on one `TempIndex`, each with `GIT_ENV_STORED` and the temp index's `GIT_INDEX_FILE` and
 /// `core.splitIndex=false`: `read-tree --end-of-options <base>`, `update-index -z --index-info` fed `index_info_stdin` (from's entry, or
 /// git's remove line with base's id length), and `write-tree`, read by `reply_tree_id` (one full id line, else Failed
 /// naming what came back). With no paths no read runs and the three runs answer `base`'s tree. Only objects are written:
@@ -57,8 +57,9 @@ pub(crate) fn git_tree_with_paths(
     let lines = names.iter().zip(&taken).map(|(name, entry)| (*name, entry.as_ref())).collect::<Vec<_>>();
     let index = TempIndex::make()?;
     let env = [GIT_ENV_STORED.as_slice(), &index.env()].concat();
-    let run =
-        |args: &[&str], input: Option<&[u8]>| git_run_with_input(dir, args, policy, &env, input, GitLimit::Bounded);
+    let run = |args: &[&str], input: Option<&[u8]>| {
+        git_run_with_input(dir, args, policy, &env, input, GitLimit::BoundedWrite)
+    };
     reply_bytes(run(&["read-tree", "--end-of-options", &base.0], None))?;
     reply_bytes(run(&["update-index", "-z", "--index-info"], Some(index_info_stdin(&lines, base.0.len()).as_slice())))?;
     Ok(TreeWithPathsOutcome::Tree(reply_tree_id(run(&["write-tree"], None))?))

@@ -18,7 +18,8 @@ use super::GitEnvPolicy;
 /// `make_repository`, `record_nested_repository`) run their copy or write with no time limit (the top-level read
 /// inside the first two and the prefix read inside `track_paths_with_kinds` stay bounded), as do the build id's reads
 /// `working_tree_diff` and `untracked_entries`, every run of the working-copy writes 61 to 67 (`set_index` to
-/// `remove_working_copy`), the network writes `fetch_ref`, `push_refs` and `push_refs_atomic`, and `pack_store`'s
+/// `remove_working_copy`) and 85 (`sparse_off`) but an armed call's lock-path `rev-parse` read and 85's whole-copy
+/// `ls-files` (`git_is_sparse`), the network writes `fetch_ref`, `push_refs` and `push_refs_atomic`, and `pack_store`'s
 /// packing.
 #[derive(Debug, Clone, Copy)]
 pub struct GitVcs {
