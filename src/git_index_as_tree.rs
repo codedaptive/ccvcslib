@@ -18,7 +18,7 @@ use super::{GitEnvPolicy, IndexTreeOutcome, VcsError};
 use std::path::Path;
 
 /// The tree `dir`'s working copy's index holds, as Tree, or Unmerged naming its unmerged paths. All runs bounded
-/// under `policy` with `GIT_ENV_STORED`:
+/// (`write-tree` never taken as stuck) under `policy` with `GIT_ENV_STORED`:
 /// 1. `TempIndex::seeded` copies the index git uses in `dir` (one `rev-parse --git-path index` read); a working copy
 ///    with no index file gives an empty copy, so the answer is the empty tree.
 /// 2. `write-tree` in `dir` on the copy (its `GIT_INDEX_FILE`, with `core.splitIndex=false`), read by
@@ -34,7 +34,7 @@ use std::path::Path;
 pub(crate) fn git_index_as_tree(policy: GitEnvPolicy, dir: &Path) -> Result<IndexTreeOutcome, VcsError> {
     let temp = TempIndex::seeded(policy, dir, &[])?;
     let env = [GIT_ENV_STORED.as_slice(), &temp.env()].concat();
-    let reply = git_run_with_input(dir, &["write-tree"], policy, &env, None, GitLimit::Bounded);
+    let reply = git_run_with_input(dir, &["write-tree"], policy, &env, None, GitLimit::BoundedWrite);
     if matches!(reply, GitReply::Exit { .. }) {
         return match list_unmerged(policy, dir, &env).map(|listing| read_unmerged_paths(&listing)) {
             Ok(Ok(paths)) if !paths.is_empty() => Ok(IndexTreeOutcome::Unmerged(paths)),

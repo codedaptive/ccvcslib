@@ -506,9 +506,10 @@ pub trait VcsReads {
     /// folder's rules, no `info/exclude`, no `core.excludesFile`, no configuration and no index are read, so a file an
     /// index tracks is listed if the rules match it. Each ignored file is relative to `dir`, sorted by bytes; a file
     /// inside an ignored folder is listed; a link is listed as a file and never followed. An entry named `.git` is
-    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. A `.gitignore` or folder
-    /// that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so it takes no
-    /// slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
+    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. An entry named `.jj` is
+    /// skipped too, at any depth, whatever the rules say, so a jj workspace's store is never walked. A `.gitignore`
+    /// or folder that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so
+    /// it takes no slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
     /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
     /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin's
     /// ccjin.

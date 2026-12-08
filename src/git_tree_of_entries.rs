@@ -17,11 +17,12 @@ use std::path::Path;
 
 /// Writes the tree holding exactly `entries`, folders made from their paths' parts, and answers its id; no entries
 /// answer the empty tree. Before anything runs, `refuse_tree_entries`' refusal (Failed, no exit status). Then up to
-/// two bounded runs on a fresh, empty `TempIndex`, each with `GIT_ENV_STORED` and the temp index's `GIT_INDEX_FILE`
-/// and `core.splitIndex=false`: `update-index -z --index-info` fed `index_info_stdin` (each entry's mode, id and
-/// path; skipped with no entries), and `write-tree`, read by `reply_tree_id`. An id the store lacks is git's own
-/// refusal at `write-tree`, Failed with its exit code and words; Unavailable when git cannot run. Only objects are
-/// written: the temp index is removed on every return, and the working copy's index is never read or written.
+/// two runs, bounded but never taken as stuck, on a fresh, empty `TempIndex`, each with `GIT_ENV_STORED` and the
+/// temp index's `GIT_INDEX_FILE` and `core.splitIndex=false`: `update-index -z --index-info` fed `index_info_stdin`
+/// (each entry's mode, id and path; skipped with no entries), and `write-tree`, read by `reply_tree_id`. An id the
+/// store lacks is git's own refusal at `write-tree`, Failed with its exit code and words; Unavailable when git cannot
+/// run. Only objects are written: the temp index is removed on every return, and the working copy's index is never
+/// read or written.
 pub(crate) fn git_tree_of_entries(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -32,8 +33,9 @@ pub(crate) fn git_tree_of_entries(
     let lines = entries.iter().zip(&taken).map(|(entry, taken)| (entry.path.as_str(), Some(taken))).collect::<Vec<_>>();
     let index = TempIndex::make()?;
     let env = [GIT_ENV_STORED.as_slice(), &index.env()].concat();
-    let run =
-        |args: &[&str], input: Option<&[u8]>| git_run_with_input(dir, args, policy, &env, input, GitLimit::Bounded);
+    let run = |args: &[&str], input: Option<&[u8]>| {
+        git_run_with_input(dir, args, policy, &env, input, GitLimit::BoundedWrite)
+    };
     if !lines.is_empty() {
         // Every line sets an entry, so none is a remove line and the remove line's id length is never used.
         reply_bytes(run(&["update-index", "-z", "--index-info"], Some(index_info_stdin(&lines, 0).as_slice())))?;

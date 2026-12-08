@@ -3,7 +3,7 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsWorkingCopies` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 11 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 12 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, Revision, VcsError, MoveOutcome};
@@ -91,8 +91,10 @@ pub trait VcsWorkingCopies {
     }
 
     /// 65. Writes every file of the revision checked out in `dir`'s working copy, whatever its partial settings,
-    /// which stay as they are. Nothing is refused before it runs. A system that cannot answer keeps this default,
-    /// Unavailable.
+    /// which stay as they are, and sets the index to that revision with the stat data of the files written, so
+    /// no tracked file shows as changed to `git status` or `git diff-files`, with no refresh; untracked files are left
+    /// as they are. Nothing is refused before it runs. A system that cannot answer keeps
+    /// this default, Unavailable.
     fn fill_working_copy(&self, _dir: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -115,6 +117,15 @@ pub trait VcsWorkingCopies {
     /// refusal, Failed with nothing removed, unless `even_with_changes`. A `copy` that cannot be made an absolute
     /// path, or is not UTF-8, is Failed before anything runs. A system that cannot answer keeps this default, Unavailable.
     fn remove_working_copy(&self, _dir: &Path, _copy: &Path, _even_with_changes: bool) -> Result<(), VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 85. Makes `dir`'s working copy whole and turns its partial checkout off: every file the partial patterns left
+    /// out is written, no path stays left out, and a local edit, a deleted file and an untracked file are kept. A copy
+    /// already whole is left as it is; one with no index file yet, as question 64 leaves one, is filled whole (as
+    /// question 65 does) and then turned off; a repeat after a stopped call finishes the work. Nothing is refused
+    /// before it runs. A system that cannot answer keeps this default, Unavailable.
+    fn sparse_off(&self, _dir: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
 }
@@ -158,5 +169,8 @@ impl<T: Vcs + ?Sized> VcsWorkingCopies for T {
     }
     fn remove_working_copy(&self, dir: &Path, copy: &Path, even_with_changes: bool) -> Result<(), VcsError> {
         Vcs::remove_working_copy(self, dir, copy, even_with_changes)
+    }
+    fn sparse_off(&self, dir: &Path) -> Result<(), VcsError> {
+        Vcs::sparse_off(self, dir)
     }
 }

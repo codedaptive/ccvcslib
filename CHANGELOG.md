@@ -2,6 +2,24 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.5 — 2026-12-08
+
+**Git writes are not stopped as stuck; a new question makes a working copy whole.**
+
+What changes:
+
+- A bounded `read-tree`, `update-index`, `checkout-index` or `write-tree` is never stopped as stuck; only its total
+  limit applies, so a busy machine no longer fails a squash at 10 s. Reads keep the stuck limit.
+- New `VcsWorkingCopies` question `sparse_off` (85): makes a working copy whole, as `git sparse-checkout disable`
+  does, keeping local edits, deleted files and untracked files. A copy already whole is unchanged, a copy with no
+  index yet is filled whole, and a call after a stopped run finishes it. No time limit; a stopped call names
+  `index.lock`.
+- `fill_working_copy` (65) now leaves the index stat data fresh, so no tracked file shows as changed to `git status`
+  or `git diff-files` without a refresh.
+- `folder_ignored_files` (83) skips any entry named `.jj`, file or folder, at any depth, whatever the `.gitignore`
+  rules say; that is the one place its answer differs from git's `ls-files -o -i`.
+- Additive: no signature changes.
+
 ## 0.6.4 — 2026-12-08
 
 **Two new questions on `VcsReads`.**

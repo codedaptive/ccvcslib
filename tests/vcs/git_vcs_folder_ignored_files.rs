@@ -18,8 +18,11 @@ fn oracle(git_dir: &Path, dir: &Path) -> Vec<PathBuf> {
         .env_remove("GIT_COMMON_DIR")
         .output().unwrap();
     assert!(out.status.success(), "git oracle: {}", String::from_utf8_lossy(&out.stderr));
+    // The spec differs from git's listing only by excluding .jj entries.
     out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty())
-        .map(|s| PathBuf::from(std::str::from_utf8(s).unwrap())).collect()
+        .map(|s| std::str::from_utf8(s).unwrap())
+        .filter(|s| !s.split('/').any(|component| component == ".jj"))
+        .map(PathBuf::from).collect()
 }
 
 /// A row: its label, the files written (name, content), and the ignored paths expected.
@@ -42,7 +45,10 @@ fn folder_ignored_files_matches_git() {
         ("excluded-parent", &[(".gitignore", "out/\n!out/keep\n"), ("out/keep", ""), ("out/drop", "")], &["out/drop", "out/keep"]),
         ("escaped", &[(".gitignore", "\\#name\nspace\\ \n"), ("#name", ""), ("space ", ""), ("space", "")], &["#name", "space "]),
         ("nested-rules", &[(".gitignore", "*.log\n"), ("sub/.gitignore", "!keep.log\n"), ("sub/keep.log", ""), ("sub/drop.log", "")], &["sub/drop.log"]),
-        ("jj", &[(".jj/.gitignore", "/*\n"), (".jj/state", ""), (".jj/deep/file", "")], &[".jj/.gitignore", ".jj/deep/file", ".jj/state"]),
+        ("jj", &[(".gitignore", "*.tmp\n"), ("x.tmp", ""), (".jj/.gitignore", "/*\n"), (".jj/state", ""), (".jj/deep/file", ""), (".jj/y.tmp", "")], &["x.tmp"]),
+        ("jj-file", &[(".gitignore", "*\n"), (".jj", ""), ("a", "")], &[".gitignore", "a"]),
+        ("jj-file-excluded", &[(".gitignore", "out/\n"), ("out/.jj", ""), ("out/keep", "")], &["out/keep"]),
+        ("jj-nested", &[(".gitignore", "*.tmp\n"), ("sub/.jj/.gitignore", "/*\n"), ("sub/.jj/state", ""), ("sub/.jj/a.tmp", ""), ("sub/b.tmp", "")], &["sub/b.tmp"]),
         ("nested-repo", &[(".gitignore", "*.tmp\n"), ("outside.tmp", ""), ("child/.git/config", ""), ("child/inside.tmp", "")], &["outside.tmp"]),
         ("outer-rules", &[(".gitignore", "*.tmp\n"), ("inside.tmp", ""), ("outer-only.log", "")], &["inside.tmp"]),
         ("tracked", &[(".gitignore", "*.tmp\n"), ("tracked.tmp", "")], &["tracked.tmp"]),

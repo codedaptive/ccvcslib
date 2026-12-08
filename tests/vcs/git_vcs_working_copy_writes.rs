@@ -510,6 +510,8 @@ fn fill_working_copy_writes_every_file_even_after_choosing_paths() {
         for (path, contents) in [("README.md", "# fixture\n"), ("src/deep/sub/leaf.ts", "export const leaf = 1;\n"), ("d/file", "d contents\n"), ("e/file", "e contents\n")] {
             assert_eq!(fs::read_to_string(copy.join(path)).unwrap(), contents, "sparse={sparse}, {path}");
         }
+        assert!(std::process::Command::new("git").args(["diff-files", "--quiet"])
+            .current_dir(&copy).status().expect("git runs").success(), "diff-files failed, sparse={sparse}");
         assert_eq!(git_out(&copy, &["ls-files", "-t"]), "H README.md\nH d/file\nH e/file\nH src/deep/sub/leaf.ts");
         assert_eq!(git_out(&copy, &["status", "--porcelain"]), "");
     }

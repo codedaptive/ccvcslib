@@ -46,7 +46,6 @@ fn sparse_leaves_out_matches_git() {
     git(&noslash, &["sparse-checkout", "set", "--no-cone", "*.txt"]);
     let slash = init_repo(&tmp.join("slash"));
     git(&slash, &["sparse-checkout", "set", "--no-cone", "a/*.txt"]);
-    let mut failures = Vec::new();
     for (label, dir, path, no_cone_mode, expected) in [
         ("cone top", &repo, "top.txt", false, false),
         ("cone parent file", &repo, "a/parent.txt", false, false),
@@ -69,15 +68,10 @@ fn sparse_leaves_out_matches_git() {
         ("linked own inclusion", &linked, "other/file", false, false),
         ("linked own exclusion", &linked, "a/b/file.txt", false, true),
     ] {
-        if std::panic::catch_unwind(|| {
-            let from_git = git_leaves_out(dir, path, no_cone_mode);
-            assert_eq!(from_git, expected, "git fixture: {label}");
-            assert_eq!(GitVcs::default().sparse_leaves_out(dir, path), Ok(from_git), "{label}");
-        }).is_err() {
-            failures.push(label);
-        }
+        let from_git = git_leaves_out(dir, path, no_cone_mode);
+        assert_eq!(from_git, expected, "git fixture: {label}");
+        assert_eq!(GitVcs::default().sparse_leaves_out(dir, path), Ok(from_git), "{label}");
     }
-    assert!(failures.is_empty(), "failed rows: {failures:?}");
     git(&repo, &["sparse-checkout", "disable"]);
     assert!(repo.join(".git/info/sparse-checkout").exists(), "disabled retains patterns");
     for (path, expected) in [("a/b/file.txt", false), ("outside/file.txt", true)] {

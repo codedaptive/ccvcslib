@@ -22,9 +22,9 @@ type Level = (usize, Vec<IgnorePattern>);
 /// The files under `dir` that the `.gitignore` files in `dir` and its sub-folders exclude, each relative to `dir`,
 /// sorted by bytes. Rules are tried from the deepest `.gitignore` up to `dir`'s own, and the first that has a verdict
 /// on a path decides it; a folder's `.gitignore` applies to what is inside it, not to the folder. Every file under an
-/// excluded folder is listed. Links are files and never followed; an entry named `.git` is skipped and a sub-folder
-/// holding a `.git` entry is not entered. Failed when `dir` is missing or not a folder, or when a `.gitignore`, a
-/// folder or an entry cannot be read.
+/// excluded folder is listed. Links are files and never followed; an entry named `.git` or `.jj` is skipped, at any
+/// depth, whatever the rules say, and a sub-folder holding a `.git` entry is not entered. Failed when `dir` is missing
+/// or not a folder, or when a `.gitignore`, a folder or an entry cannot be read.
 pub(crate) fn git_folder_ignored_files(dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
     if !fs::metadata(dir).map_err(|error| cannot_read(dir, error))?.is_dir() {
         return Err(VcsError::Failed(format!("{} is not a folder", dir.display()).into()));
@@ -76,14 +76,14 @@ fn list_all(folder: &Path, rel: &[u8], found: &mut Vec<Vec<u8>>) -> Result<(), V
     Ok(())
 }
 
-/// `folder`'s entries but `.git`: each one's path, its path relative to `dir` as `/`-separated bytes, and whether it
-/// is a real folder by its own metadata (a link, even to a folder, is not).
+/// `folder`'s entries but `.git` and `.jj`: each one's path, its path relative to `dir` as `/`-separated bytes, and
+/// whether it is a real folder by its own metadata (a link, even to a folder, is not).
 fn entries(folder: &Path, rel: &[u8]) -> Result<Vec<(PathBuf, Vec<u8>, bool)>, VcsError> {
     let mut out = Vec::new();
     for entry in fs::read_dir(folder).map_err(|error| cannot_read(folder, error))? {
         let path = entry.map_err(|error| cannot_read(folder, error))?.path();
         let Some(name) = path.file_name() else { continue };
-        if name == ".git" {
+        if name == ".git" || name == ".jj" {
             continue;
         }
         let is_folder = fs::symlink_metadata(&path).map_err(|error| cannot_read(&path, error))?.is_dir();

@@ -321,6 +321,10 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::remove_working_copy(vcs, dir, copy, even_with_changes))
     }
 
+    fn sparse_off(&self, dir: &Path) -> Result<(), VcsError> {
+        self.run(|vcs| Vcs::sparse_off(vcs, dir))
+    }
+
     fn fetch_ref(&self, dir: &Path, remote: &str, remote_ref: &str, local_ref: &str) -> Result<FetchOutcome, VcsError> {
         self.run(|vcs| Vcs::fetch_ref(vcs, dir, remote, remote_ref, local_ref))
     }
