@@ -13,7 +13,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.4" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.5" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -32,6 +32,20 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.5
+
+- A bounded `read-tree`, `update-index`, `checkout-index` or `write-tree` is never stopped as stuck; only its total
+  limit applies, so a busy machine no longer fails a squash at 10 s. Reads keep the stuck limit (spec section 1,
+  rule 7).
+- New `VcsWorkingCopies` question `sparse_off` (85): makes a working copy whole, as `git sparse-checkout disable`
+  does, keeping local edits, deleted files and untracked files; a copy already whole is unchanged, a copy with no
+  index yet is filled whole, and a call after a stopped run finishes it. No time limit; a stopped call names
+  `index.lock`.
+- `fill_working_copy` (65) now leaves the index's stat data fresh, so no tracked file shows as changed to
+  `git status` or `git diff-files` without a refresh.
+- `folder_ignored_files` (83) skips any entry named `.jj`, file or folder, at any depth, whatever the `.gitignore`
+  rules say; that is the one place its answer differs from git's `ls-files -o -i`.
 
 ### Changed in 0.6.4
 
