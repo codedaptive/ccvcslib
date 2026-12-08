@@ -5,8 +5,9 @@
 - Asked by: Mortar (#26873, #26736, #26828) and Jin (#26490), through Ccvcslib-Orc (#1037)
 
 ## What changed in the spec
-- Section 1, rule 7: a bounded run of `read-tree`, `update-index`, `checkout-index` or `write-tree` is never taken
-  as stuck; only the total limit applies to it.
+- Section 1, rule 7: a bounded run of `read-tree`, `update-index` or `write-tree` is never taken as stuck; only the
+  total limit applies to it (`GitLimit::BoundedWrite`, a third mode, section 5, rule 3). `checkout-index` is not
+  listed: every run of it is unlimited already.
 - New question 85, `sparse_off`, in `VcsWorkingCopies`: a working copy made whole, as `sparse-checkout disable`.
 - Question 65: the index ends with the stat data of the files it wrote (`checkout-index -u`), and the lock is named.
 - Question 83: an entry named `.jj` is skipped at any depth.
