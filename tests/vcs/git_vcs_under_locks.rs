@@ -10,12 +10,12 @@ use crate::test_repo::{git, init_repo, TempDir};
 use std::path::Path;
 use std::time::Duration;
 
-fn stopped<T: std::fmt::Debug>(answer: Result<T, VcsError>, stop: Stop, locks: &[std::path::PathBuf]) {
+fn stopped<T: std::fmt::Debug>(answer: Result<T, VcsError>, stop: Stop, locks: &[std::path::PathBuf], label: &str) {
     let Err(VcsError::Stopped { stop: actual, locks_left }) = answer else {
-        panic!("expected stopped, got {answer:?}");
+        panic!("{label}: expected stopped, got {answer:?}");
     };
-    assert_eq!(actual, stop);
-    assert_eq!(locks_left, locks);
+    assert_eq!(actual, stop, "{label}");
+    assert_eq!(locks_left, locks, "{label}");
 }
 
 #[cfg(unix)]
@@ -71,7 +71,7 @@ fn move_refs_released_lock() {
     sleeper(&repo.join(".git/hooks/reference-transaction"), &marker, None);
     let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&repo, &[movement(&repo)], None));
     assert!(marker.exists(), "reference transaction hook did not run");
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "move_refs_released_lock");
     assert!(!lock.exists());
 }
 
@@ -79,24 +79,19 @@ fn move_refs_released_lock() {
 #[cfg(unix)]
 #[test]
 fn move_refs_new_and_existing_packed_locks() {
-    let mut failed = Vec::new();
-    for existing in [false, true] {
-        let row = std::panic::catch_unwind(|| {
-            let tmp = TempDir::new("stop-ref-packed");
-            let repo = init_repo(&tmp.join("repo"));
-            let marker = tmp.join("ready");
-            let lock = repo.join(".git/packed-refs.lock");
-            if existing { std::fs::write(&lock, "before").unwrap(); }
-            sleeper(&repo.join(".git/hooks/reference-transaction"), &marker, if existing { None } else { Some(&lock) });
-            let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&repo, &[movement(&repo)], None));
-            assert!(marker.exists(), "reference transaction hook did not run");
-            assert!(lock.exists(), "lock removed");
-            let expected = if existing { vec![] } else { vec![lock] };
-            stopped(answer, Stop::Cancelled, &expected);
-        });
-        if row.is_err() { failed.push(existing); }
+    for (label, existing) in [("new", false), ("existing", true)] {
+        let tmp = TempDir::new("stop-ref-packed");
+        let repo = init_repo(&tmp.join("repo"));
+        let marker = tmp.join("ready");
+        let lock = repo.join(".git/packed-refs.lock");
+        if existing { std::fs::write(&lock, "before").unwrap(); }
+        sleeper(&repo.join(".git/hooks/reference-transaction"), &marker, if existing { None } else { Some(&lock) });
+        let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&repo, &[movement(&repo)], None));
+        assert!(marker.exists(), "{label}: reference transaction hook did not run");
+        assert!(lock.exists(), "{label}: lock removed");
+        let expected = if existing { vec![] } else { vec![lock] };
+        stopped(answer, Stop::Cancelled, &expected, label);
     }
-    assert!(failed.is_empty(), "failed existing-lock rows: {failed:?}");
 }
 
 // Sleeping hooks need sh on Unix.
@@ -113,7 +108,7 @@ fn move_refs_linked_worktree_uses_common_dir() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&worktree, &[movement(&worktree)], None));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "move_refs_linked_worktree_uses_common_dir");
 }
 
 // Sleeping hooks need sh on Unix. Git invokes reference-transaction for symbolic-ref too.
@@ -131,7 +126,7 @@ fn put_on_branch_linked_worktree_uses_common_dir() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).put_on_branch(&worktree, "refs/heads/destination", None));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "put_on_branch_linked_worktree_uses_common_dir");
 }
 
 #[cfg(unix)]
@@ -158,7 +153,7 @@ fn fetch_ref_names_new_packed_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).fetch_ref(&repo, "origin", "refs/heads/source", "refs/heads/fetched"));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "fetch_ref_names_new_packed_lock");
 }
 
 // Sleeping hooks need sh on Unix.
@@ -183,7 +178,7 @@ fn push_refs_names_tracking_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).push_refs(&repo, "origin", &[push], None));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "push_refs_names_tracking_lock");
 }
 
 // Sleeping hooks need sh on Unix.
@@ -195,7 +190,7 @@ fn push_refs_atomic_names_tracking_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).push_refs_atomic(&repo, "origin", &[push], None));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "push_refs_atomic_names_tracking_lock");
 }
 
 // Sleeping clean filters need sh on Unix.
@@ -215,7 +210,7 @@ fn files_as_tree_does_not_name_caller_locks() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).files_as_tree(&repo, &base, &[]));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "files_as_tree_does_not_name_caller_locks");
 }
 
 // Sleeping filters need sh on Unix.
@@ -238,7 +233,7 @@ fn stage_all_releases_index_lock() {
     std::fs::write(repo.join("README.md"), "changed\n").unwrap();
     let answer = stalled(&marker, |control| GitVcs::default().under(control).stage_all(&repo));
     assert!(marker.exists(), "clean filter did not run");
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "stage_all_releases_index_lock");
     assert!(!repo.join(".git/index.lock").exists());
 }
 
@@ -264,7 +259,7 @@ fn track_paths_with_kinds_releases_index_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control)
         .track_paths_with_kinds(&repo, &[("README.md".into(), RevisionEntryKind::ExecutableFile)]));
     assert!(marker.exists(), "clean filter did not run");
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "track_paths_with_kinds_releases_index_lock");
     assert!(!repo.join(".git/index.lock").exists());
 }
 
@@ -281,7 +276,7 @@ fn write_paths_from_releases_index_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control)
         .write_paths_from(&repo, &tree, &["README.md".into()]));
     assert!(marker.exists(), "smudge filter did not run");
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "write_paths_from_releases_index_lock");
     assert!(!repo.join(".git/index.lock").exists());
 }
 
@@ -357,12 +352,13 @@ fn index_hook_case(kind: &str, linked: bool) {
     });
     assert!(marker.exists(), "post-index-change did not run for {kind}");
     assert!(lock.exists(), "hook lock missing for {kind}");
+    let label = format!("{kind}{}", if linked { " linked" } else { "" });
     if kind == "sparse_off" {
         let worktree_config = if linked { repo.join(".git/worktrees/linked/config.worktree.lock") }
             else { repo.join(".git/config.worktree.lock") };
-        stopped(answer, Stop::Cancelled, &[lock, repo.join(".git/config.lock"), worktree_config]);
+        stopped(answer, Stop::Cancelled, &[lock, repo.join(".git/config.lock"), worktree_config], &label);
     } else {
-        stopped(answer, Stop::Cancelled, &[lock]);
+        stopped(answer, Stop::Cancelled, &[lock], &label);
     }
 }
 
@@ -389,33 +385,21 @@ index_hook_tests! {
 #[cfg(unix)]
 #[test]
 fn fill_working_copy_names_index_lock() {
-    let mut failed = Vec::new();
-    for row in ["fill", "fill_checkout_index"] {
-        if std::panic::catch_unwind(|| index_hook_case(row, false)).is_err() { failed.push(row); }
-    }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
+    for row in ["fill", "fill_checkout_index"] { index_hook_case(row, false); }
 }
 
 // Sleeping hooks need sh on Unix.
 #[cfg(unix)]
 #[test]
 fn track_paths_with_kinds_names_index_lock() {
-    let mut failed = Vec::new();
-    for row in ["track", "track_index_info"] {
-        if std::panic::catch_unwind(|| index_hook_case(row, false)).is_err() { failed.push(row); }
-    }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
+    for row in ["track", "track_index_info"] { index_hook_case(row, false); }
 }
 
 // Sleeping hooks need sh on Unix.
 #[cfg(unix)]
 #[test]
 fn move_working_copy_names_index_lock() {
-    let mut failed = Vec::new();
-    for row in ["move", "move_read_tree"] {
-        if std::panic::catch_unwind(|| index_hook_case(row, false)).is_err() { failed.push(row); }
-    }
-    assert!(failed.is_empty(), "failed rows: {failed:?}");
+    for row in ["move", "move_read_tree"] { index_hook_case(row, false); }
 }
 
 // Sleeping hooks need sh on Unix.
@@ -427,32 +411,72 @@ fn set_index_linked_worktree_names_own_index_lock() { index_hook_case("set_index
 #[test]
 fn sparse_off_names_index_and_config_locks_linked_worktree() { index_hook_case("sparse_off", true); }
 
+#[cfg(unix)]
+#[test]
+fn sparse_off_repeat_after_stopped_fill_writes_every_file() {
+    use crate::git_vcs_process_cap::shell_quote;
+
+    let tmp = TempDir::new("sparse-off-stopped-fill");
+    let repo = init_repo(&tmp.join("repo"));
+    let files: &[(&str, &[u8])] = &[
+        ("README.md", b"# fixture\n"),
+        ("src/deep/sub/leaf.ts", b"export const leaf = 1;\n"),
+        ("d/file", b"d contents\n"),
+        ("d/other", b"other contents\n"),
+        ("e/file", b"e contents\n"),
+    ];
+    for (path, bytes) in &files[2..] {
+        std::fs::create_dir_all(repo.join(path).parent().unwrap()).unwrap();
+        std::fs::write(repo.join(path), bytes).unwrap();
+    }
+    let revision = Revision(commit_all(&repo, "files"));
+    let copy = tmp.join("empty");
+    GitVcs::default().make_empty_working_copy(&repo, &copy, &revision, None).unwrap();
+    let admin = git_out(&copy, &["rev-parse", "--absolute-git-dir"]);
+    let admin = Path::new(&admin);
+    assert!(!admin.join("index").exists());
+
+    let marker = tmp.join("ready");
+    let first = tmp.join("first");
+    let hook_path = repo.join(".git/hooks/post-index-change");
+    hook(&hook_path, &format!("if [ ! -e {} ]; then\n    touch {}\n    touch {}\n    sleep 300\nfi",
+        shell_quote(&first), shell_quote(&first), shell_quote(&marker)));
+    let answer = stalled(&marker, |control| GitVcs::default().under(control).sparse_off(&copy));
+    assert!(marker.exists(), "post-index-change did not run");
+    stopped(answer, Stop::Cancelled, &[], "sparse_off stopped fill");
+    assert!(!admin.join("index").exists());
+
+    std::fs::remove_file(hook_path).unwrap();
+    assert_eq!(GitVcs::default().sparse_off(&copy), Ok(()));
+    for (path, bytes) in files {
+        assert_eq!(std::fs::read(copy.join(path)).ok().as_deref(), Some(*bytes), "{path}");
+    }
+    git(&copy, &["diff-index", "--cached", "--quiet", "HEAD"]);
+    let tags = git_out(&copy, &["ls-files", "-t"]);
+    assert!(!tags.lines().any(|line| line.starts_with("S ")), "{tags}");
+}
+
 // Sleeping hooks need sh on Unix.
 #[cfg(unix)]
 #[test]
 fn make_empty_working_copy_names_new_locks_and_keeps_existing() {
     use crate::git_vcs_process_cap::shell_quote;
-    let mut failed = Vec::new();
     for (name, existing) in [("branch", false), ("existing", true)] {
-        let row = std::panic::catch_unwind(|| {
-            let tmp = TempDir::new("stop-worktree-ref");
-            let repo = init_repo(&tmp.join("repo"));
-            let into = tmp.join(name);
-            let marker = tmp.join("ready");
-            let packed = repo.join(".git/packed-refs.lock");
-            if existing { std::fs::write(&packed, "before").unwrap(); }
-            let lock = repo.join(".git/refs/heads/b.lock");
-            let create = if existing { String::new() } else { format!("touch {}\n", shell_quote(&lock)) };
-            hook(&repo.join(".git/hooks/reference-transaction"), &format!("input=$(cat)\nif [ \"$1\" = committed ] && printf '%s\\n' \"$input\" | grep -q ' refs/heads/b$'; then\n{create}touch {}\nsleep 300\nfi", shell_quote(&marker)));
-            let revision = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-            let answer = stalled(&marker, |control| GitVcs::default().under(control).make_empty_working_copy(&repo, &into, &revision, Some("refs/heads/b")));
-            assert!(marker.exists(), "reference-transaction did not run for {name}");
-            if existing { assert!(packed.exists()); stopped(answer, Stop::Cancelled, &[]); }
-            else { assert!(lock.exists()); stopped(answer, Stop::Cancelled, &[lock]); }
-        });
-        if row.is_err() { failed.push(name); }
+        let tmp = TempDir::new("stop-worktree-ref");
+        let repo = init_repo(&tmp.join("repo"));
+        let into = tmp.join(name);
+        let marker = tmp.join("ready");
+        let packed = repo.join(".git/packed-refs.lock");
+        if existing { std::fs::write(&packed, "before").unwrap(); }
+        let lock = repo.join(".git/refs/heads/b.lock");
+        let create = if existing { String::new() } else { format!("touch {}\n", shell_quote(&lock)) };
+        hook(&repo.join(".git/hooks/reference-transaction"), &format!("input=$(cat)\nif [ \"$1\" = committed ] && printf '%s\\n' \"$input\" | grep -q ' refs/heads/b$'; then\n{create}touch {}\nsleep 300\nfi", shell_quote(&marker)));
+        let revision = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+        let answer = stalled(&marker, |control| GitVcs::default().under(control).make_empty_working_copy(&repo, &into, &revision, Some("refs/heads/b")));
+        assert!(marker.exists(), "reference-transaction did not run for {name}");
+        if existing { assert!(packed.exists(), "{name}: packed-refs.lock removed"); stopped(answer, Stop::Cancelled, &[], name); }
+        else { assert!(lock.exists(), "{name}: ref lock missing"); stopped(answer, Stop::Cancelled, &[lock], name); }
     }
-    assert!(failed.is_empty(), "failed worktree rows: {failed:?}");
 }
 
 // Sleeping hooks need sh on Unix. The hook stalls in a prepared ref-deletion transaction of the prune, after git
@@ -481,7 +505,7 @@ fn pack_store_names_packed_refs_lock() {
         repo.join(".git/refs/heads/side").exists(),
         std::fs::read_to_string(repo.join(".git/hooks/reference-transaction")).ok());
     assert!(lock.exists(), "hook lock missing");
-    stopped(answer, Stop::Cancelled, &[repo.join(".git/packed-refs.lock")]);
+    stopped(answer, Stop::Cancelled, &[repo.join(".git/packed-refs.lock")], "pack_store_names_packed_refs_lock");
 }
 
 // No row stalls a detached make_empty_working_copy: at every stall found git still held worktrees/<name>/HEAD.lock
@@ -523,7 +547,7 @@ fn merge_trees_stopped_without_locks() {
         .merge_trees(&repo, &destination, &topic, None, &base));
     assert!(marker.exists(), "merge driver did not run");
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "merge_trees_stopped_without_locks");
 }
 
 // Sleeping merge drivers need sh on Unix.
@@ -542,7 +566,7 @@ fn replay_onto_stopped_without_locks() {
         .replay_onto(&repo, &base, "refs/heads/topic", &destination, &base));
     assert!(marker.exists(), "replay merge driver did not run");
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[]);
+    stopped(answer, Stop::Cancelled, &[], "replay_onto_stopped_without_locks");
 }
 
 // Windows ends the job before git can clean up.
@@ -561,7 +585,7 @@ fn stage_all_windows_names_index_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).stage_all(&repo));
     assert!(marker.exists(), "clean filter did not run");
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "stage_all_windows_names_index_lock");
 }
 
 // Windows ends the job before git can clean up. Git runs the reference-transaction hook in its "preparing" state
@@ -582,5 +606,5 @@ fn move_refs_windows_names_git_lock() {
     let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&repo, &[movement], None));
     assert!(marker.exists());
     assert!(lock.exists());
-    stopped(answer, Stop::Cancelled, &[lock]);
+    stopped(answer, Stop::Cancelled, &[lock], "move_refs_windows_names_git_lock");
 }

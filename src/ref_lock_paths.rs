@@ -9,7 +9,9 @@ const PER_WORKTREE_PREFIXES: [&str; 3] = ["refs/bisect/", "refs/worktree/", "ref
 /// `common`, the one it shares with its linked worktrees, both absolute. In order: `own/index.lock` when `index`; for
 /// each ref of `refs`, `<ref>.lock` under `own` for `HEAD` and the per-worktree refs (`refs/bisect/`,
 /// `refs/worktree/`, `refs/rewritten/`), under `common` for every other; `common/packed-refs.lock` when any ref is
-/// given; `common/shallow.lock` when `shallow`; `common/config.lock` when `config`. No path twice. Runs no git.
+/// given; `common/shallow.lock` when `shallow`; `common/config.lock` when `config`; last, `own/config.worktree.lock`
+/// when `config_worktree` (git keeps `config.worktree` in each worktree's own store folder). No path twice. Runs no
+/// git.
 pub(crate) fn ref_lock_paths(
     own: &Path,
     common: &Path,
@@ -17,6 +19,7 @@ pub(crate) fn ref_lock_paths(
     refs: &[String],
     shallow: bool,
     config: bool,
+    config_worktree: bool,
 ) -> Vec<PathBuf> {
     let index_lock = index.then(|| own.join("index.lock"));
     let ref_locks = refs.iter().map(|name| {
@@ -26,8 +29,10 @@ pub(crate) fn ref_lock_paths(
     let packed = (!refs.is_empty()).then(|| common.join("packed-refs.lock"));
     let shallow_lock = shallow.then(|| common.join("shallow.lock"));
     let config_lock = config.then(|| common.join("config.lock"));
+    let worktree_config_lock = config_worktree.then(|| own.join("config.worktree.lock"));
     let mut paths: Vec<PathBuf> = Vec::new();
-    for path in index_lock.into_iter().chain(ref_locks).chain(packed).chain(shallow_lock).chain(config_lock) {
+    let tail = packed.into_iter().chain(shallow_lock).chain(config_lock).chain(worktree_config_lock);
+    for path in index_lock.into_iter().chain(ref_locks).chain(tail) {
         if !paths.contains(&path) {
             paths.push(path);
         }
