@@ -13,7 +13,7 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 Pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.5" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.6" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -32,6 +32,12 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.6
+
+- `sparse_off` (85): a call stopped while filling a copy with no index now leaves no index behind, so the repeat
+  finishes writing every file (in 0.6.5 a repeat could answer `Ok` with files still unwritten). Its `rev-parse` and
+  whole-copy check run bounded, as spec section 5 rule 3 says. No signature changed.
 
 ### Changed in 0.6.5
 
