@@ -14,9 +14,11 @@
 - Section 12 lists the two in `VcsReads`; the status table gains batch 8.
 
 ## Why
-- 83: every ignore question today needs a `.git`, and inside a parent repository it answers with the parent's rules.
+- 83: no ignore question today reads a folder's own `.gitignore` files without a `.git` (question 81 gives such a
+  folder only its `ExcludesFile` entry), and inside a parent repository they answer with the parent's rules.
   Jin's outside folder (a jj workspace that is not colocated) has rules of its own only. Reading the files answers
-  that with no git run and no index written; the tests hold each answer to git's own, run with an empty git dir.
+  that with no git run and no index written; the tests hold each answer to git's own, run with a git dir just made
+  by `git init`.
 - 84: question 37 gives only cone folders and fails in no-cone mode, and the matcher in `mark_outside_cone` is
   internal and runs git. A cone file is a narrower form of full patterns, so one matcher answers both modes and the
   mode setting need not be read. The answer is the file's, whether sparse checkout is on or not; question 79 says
