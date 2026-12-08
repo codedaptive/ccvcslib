@@ -19,6 +19,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
 | 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13, macOS only since creator #888), atomic push, blobs and trees from bytes, signatures (14) | this file |
+| 7 | v0.6.3 (Bob 2026-12-07, for Tessera's Done 9): a sparse copy without a git run (79), whether the index tracks a path (80), ignore-rule files with their roles (81), a working copy's `.git` link read from files (82) (15) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -33,7 +34,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `is_revision_id`, which accepts shorter ids; this rule is for questions 31 and later.) A ref argument must start with `refs/`; it is never looked
    up as a short name; failing that is `Failed("not a full ref name")` before git runs.
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
-   before git runs, except the paths of questions 46, 59, 63 and 77 (77's go on stdin) and the excludes of question 57, which are taken as
+   before git runs, except the paths of questions 46, 59, 63, 77 (77's go on stdin) and 80 and the excludes of question 57, which are taken as
    they are (below). Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
    `GIT_LITERAL_PATHSPECS=1`. These runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
@@ -740,7 +741,8 @@ The split, by question:
   `stage_all` (29), `commit_index` (30), `move_refs` (52), `put_on_branch` (53), `commit_tree` (54), `merge_trees`
   (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77).
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
-  `message_with_trailers` (60), `system_version` (71), `index_entries` (75) and `commit_signature` (78).
+  `message_with_trailers` (60), `system_version` (71), `index_entries` (75), `commit_signature` (78), `is_sparse`
+  (79), `tracks_path` (80), `ignore_rule_files_by_role` (81) and `worktree_link` (82).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -804,3 +806,64 @@ Tao's approvals by signature), through creator acting for Bob. Each is a new met
   ssh-signed with no allowed-signers file (`CannotCheck`); signed by a key not allowed (checked on 2.56: `U`, the key's fingerprint, no signer); a
   tag's id (`Failed`); a commit whose bytes were
   changed after signing (`Bad`).
+
+## 15. What Tessera asks for its Done 9 (v0.6.3; Bob, 2026-12-07)
+
+Asked by Orc-Tessera (codeteam-jj general log, 2026-12-07 15:01, 16:58 and 21:06) and Designer-Tessera
+(Q-done9-teardown-vcs), through creator acting for Bob: every question Tessera asks version control goes through
+ccvcslib. Each is a new method in `VcsReads` (section 12), so no signature changes and no caller breaks. Where the
+answer is in files, no git runs: questions 79 and 82 read files only, and 81 reads its exclude files' places from
+files and runs git only for `core.excludesFile`.
+
+- **79. `is_sparse(dir) -> bool`.** Whether `dir`'s working copy leaves any tracked path out of its working tree: true
+  when its index holds an entry marked skip-worktree (a sparse index's folder entries included), false otherwise,
+  and false when there is no index file. This is what a sparse checkout leaves behind; the `core.sparseCheckout`
+  setting and the `info/sparse-checkout` file are not read, since both outlive `git sparse-checkout disable`. When
+  `dir` has its own `.git` (a folder, or a pointer file followed as question 5 follows it), the index file
+  `<git dir>/index` is read directly, no git run: versions 2, 3 and 4 (version 2 holds no skip-worktree mark, so
+  it answers false), entries read through to the first marked one; ids of the repository's hash length (SHA-1 or
+  SHA-256, from `extensions.objectFormat` in the common dir's `config`, `[extensions]` section only). Anything the
+  reader does not handle (another version, a split index's `link` extension, a hash length it cannot tell, a short
+  or broken file) and a `dir` with no `.git` of its own are answered by one read instead, `git ls-files -t -z`,
+  true when any line is tagged `S`. Tests: a full copy (false); a cone copy with a folder left out (true); after
+  `sparse-checkout disable` (false, the patterns file still there); a sparse index, `index.sparse=true` (true);
+  index version 4; a linked worktree; a SHA-256 repository; `core.splitIndex=true` (answered by the read, same as
+  the file); a new repository with no index (false); each file answer matching `ls-files -t` on the same copy.
+- **80. `tracks_path(dir, path: &str) -> bool`.** Whether `dir`'s index tracks `path`, a `/`-separated path from
+  `dir`: true when it holds `path` itself or any path under it as a folder, whole parts only (`a` matches `a` and
+  `a/b`, never `ab`), entries left out of the working tree included. One read, `git ls-files -z --cached -- <path>`
+  with `GIT_LITERAL_PATHSPECS=1`; any output is true. An empty path, an absolute one, or one with an empty, `.` or
+  `..` part is `Failed("not a usable path: ...")` before git runs; a path starting with `-` is taken as it is
+  (section 1, rule 4). Bounded. Tests: a tracked file, a folder of tracked files, a sibling sharing a prefix (`ab`
+  for `a`: false), an untracked file (false), a path left out of a cone copy (true), a path starting with `-`.
+- **81. `ignore_rule_files_by_role(dir) -> Vec<IgnoreRuleFile>`.** The ignore-rule files for `dir`'s working copy, in
+  reading order, each with its role. `IgnoreRuleFile { path: PathBuf, role: IgnoreRole }`, and `IgnoreRole` is:
+  - `WorkingCopyExclude`: `<git dir>/info/exclude` of a linked worktree's own git dir, which question 5 names and
+    git does not read.
+  - `RepositoryExclude`: `<common dir>/info/exclude`, the one git reads. For a working copy whose `.git` is a
+    folder, the git dir is the common dir, so this is its one exclude entry and no `WorkingCopyExclude` is given.
+  - `ExcludesFile`: `core.excludesFile`, read as question 5 reads it.
+
+  The common dir is the git dir unless `<git dir>/commondir` exists: its first line, trailing whitespace dropped,
+  joined to the git dir when relative, `.` and `..` removed by name (no link followed). Paths are given whether or
+  not the files exist; with no `.git` of its own, `dir` gets only the `ExcludesFile` entry. A failure to read the
+  configuration is an Err only when no exclude entry is given. Question 5's `ignore_rule_files` is unchanged. Tests:
+  a main working copy (`RepositoryExclude`, then `ExcludesFile`); a linked worktree (`WorkingCopyExclude`,
+  `RepositoryExclude` in the main repository's git dir, then `ExcludesFile`); a rule in the common exclude that git
+  applies in the linked worktree (`git status` hides the file), proving the role.
+- **82. `worktree_link(dir) -> WorktreeLink`.** What `dir`'s own `.git` entry says, read from files only, so it
+  answers where git fails, as in a half-removed worktree. `WorktreeLink` is:
+  - `Absent`: nothing at `dir/.git` (the entry's own metadata, links not followed, reports it missing).
+  - `Folder`: a folder there (a link to one included).
+  - `Linked { admin: PathBuf, common: Option<PathBuf> }`: a file there whose first line, trailing whitespace
+    dropped, is `gitdir: ` and a target. `admin` is the target, joined to `dir` when relative, `.` and `..` removed
+    by name (no link followed). `common` is `<admin>/commondir`'s first line, read and joined to `admin` the same
+    way; `None` when that file cannot be read or its first line is empty. Neither folder is checked to exist.
+  - `Unknown`: something is there that is none of these (a link whose target cannot be reached, an unreadable
+    file, a first line that is not `gitdir: ` and a target, an entry that is neither file nor folder). It is
+    present, never `Absent`.
+
+  Tests: a main working copy (`Folder`); a linked worktree (`Linked`, both folders as git made them); the same
+  after its admin folder is removed (`Linked`, `common` None); a relative `gitdir:` with `..` under a linked
+  parent folder (resolved by name); no `.git` (`Absent`); a dangling `.git` link and a `.git` file of other text
+  (`Unknown`).
