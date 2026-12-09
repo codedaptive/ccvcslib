@@ -17,7 +17,7 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.9" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.10" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -36,6 +36,15 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### New in 0.6.10
+
+- `file_kind_settings(dir)` (question 87, on `VcsReads`): the effective `core.fileMode` and `core.symlinks` for the
+  repository at `dir`, as `FileKindSettings { file_mode, symlinks }`, from every config file git reads (global,
+  system and includes too), with git's defaults when unset (`file_mode` true; `symlinks` true, false on
+  Windows). A submodule's or nested repository's folder answers for that repository; ask `uncommitted_diff` (21) with
+  the same folder for its diff. One bounded `git config` read (spec section 20). New public type:
+  `FileKindSettings`. Additive; no signature changed.
 
 ### Changed in 0.6.9
 
