@@ -4,13 +4,13 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 60 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 61 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
 use super::{CheckedOut, CommitDetails, RefValue, SeriesRange, WorkingCopyChanges, IndexEntry, Listing};
 use super::{SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError, WorkingCopyFiles, SystemVersion};
-use super::{CommitSignature, IgnoreRuleFile, WorktreeLink};
+use super::{CommitSignature, FileKindSettings, IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
@@ -576,6 +576,21 @@ pub trait VcsReads {
     fn head_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 87. The values of `core.fileMode` and `core.symlinks` that git uses in `dir`, as `git add` there reads them:
+    /// one bounded read in `dir`, `git config -z --type=bool --get-regexp ^core\.(filemode|symlinks)$`, over the
+    /// configuration git reads there (system, global, the repository's, its worktree config where
+    /// `extensions.worktreeConfig` is on, and includes); config injected through `GIT_CONFIG_PARAMETERS` or
+    /// `GIT_CONFIG_COUNT` is not read, as the crate removes it from every git run. Where a key appears more than once,
+    /// the last record decides. A key with no record gets git's default: `file_mode` true; `symlinks` true, except
+    /// false on Windows, as Git for Windows defaults. Exit 1 (no key matched) is that default for both. A value git
+    /// cannot read as a boolean is Failed with git's words. A `dir` inside a submodule or a nested repository answers
+    /// for that repository; a `dir` in no repository answers what git uses there (system, global, defaults), Ok. As
+    /// every call (spec section 11), a call given an already-cancelled handle or a zero deadline (through
+    /// `GitVcsUnder`) answers Stopped. A system that cannot answer keeps this default, Unavailable. Answers Jin.
+    fn file_kind_settings(&self, _dir: &Path) -> Result<FileKindSettings, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -768,5 +783,8 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Vcs::head_watch_paths(self, dir)
+    }
+    fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
+        Vcs::file_kind_settings(self, dir)
     }
 }

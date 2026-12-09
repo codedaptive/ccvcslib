@@ -25,6 +25,7 @@ use super::git_tracks_path::git_tracks_path;
 use super::git_worktree_link::git_worktree_link;
 use super::git_folder_ignored_files::git_folder_ignored_files;
 use super::git_head_watch_paths::git_head_watch_paths;
+use super::git_file_kind_settings::git_file_kind_settings;
 use super::git_sparse_leaves_out::git_sparse_leaves_out;
 use super::git_commit_index::git_commit_index;
 use super::git_commit_with_hooks::git_commit_with_hooks;
@@ -98,7 +99,7 @@ use super::git_working_copy_root::git_working_copy_root;
 use super::git_working_tree_diff::git_working_tree_diff;
 use super::AddedLines;
 use super::CommitSignature;
-use super::{IgnoreRuleFile, WorktreeLink};
+use super::{FileKindSettings, IgnoreRuleFile, WorktreeLink};
 use super::HooksFolder;
 use super::IndexEntry;
 use super::IndexTreeOutcome;
@@ -665,5 +666,11 @@ impl Vcs for GitVcs {
     /// from the files; no git run; answers Tessera's Done 9.
     fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_head_watch_paths(dir)
+    }
+
+    /// `git_file_kind_settings`: one bounded `git config --get-regexp` for `core.fileMode` and `core.symlinks`, git's
+    /// defaults where unset; answers Jin.
+    fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
+        git_file_kind_settings(self.policy, dir)
     }
 }
