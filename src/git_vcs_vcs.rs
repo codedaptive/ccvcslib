@@ -91,6 +91,7 @@ use super::git_set_index::git_set_index;
 use super::git_write_paths_from::git_write_paths_from;
 use super::git_fill_working_copy::git_fill_working_copy;
 use super::git_uncommitted_diff::git_uncommitted_diff;
+use super::git_uncommitted_diff_as_stored::git_uncommitted_diff_as_stored;
 use super::git_uncommitted_paths::git_uncommitted_paths;
 use super::git_untracked_entries::git_untracked_entries;
 use super::git_untracked_folders::git_untracked_folders;
@@ -672,5 +673,11 @@ impl Vcs for GitVcs {
     /// defaults where unset; answers Jin.
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         git_file_kind_settings(self.policy, dir)
+    }
+
+    /// `git_uncommitted_diff_as_stored`: question 21's runs with `core.fileMode` as `dir`'s configuration sets it and
+    /// the objects read as stored; answers Jin.
+    fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
+        git_uncommitted_diff_as_stored(self.policy, dir)
     }
 }

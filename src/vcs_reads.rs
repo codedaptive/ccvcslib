@@ -4,7 +4,7 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 61 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 62 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -591,6 +591,21 @@ pub trait VcsReads {
     fn file_kind_settings(&self, _dir: &Path) -> Result<FileKindSettings, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 88. Question 21's answer in every respect, except that `core.fileMode` is not pinned and the objects are read
+    /// as stored: the exact bytes of the
+    /// tracked diff, staged or not, of the repository checked out at `dir` against its checked-out revision, or
+    /// against the empty tree when it has none; empty when nothing tracked changed. Its quoting, colour, external
+    /// drivers, text conversion, rename detection, path prefixes and hunk shape are pinned as question 21's are; the
+    /// `core.fileMode` git uses in `dir` decides, as question 87 reads it, so where it is false a change of the
+    /// executable bit alone is no change. `core.symlinks` is pinned by neither 21 nor 88. Reads the objects as stored,
+    /// never as a replace ref or a graft shows them. Writes no index (`-c diff.autoRefreshIndex=false`). A folder
+    /// that is no repository is Failed, never a diff against the empty tree. Up to three git runs, each bounded. A
+    /// nested repository's or a submodule's own folder as `dir` gets that repository's settings. A system that cannot
+    /// answer keeps this default, Unavailable. Answers Jin.
+    fn uncommitted_diff_as_stored(&self, _dir: &Path) -> Result<Vec<u8>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -786,5 +801,8 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         Vcs::file_kind_settings(self, dir)
+    }
+    fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
+        Vcs::uncommitted_diff_as_stored(self, dir)
     }
 }
