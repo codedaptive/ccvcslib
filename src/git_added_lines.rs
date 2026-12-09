@@ -1,6 +1,5 @@
 //! `git_added_lines`: the lines each file gained in the working tree against a commit.
 
-use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run::git_run;
 use super::is_revision_id::is_revision_id;
 use super::parse_added_lines::parse_added_lines;
@@ -13,8 +12,8 @@ use std::path::Path;
 /// object id (`is_revision_id`), checked before git runs; `paths` follow `--`, so git reads them as paths relative
 /// to `dir`, never as options. `--no-prefix` keeps `diff.noprefix` and `diff.mnemonicPrefix` from changing the header
 /// paths; `--no-relative` keeps the user's `diff.relative` from making them relative to `dir` and dropping files
-/// outside it; `--no-textconv` keeps a textconv driver from changing the line numbers. Run with `GIT_READ_CONFIG`
-/// before the subcommand, so the diff writes no refreshed index.
+/// outside it; `--no-textconv` keeps a textconv driver from changing the line numbers. Run through `git_run`, which
+/// puts `GIT_READ_CONFIG` before the subcommand, so the diff writes no refreshed index.
 pub(crate) fn git_added_lines(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -25,8 +24,6 @@ pub(crate) fn git_added_lines(
         return Err(VcsError::Failed("not a revision id".into()));
     }
     let mut args = vec![
-        GIT_READ_CONFIG[0],
-        GIT_READ_CONFIG[1],
         "diff",
         "-U0",
         "--no-color",

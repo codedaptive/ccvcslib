@@ -19,7 +19,7 @@ use std::path::Path;
 /// and no other check; then a refused label (`label_env`), then a refused input (`update_refs_input`), is Failed
 /// before git runs. The run's env is `GIT_ENV_STORED` plus the label's pair, so the reference-transaction hook git
 /// runs reads the label. Exit 0 is Moved, with no read. When git refuses,
-/// a Failed reply (git's exit unknown) is Failed with no read-back, and a reply `reply_error` reads as NotAWorkingCopy
+/// a Failed reply (git's exit unknown) or an exit by a signal is Failed with no read-back, and a reply `reply_error` reads as NotAWorkingCopy
 /// or Unavailable is that; otherwise `stale_or_refusal` names the stale ref or carries git's refusal.
 /// Lock paths: each moved ref's and packed-refs' (`git_run_lock_paths`), named by `locks_left_after` for the run alone.
 pub(crate) fn git_move_refs(
@@ -39,8 +39,9 @@ pub(crate) fn git_move_refs(
     let locks = git_run_lock_paths(policy, dir, false, &refs, false, false)?;
     match locks_left_after(&locks, || git_run_with_input(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited)) {
         GitReply::Ok(_) => Ok(MoveRefsOutcome::Moved),
-        // Git was stopped with no exit reported: whether a ref moved is unknown, so no read-back may call it Stale.
-        GitReply::Failed(failure) => Err(VcsError::Failed(failure)),
+        // Git was stopped with no exit reported, or a signal ended it: whether a ref moved is unknown, so no read-back
+        // may call it Stale.
+        unknown @ (GitReply::Failed(_) | GitReply::Exit { signal: Some(_), .. }) => Err(reply_error(unknown)),
         refused => match reply_error(refused) {
             refusal @ VcsError::Failed(_) => stale_or_refusal(policy, dir, moves, refusal),
             error => Err(error),

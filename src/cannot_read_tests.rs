@@ -12,7 +12,7 @@ fn cannot_read_names_the_path_and_the_error() {
         "cannot read top/sub: denied",
     )];
     for (label, path, error, message) in rows {
-        let expected = VcsError::Failed(VcsFailure { message: message.to_string(), exit_status: None });
+        let expected = VcsError::Failed(VcsFailure::new(message, None));
         assert_eq!(cannot_read(path, error), expected, "{label}");
     }
 }

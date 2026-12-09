@@ -23,7 +23,8 @@ use std::path::Path;
 ///    with no index file gives an empty copy, so the answer is the empty tree.
 /// 2. `write-tree` in `dir` on the copy (its `GIT_INDEX_FILE`, with `core.splitIndex=false`), read by
 ///    `reply_tree_id`: one full id line is Tree, any other line Failed naming it.
-/// 3. Only when write-tree exits non-zero: `git -c diff.autoRefreshIndex=false rev-parse --show-toplevel` in `dir`,
+/// 3. Only when write-tree exits non-zero with a code (one ended by a signal is `reply_error`'s Failed with its args
+///    and signal, whatever the index holds): `git -c diff.autoRefreshIndex=false rev-parse --show-toplevel` in `dir`,
 ///    then `git -c diff.autoRefreshIndex=false ls-files --unmerged -z` with no pathspec, run in that top folder on
 ///    the copy, so the list covers the whole index with paths from the top (no `:/` pathspec magic), read by
 ///    `read_unmerged_paths` (whose Failed for a bad record is passed on). Paths listed are Unmerged; none, or
@@ -35,7 +36,7 @@ pub(crate) fn git_index_as_tree(policy: GitEnvPolicy, dir: &Path) -> Result<Inde
     let temp = TempIndex::seeded(policy, dir, &[])?;
     let env = [GIT_ENV_STORED.as_slice(), &temp.env()].concat();
     let reply = git_run_with_input(dir, &["write-tree"], policy, &env, None, GitLimit::BoundedWrite);
-    if matches!(reply, GitReply::Exit { .. }) {
+    if matches!(reply, GitReply::Exit { signal: None, .. }) {
         return match list_unmerged(policy, dir, &env).map(|listing| read_unmerged_paths(&listing)) {
             Ok(Ok(paths)) if !paths.is_empty() => Ok(IndexTreeOutcome::Unmerged(paths)),
             Ok(Err(bad_record)) => Err(bad_record),

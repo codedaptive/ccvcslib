@@ -25,7 +25,7 @@ delete refs/heads/c\x001111111111111111111111111111111111111111\x00";
     assert_eq!(update_refs_input(&moves), Ok(expected.to_vec()), "three commands");
     assert_eq!(update_refs_input(&[]), Ok(Vec::new()), "no moves");
 
-    let refused = |message: &str| Err(VcsError::Failed(VcsFailure { message: message.into(), exit_status: None }));
+    let refused = |message: &str| Err(VcsError::Failed(VcsFailure::new(message, None)));
     for (moves, answer) in [
         (vec![movement("heads/a", Expected::MustNotExist, Some(NEW))], refused("not a full ref name")),
         (vec![movement("refs/heads/a", Expected::MustNotExist, Some("abc"))], refused("not a revision id")),

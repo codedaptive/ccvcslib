@@ -10,8 +10,9 @@ use super::git_limit::GitLimit;
 use super::git_limit_bounds::git_limit_bounds;
 use super::git_slot::GitSlot;
 use super::wait_bounded;
+use super::masked_args::masked_args;
 use super::wait_until_stopped::wait_until_stopped;
-use super::VcsError;
+use super::{VcsError, VcsFailure};
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Child, ExitStatus};
@@ -23,7 +24,7 @@ use std::time::Duration;
 /// one, else git alone) once the call armed on this thread is stopped (`CallScope::check`). The bounds start here, after the slot or in-process place was taken, so a wait for
 /// either is never counted as a stall. `slot` stays held through the wait: an unarmed run frees it when the wait
 /// returns, an armed run after its readers end or its stop finishes (`git_run_joined`). A wait that fails answers
-/// `stop_failed_wait`'s Failed, with no exit status, only after the stop is tried (`stop_git`: git's group when the
+/// `stop_failed_wait`'s Failed, with no exit status and `args` as `masked_args` shows them, only after the stop is tried (`stop_git`: git's group when the
 /// call is armed and git has one, git alone otherwise; git itself killed and waited for when not armed), so the
 /// slot is not freed before then. Unavailable when the call is stopped, or (a bounded wait only) `wait_bounded` gives up
 /// on git after a stall (Bounded only) or at its cap (git is then stopped as a failed wait's is, `stop_git`).
@@ -39,6 +40,9 @@ pub(crate) fn git_wait<S: AsRef<OsStr>>(
         Some((stall, cap)) => wait_bounded(child, &slot.group, stall, cap),
         None => wait_until_stopped(child, &slot.group),
     };
+    if let Err(VcsError::Failed(failure)) = status {
+        return Err(VcsError::Failed(VcsFailure { args: masked_args(args), ..failure }));
+    }
     if matches!(status, Err(VcsError::Unavailable)) && CallScope::check().is_none() {
         // Said on stderr, labelled with this crate, since the caller only sees Unavailable. Only a bounded wait gives
         // up on git; a stopped call answers Unavailable at this level, which `GitVcsUnder::run` turns into Stopped, and

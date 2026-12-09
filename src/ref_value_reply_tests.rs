@@ -17,7 +17,7 @@ fn ref_value_reply_reads_the_one_line_absent_as_none_and_other_errors_as_errors(
         ("found", GitReply::Ok(found.into_bytes()), Ok(Some(Revision(A.into())))),
         (
             "absent",
-            GitReply::Exit { status: Some(128), stderr: "fatal: 'refs/heads/main' - not a valid ref\n".into() },
+            GitReply::Exit { status: Some(128), stderr: "fatal: 'refs/heads/main' - not a valid ref\n".into(), args: Vec::new(), signal: None },
             Ok(None),
         ),
         (
@@ -37,16 +37,13 @@ fn ref_value_reply_reads_the_one_line_absent_as_none_and_other_errors_as_errors(
         ),
         (
             "not a repository",
-            GitReply::Exit { status: Some(128), stderr: "fatal: not a git repository (or any parent)\n".into() },
+            GitReply::Exit { status: Some(128), stderr: "fatal: not a git repository (or any parent)\n".into(), args: Vec::new(), signal: None },
             Err(VcsError::NotAWorkingCopy),
         ),
         (
             "another 128",
-            GitReply::Exit { status: Some(128), stderr: "fatal: 'refs/heads/x' - not a valid ref\n".into() },
-            Err(VcsError::Failed(VcsFailure {
-                message: "fatal: 'refs/heads/x' - not a valid ref".into(),
-                exit_status: Some(128),
-            })),
+            GitReply::Exit { status: Some(128), stderr: "fatal: 'refs/heads/x' - not a valid ref\n".into(), args: Vec::new(), signal: None },
+            Err(VcsError::Failed(VcsFailure::new("fatal: 'refs/heads/x' - not a valid ref", Some(128)))),
         ),
         ("unavailable", GitReply::Unavailable, Err(VcsError::Unavailable)),
     ];

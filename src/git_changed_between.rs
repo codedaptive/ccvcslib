@@ -2,6 +2,7 @@
 
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
+use super::git_read_config::GIT_READ_CONFIG;
 use super::git_read_env::GIT_READ_ENV;
 use super::git_run_with_input::git_run_with_input;
 use super::is_revision_id::is_revision_id;
@@ -13,7 +14,8 @@ use std::path::Path;
 /// `git diff --name-status -z --no-renames <from> <to> --` in `dir`, read by `parse_name_status`: paths relative to
 /// the working copy's root. Both revisions must be object ids (`is_revision_id`), checked before git runs, as
 /// `git_revision_distance` does, so neither can reach git as an option or a revision expression. Bounded, with
-/// `GIT_ENV_STORED` and `GIT_READ_ENV`, so the two trees are the stored ones.
+/// `GIT_READ_CONFIG` before `diff`, and `GIT_ENV_STORED` and `GIT_READ_ENV`, so the two trees are the stored ones. No
+/// tool calls it today.
 pub(crate) fn git_changed_between(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -23,6 +25,9 @@ pub(crate) fn git_changed_between(
     if !is_revision_id(&from.0) || !is_revision_id(&to.0) {
         return Err(VcsError::Failed("not a revision id".into()));
     }
-    let args = ["diff", "--name-status", "-z", "--no-renames", &from.0, &to.0, "--"];
-    reply_text(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded)).map(|output| parse_name_status(&output))
+    let diff = ["diff", "--name-status", "-z", "--no-renames", &from.0, &to.0, "--"];
+    let args = [GIT_READ_CONFIG.as_slice(), &diff].concat();
+    let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
+    let reply = git_run_with_input(dir, &args, policy, &env, None, GitLimit::Bounded);
+    reply_text(reply).map(|output| parse_name_status(&output))
 }

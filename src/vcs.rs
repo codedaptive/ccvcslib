@@ -500,9 +500,9 @@ pub trait Vcs {
     /// 51. How many characters `listing` would print, counted as it is read and never held whole; a character is
     /// each byte that is not a UTF-8 continuation byte. Runs with no pager, colour off and no external diff driver;
     /// the rest of the user's configuration shapes the listing as it does plain git, since the count stands for what
-    /// plain git would print, and this is the one question from 31 on that reads replace refs and grafts as plain
-    /// git does rather than the stored objects. Leaves the index byte-identical. A system that cannot answer keeps
-    /// this default, Unavailable.
+    /// plain git would print, and this is the one question, beside question 74's hook runs, that reads replace refs
+    /// and grafts as plain git does rather than the stored objects. Leaves the index byte-identical. A system that
+    /// cannot answer keeps this default, Unavailable.
     fn listing_size(&self, _dir: &Path, _listing: Listing) -> Result<u64, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -991,8 +991,8 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
-    /// 88. Question 21's answer in every respect, except that `core.fileMode` is not pinned and the objects are read as
-    /// stored: the exact bytes of the tracked diff, staged or not, of the repository checked out at `dir` against its
+    /// 88. Question 21's answer in every respect, except that `core.fileMode` is not pinned: the exact bytes of the
+    /// tracked diff, staged or not, of the repository checked out at `dir` against its
     /// checked-out revision, or against the empty tree when it has none; empty when nothing tracked changed. Its
     /// quoting, colour, external drivers, text conversion, rename detection, path prefixes and hunk shape are pinned as
     /// question 21's are; the `core.fileMode` git uses in `dir` decides, as question 87 reads it, so where it is false

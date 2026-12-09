@@ -13,6 +13,7 @@ use super::push_tracking_refs::push_tracking_refs;
 use super::push_refs_args::push_refs_args;
 use super::read_push_records::read_push_records;
 use super::reply_error::reply_error;
+use super::run_failure::run_failure;
 use super::{GitEnvPolicy, OperationLabel, PushOutcome, RefPush, VcsError};
 use std::path::{Path, PathBuf};
 
@@ -48,6 +49,7 @@ pub(crate) fn git_push_refs(
     let run = || git_run_output(dir, &args, policy, &env, None, GitLimit::Unlimited);
     let output = locks_left_after(&locks, run)?;
     read_push_records(output.status.code(), &output.stdout, &output.stderr, pushes)
+        .map_err(|error| run_failure(error, &args, &output.status))
 }
 
 /// For an armed call: one bounded `git config -z --get-regexp` of the remotes' urls and fetch refspecs (exit 1, no

@@ -17,7 +17,10 @@ pub(crate) fn read_merge_tree(status: Option<i32>, stdout: &[u8], stderr: &[u8])
         (Some(0), None) => Err(VcsError::Failed(
             format!("merge-tree answered no tree id: {:?}", String::from_utf8_lossy(stdout)).into(),
         )),
-        _ => Err(reply_error(GitReply::Exit { status, stderr: String::from_utf8_lossy(stderr).into_owned() })),
+        _ => {
+            let stderr = String::from_utf8_lossy(stderr).into_owned();
+            Err(reply_error(GitReply::Exit { status, stderr, args: Vec::new(), signal: None }))
+        }
     }
 }
 

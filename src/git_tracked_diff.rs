@@ -43,25 +43,25 @@ const DIFF: [&str; 16] = [
 /// clean). The base is the checked-out revision (`rev-parse -q --verify HEAD^{commit}`); when that exits 1 (`-q`
 /// prints nothing: HEAD is unborn) it is the empty tree, asked of git (`hash-object -t tree --stdin` given no input,
 /// so it is right for SHA-1 and SHA-256 repositories alike and needs no `/dev/null`). Any other rev-parse failure is
-/// Failed with git's words and its exit status carried, "not a git repository" included: a folder that is no
+/// Failed with git's words and its exit status, args and signal carried, "not a git repository" included: a folder that is no
 /// repository must not pass for one with no commit and be diffed against the empty tree. At most three git calls,
-/// each bounded and each with `env` as its per-run variables; the diff runs with `GIT_READ_CONFIG` before `pins`
-/// and `DIFF`, so it writes no refreshed index.
+/// each bounded, each with `GIT_READ_CONFIG` before its subcommand (the diff's before `pins` and `DIFF`, so it writes
+/// no refreshed index) and each with `env` as its per-run variables.
 pub(crate) fn git_tracked_diff(
     policy: GitEnvPolicy,
     dir: &Path,
     env: &[(&str, Option<&str>)],
     pins: &[&str],
 ) -> Result<Vec<u8>, VcsError> {
-    let rev_parse = ["rev-parse", "-q", "--verify", "HEAD^{commit}"];
+    let rev_parse = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "-q", "--verify", "HEAD^{commit}"]].concat();
     let base = match git_run_with_input(dir, &rev_parse, policy, env, None, GitLimit::Bounded) {
         GitReply::Ok(stdout) => String::from_utf8_lossy(&stdout).trim().to_string(),
         GitReply::Exit { status: Some(1), .. } => {
-            let tree = ["hash-object", "-t", "tree", "--stdin"];
+            let tree = [GIT_READ_CONFIG.as_slice(), &["hash-object", "-t", "tree", "--stdin"]].concat();
             reply_text(git_run_with_input(dir, &tree, policy, env, Some(&[]), GitLimit::Bounded))?.trim().to_string()
         }
-        GitReply::Exit { status, stderr } => {
-            return Err(VcsError::Failed(VcsFailure { message: stderr.trim().to_string(), exit_status: status }))
+        GitReply::Exit { status, stderr, args, signal } => {
+            return Err(VcsError::Failed(VcsFailure { args, signal, ..VcsFailure::new(stderr.trim(), status) }))
         }
         other @ (GitReply::Failed(_) | GitReply::Unavailable) => return Err(reply_error(other)),
     };

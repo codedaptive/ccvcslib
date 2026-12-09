@@ -2,7 +2,7 @@ use crate::sparse_query_path::sparse_query_path;
 use crate::{VcsError, VcsFailure};
 
 fn refused(message: &str) -> Result<(&'static str, bool), VcsError> {
-    Err(VcsError::Failed(VcsFailure { message: message.to_string(), exit_status: None }))
+    Err(VcsError::Failed(VcsFailure::new(message, None)))
 }
 
 #[test]

@@ -5,10 +5,11 @@
 //! `tests/vcs/git_vcs_stored_objects.rs`.
 
 /// `GIT_NO_REPLACE_OBJECTS=1` (no `refs/replace/` object stands in for another) and `GIT_GRAFT_FILE=/dev/null` (no
-/// `info/grafts` rewrites a commit's parents), given as the per-run env of every git run of the questions that read
-/// or write what is stored (the spec's section 1, rule 9: every question from 31 on, and questions 1, 2 and 14, with
-/// the exceptions it names), including their runs through `git_run_no_config`, `git_run_fixed_diff` and
-/// `TempIndex::seeded`, so the ids, trees, parents and contents they read or write are the stored ones.
+/// `info/grafts` rewrites a commit's parents), given as the per-run env of every git run of every question (the
+/// spec's section 1, rule 9; the exceptions it names are question 51 and question 74's hook runs), including their
+/// runs through `git_run`, `git_run_unlimited`, `git_top_level`, `git_revision`, `git_run_no_config`,
+/// `git_run_fixed_diff` and `TempIndex::seeded`, so the ids, trees, parents and contents they read or write are the
+/// stored ones.
 /// `GIT_ADVICE=0` comes with them: with `GIT_GRAFT_FILE` set, git 2.56 prints its graft-file deprecation hint on
 /// stderr, which a Failed message, or an answer read from stderr, would carry. git reads `GIT_ADVICE` (git 2.46, the
 /// write floor) from the environment when the hint is printed; `-c advice.graftFileDeprecated=false` is not read in

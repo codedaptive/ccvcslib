@@ -139,7 +139,7 @@ impl Vcs for GitVcs {
 
     /// `git_resolve_revision`.
     fn resolve_revision(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
-        git_resolve_revision(self.policy, dir, name, &super::git_env_stored::GIT_ENV_STORED)
+        git_resolve_revision(self.policy, dir, name)
     }
 
     /// `git_changed_between`.

@@ -16,7 +16,7 @@ use std::path::Path;
 /// `symbolic-ref` and `rev-parse` each print one. The flags only drop work the headers do not need (untracked files,
 /// rename detection, submodule scans). A branch with an upstream also gets its upstream headers, which the parser does
 /// not read. Outside a working copy NotAWorkingCopy; any other git error Failed. Bounded, with
-/// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, as every read of questions 31 and after
+/// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, as every read
 /// passes it, `GIT_ENV_STORED` and `GIT_READ_ENV`, so the commit is the stored one. Status leaves the index untouched
 /// through `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`), not the config.
 pub(crate) fn git_checked_out(policy: GitEnvPolicy, dir: &Path) -> Result<CheckedOut, VcsError> {

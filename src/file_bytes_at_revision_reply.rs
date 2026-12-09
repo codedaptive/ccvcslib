@@ -11,7 +11,7 @@ use super::VcsError;
 pub(crate) fn file_bytes_at_revision_reply(reply: GitReply) -> Result<Option<Vec<u8>>, VcsError> {
     match reply {
         GitReply::Ok(bytes) => Ok(Some(bytes)),
-        GitReply::Exit { status: Some(128), stderr }
+        GitReply::Exit { status: Some(128), stderr, .. }
             if stderr.contains("does not exist in '")
                 || stderr.contains("exists on disk, but not in '")
                 || stderr.contains("exists, but not '") =>

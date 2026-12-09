@@ -11,6 +11,7 @@ use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run_output::git_run_output;
 use super::read_replay_usage::read_replay_usage;
 use super::replay_usage::ReplayUsage;
+use super::run_failure::run_failure;
 use super::{GitEnvPolicy, VcsError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -31,7 +32,8 @@ pub(crate) fn git_replay_usage(policy: GitEnvPolicy, dir: &Path) -> Result<Repla
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["replay", "-h"]].concat();
     let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
-    let usage = read_replay_usage(output.status.code(), &output.stdout, &output.stderr)?;
+    let usage = read_replay_usage(output.status.code(), &output.stdout, &output.stderr)
+        .map_err(|error| run_failure(error, &args, &output.status))?;
     *kept = Some((program, usage));
     Ok(usage)
 }

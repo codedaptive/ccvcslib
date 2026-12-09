@@ -12,7 +12,7 @@ fn tree(repo: &Path, revision: &str) -> Revision {
 }
 
 fn assert_message(result: Result<(), VcsError>, expected: &str) {
-    assert!(matches!(result, Err(VcsError::Failed(VcsFailure { message, exit_status: None })) if message == expected));
+    assert!(matches!(result, Err(VcsError::Failed(VcsFailure { message, exit_status: None, .. })) if message == expected));
 }
 
 fn assert_exit(result: Result<(), VcsError>, expected: i32) {

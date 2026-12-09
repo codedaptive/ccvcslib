@@ -3,6 +3,7 @@
 //! Its refusal of a base that is no object id has sibling unit tests; the diff itself runs git, which a unit test may
 //! not, and is proved by the integration test in `tests/vcs/git_vcs_build_reads.rs`.
 
+use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_read_env::GIT_READ_ENV;
@@ -20,11 +21,12 @@ use std::path::Path;
 /// applies, as it does to the plain command. Not `git_uncommitted_diff`: that pins more flags and picks its own base,
 /// so its bytes differ; this is the plain diff a build id hashes. One git call with no time limit: a diff stopped
 /// under load would leave the build id that hashes it unknown. Run with `GIT_READ_CONFIG` before `diff`, so the diff
-/// writes no refreshed index; that setting changes no stdout. Run with `GIT_READ_ENV` too.
+/// writes no refreshed index; that setting changes no stdout. Run with `GIT_ENV_STORED` and `GIT_READ_ENV` too.
 pub(crate) fn git_working_tree_diff(policy: GitEnvPolicy, dir: &Path, base: &Revision) -> Result<Vec<u8>, VcsError> {
     if !is_revision_id(&base.0) {
         return Err(VcsError::Failed("not a revision id".into()));
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["diff", "--no-ext-diff", "--binary", &base.0, "--"]].concat();
-    reply_bytes(git_run_with_input(dir, &args, policy, &GIT_READ_ENV, None, GitLimit::Unlimited))
+    let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
+    reply_bytes(git_run_with_input(dir, &args, policy, &env, None, GitLimit::Unlimited))
 }

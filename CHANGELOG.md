@@ -2,6 +2,23 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.7.0 — 2026-12-09
+
+**Reads touch nothing and see stored objects; `VcsFailure` says which git failed and how.**
+
+What changes:
+
+- Questions 1 to 30 read what is stored, never what a replace ref or a graft shows, as questions 31 on already did.
+  Answers change only in a repository with a `refs/replace/` ref or a graft file: those that read a commit's tree,
+  parents or a blob through HEAD or a given revision.
+- Every read among questions 1 to 30 touches nothing: `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`.
+- The write floor, git 2.46.0, is tested on a real 2.46.0 build.
+- `VcsFailure` gains `args` (git's arguments as run, a URL's user part masked; empty when no git ran) and `signal`
+  (the signal that ended git; always `None` on Windows). A git ended by a signal the library did not send answers
+  `Failed` as before, now with its signal and no exit status.
+- Breaking: `VcsFailure` is `#[non_exhaustive]`. Build one with `VcsFailure::new(message, exit_status)`, not a struct
+  literal, and a pattern that names its fields ends with `..`.
+
 ## 0.6.13 — 2026-12-09
 
 **A busy machine no longer stops `files_as_tree`.**

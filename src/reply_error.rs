@@ -4,16 +4,17 @@ use super::git_reply::GitReply;
 use super::{VcsError, VcsFailure};
 
 /// Exit 128 whose stderr says "not a git repository" (any case; `git_run` sets `LC_ALL=C`, so it is English) is
-/// NotAWorkingCopy; any other exit is Failed with stderr trimmed and git's exit status carried; a Failed reply (git's
-/// exit unknown) is Failed with its failure as it is; Unavailable stays Unavailable. A success is Failed("empty
-/// answer") with no status: callers pass one here when its output held no answer.
+/// NotAWorkingCopy; any other exit, a signal's included, is Failed with stderr trimmed and git's exit status, args and
+/// signal carried; a Failed reply (git's exit unknown) is Failed with its failure as it is; Unavailable stays
+/// Unavailable. A success is Failed("empty answer") with no status: callers pass one here when its output held no
+/// answer.
 pub(crate) fn reply_error(reply: GitReply) -> VcsError {
     match reply {
-        GitReply::Exit { status: Some(128), stderr } if stderr.to_lowercase().contains("not a git repository") => {
+        GitReply::Exit { status: Some(128), stderr, .. } if stderr.to_lowercase().contains("not a git repository") => {
             VcsError::NotAWorkingCopy
         }
-        GitReply::Exit { status, stderr } => {
-            VcsError::Failed(VcsFailure { message: stderr.trim().to_string(), exit_status: status })
+        GitReply::Exit { status, stderr, args, signal } => {
+            VcsError::Failed(VcsFailure { args, signal, ..VcsFailure::new(stderr.trim(), status) })
         }
         GitReply::Failed(failure) => VcsError::Failed(failure),
         GitReply::Unavailable => VcsError::Unavailable,

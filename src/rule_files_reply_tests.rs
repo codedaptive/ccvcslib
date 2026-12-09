@@ -47,18 +47,18 @@ fn invalid_utf8_is_decoded_lossily() {
 
 #[test]
 fn unset_key_has_no_rule_files() {
-    assert_eq!(rule_files_reply(GitReply::Exit { status: Some(1), stderr: "missing".into() }, None), Ok(vec![]));
+    assert_eq!(rule_files_reply(GitReply::Exit { status: Some(1), stderr: "missing".into(), args: Vec::new(), signal: None }, None), Ok(vec![]));
 }
 
 #[test]
 fn failed_and_unavailable_replies_keep_their_errors() {
     assert_eq!(
-        rule_files_reply(GitReply::Exit { status: Some(128), stderr: "fatal: not a git repository".into() }, None),
+        rule_files_reply(GitReply::Exit { status: Some(128), stderr: "fatal: not a git repository".into(), args: Vec::new(), signal: None }, None),
         Err(VcsError::NotAWorkingCopy)
     );
     assert_eq!(
-        rule_files_reply(GitReply::Exit { status: Some(2), stderr: "boom\n".into() }, None),
-        Err(VcsError::Failed(VcsFailure { message: "boom".into(), exit_status: Some(2) }))
+        rule_files_reply(GitReply::Exit { status: Some(2), stderr: "boom\n".into(), args: Vec::new(), signal: None }, None),
+        Err(VcsError::Failed(VcsFailure::new("boom", Some(2))))
     );
     assert_eq!(rule_files_reply(GitReply::Unavailable, None), Err(VcsError::Unavailable));
 }

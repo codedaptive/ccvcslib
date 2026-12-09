@@ -25,9 +25,7 @@ fn tracks_path_answers_literal_paths() {
         assert_eq!(GitVcs::default().tracks_path(&repo, path), Ok(expected), "{path:?}");
     }
     for path in ["", "/absolute", "a/", "a//b", ".", "a/./b", "..", "a/../b", "a\0b"] {
-        let expected = VcsError::Failed(VcsFailure {
-            message: format!("not a usable path: {path:?}"), exit_status: None,
-        });
+        let expected = VcsError::Failed(VcsFailure::new(format!("not a usable path: {path:?}"), None));
         assert_eq!(GitVcs::default().tracks_path(&tmp.path, path), Err(expected), "{path:?}");
     }
 }

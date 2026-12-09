@@ -1,5 +1,6 @@
 //! `git_changes`: the paths changed below a folder since a starting point, and their zero-context patch.
 
+use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_read_env::GIT_READ_ENV;
 use super::git_resolve_revision::git_resolve_revision;
@@ -26,19 +27,21 @@ use std::path::Path;
 /// against one copy of that index per call (`TempIndex::seeded`, made after the id check, removed on every return),
 /// which the refresh writes; the real `.git/index` file is never written. The copy is written whole, even with a split
 /// index, so nothing is added to the git dir and the real index and its shared bases stay unchanged. Seeding's
-/// failure is Err. `LastRevision` compares two commits, not the working tree, and runs with no copy.
+/// failure is Err. `LastRevision` compares two commits, not the working tree, and runs with no copy. Both passes run
+/// with `GIT_ENV_STORED` and without `GIT_READ_CONFIG`: git's refresh of the copy is what leaves out a file whose stat
+/// data alone changed, which with `diff.autoRefreshIndex` off git would list as changed.
 pub(crate) fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
     let (range, temp) = match since {
         ChangesSince::Revision(id) if is_revision_id(&id.0) => {
             (id.0.as_str(), Some(TempIndex::seeded(policy, dir, &GIT_READ_ENV)?))
         }
         ChangesSince::Revision(_) => return Err(VcsError::Failed("not a revision id".into())),
-        ChangesSince::LastRevision => match git_resolve_revision(policy, dir, "HEAD~1", &[])? {
+        ChangesSince::LastRevision => match git_resolve_revision(policy, dir, "HEAD~1")? {
             Some(_) => ("HEAD~1...HEAD", None),
             None => return Ok(None),
         },
     };
-    let env: Vec<_> = temp.iter().flat_map(TempIndex::env).chain(GIT_READ_ENV).collect();
+    let env: Vec<_> = temp.iter().flat_map(TempIndex::env).chain(GIT_ENV_STORED).chain(GIT_READ_ENV).collect();
     let run = |args: &[&str]| git_run_with_input(dir, args, policy, &env, None, GitLimit::Bounded);
     let status =
         ["-c", "core.quotePath=false", "diff", "--name-status", "--find-renames", "--relative", "-z", range, "--"];
