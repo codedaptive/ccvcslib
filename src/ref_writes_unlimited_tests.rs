@@ -9,7 +9,10 @@ use crate::{CallControl, Expected, GitVcs, MoveRefsOutcome, RefMove, Revision, S
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
+
+/// The shortened stall limit `repo` sets: a `GitLimit::Bounded` git call is stopped as hung after this long stuck.
+const STALL: Duration = Duration::from_secs(1);
 
 struct ResetBounds;
 impl Drop for ResetBounds {
@@ -34,10 +37,14 @@ fn repo(sleep_seconds: u64) -> (TempDir, Revision, ResetBounds) {
     let hooks = dir.join(".git/hooks");
     std::fs::create_dir_all(&hooks).unwrap();
     let hook = hooks.join("reference-transaction");
-    std::fs::write(&hook, format!("#!/bin/sh\ncat >/dev/null\nif [ \"$1\" = prepared ]; then\n  touch .git/hook-ran\n  exec sleep {sleep_seconds}\nfi\nexit 0\n")).unwrap();
+    let script = format!(concat!(
+        "#!/bin/sh\ncat >/dev/null\nif [ \"$1\" = prepared ]; then\n",
+        "  touch .git/hook-ran\n  exec sleep {}\nfi\nexit 0\n",
+    ), sleep_seconds);
+    std::fs::write(&hook, script).unwrap();
     std::fs::set_permissions(hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     git(&dir.path, &["config", "--local", "core.hooksPath", hooks.to_str().unwrap()]);
-    SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
+    SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((STALL, Duration::from_secs(2)))));
     (dir, head, ResetBounds)
 }
 
@@ -82,14 +89,16 @@ fn put_on_branch_outlasts_both_bounds() {
 
 #[test]
 fn move_refs_deadline_preserves_atomicity_and_names_locks() {
-    // Every deadline above the 1 s shortened stall runs (3 s, 10 s), each checked, so a stop that comes before the
-    // hook under load only moves the check to the next one. A bounded writer is caught by
-    // `move_refs_outlasts_both_bounds`, which has no deadline; here, only when the hook starts over 1 s before the
-    // stop.
-    let mut ran = false;
-    for deadline in STOP_DEADLINES.into_iter().filter(|d| *d > Duration::from_secs(1)) {
+    // Every deadline above the 1 s shortened stall runs (3 s, 10 s), each checked. An attempt counts only when the
+    // hook's `hook-ran` mtime is earlier than the call's start plus the deadline less the stall: a call under the
+    // stall limit would then have stopped the silent hook before the deadline, so it could not answer Stopped.
+    // Locks are checked on every attempt where the hook ran. At least one attempt must count; a stop that comes
+    // before or soon after the hook under load only moves the count to the next.
+    let mut counted = false;
+    for deadline in STOP_DEADLINES.into_iter().filter(|d| *d > STALL) {
         let (dir, head, _reset) = repo(12);
         let control = CallControl::default().deadline(deadline);
+        let call_start = SystemTime::now();
         let result = GitVcs::default().under(control).move_refs(&dir.path, &moves(&head), None);
         assert!(matches!(&result, Err(VcsError::Stopped { stop: Stop::DeadlinePassed, .. })),
             "expected deadline stop at {deadline:?}, got {result:?}");
@@ -97,11 +106,13 @@ fn move_refs_deadline_preserves_atomicity_and_names_locks() {
         let values: Vec<_> = ["refs/heads/a", "refs/heads/b"].iter()
             .map(|name| git(&dir.path, &["for-each-ref", "--format=%(objectname)", name])).collect();
         assert!(values == ["", ""] || values == [head.0.as_str(), head.0.as_str()], "non-atomic refs: {values:?}");
-        if !dir.join(".git/hook-ran").exists() { continue; }
-        ran = true;
+        let Ok(hook_ran) = std::fs::metadata(dir.join(".git/hook-ran")).and_then(|meta| meta.modified()) else {
+            continue;
+        };
         for lock in locks(&dir.join(".git")) {
             assert!(locks_left.contains(&lock), "unreported lock: {}", lock.display());
         }
+        counted |= hook_ran < call_start + deadline - STALL;
     }
-    assert!(ran, "the stop came before the hook ran at every deadline");
+    assert!(counted, "the hook never ran over {STALL:?} before the stop, at any deadline");
 }
