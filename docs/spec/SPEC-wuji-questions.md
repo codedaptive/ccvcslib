@@ -918,7 +918,9 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   `dir` inside another repository is answered with its own rules alone, and a file an index tracks is listed if the
   rules match it. Each ignored file is listed relative to `dir`, sorted by bytes; a file inside an ignored
   folder is listed (git still reads the folder). A link is listed as a file and never followed. An entry named
-  `.git` is skipped, and a sub-folder holding a `.git` entry is not entered (it is another repository). An entry
+  `.git` is skipped, and a sub-folder holding a `.git` entry is not entered (it is another repository), inside an ignored folder too: a
+  nested repository's files are its own, so none of them is listed (git 2.56's listing names it only as a folder,
+  `build/sub/`, which this answer of files leaves out). An entry
   named `.jj` is skipped too, at any depth, whatever its rules say, so a jj workspace's store is never walked
   (v0.6.5, Jin #26490); this is the one place the answer differs from git's listing. `dir` itself
   may hold a `.git`; its `.gitignore` files are still the only rules read. An empty folder lists nothing. A
@@ -932,7 +934,8 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   one, a trailing `/`, `**` in each place, `!` re-including a file, `!` failing under an excluded folder, an escaped
   `#` and trailing space, a nested `.gitignore` overriding its parent's, a `dir` inside a repository whose own
   `.gitignore` ignores more (not applied), a jj workspace's `.jj` folder (skipped: equal to git's
-  listing with every path under `.jj/` taken out), a sub-folder with a `.git` (not entered).
+  listing with every path under `.jj/` taken out), a sub-folder with a `.git` (not entered), and one inside an
+  ignored folder (not entered; equal to git's listing with its folder entry, ending in `/`, taken out).
 - **84. `sparse_leaves_out(dir, path: &str) -> bool`.** Whether the sparse patterns of `dir`'s working copy leave
   `path` out: decided by the last pattern that matches `path` itself; when none does, by the last that matches the
   nearest folder above it, and so on up; false when the deciding pattern is a positive one, true when it is a `!`
