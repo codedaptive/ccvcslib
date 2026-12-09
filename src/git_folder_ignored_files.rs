@@ -17,11 +17,12 @@ use std::path::{Path, PathBuf};
 /// The files under `dir` that the `.gitignore` files in `dir` and its sub-folders exclude, each relative to `dir`,
 /// sorted by bytes. Rules are tried from the deepest `.gitignore` up to `dir`'s own, and the first that has a verdict
 /// on a path decides it; a folder's `.gitignore` applies to what is inside it, not to the folder. A file under an
-/// excluded folder is listed, but for the exceptions that follow. Links are files and never followed; an entry named
-/// `.git` or `.jj` is skipped, at any depth, whatever the rules say, and a sub-folder holding a `.git` entry is not
-/// entered (it is another repository), inside an excluded folder too: a nested repository's files are its own, so
-/// none of them is listed. Failed when `dir` is missing or not a folder, or when a `.gitignore`, a folder or an entry
-/// cannot be read.
+/// excluded folder is listed (git still reads the folder), but for the exceptions that follow. Links are files and
+/// never followed; an entry named `.git` or `.jj` is skipped, at any depth, whatever the rules say, and a sub-folder
+/// holding a `.git` entry is not entered (it is another repository), inside an excluded folder too: a nested
+/// repository's files are its own, so none of them is listed. The answer differs from git's listing only for paths
+/// under `.jj` and for a nested repository's folder entry. Failed when `dir` is missing or not a folder, or when a
+/// `.gitignore`, a folder or an entry cannot be read.
 pub(crate) fn git_folder_ignored_files(dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
     walk_ignored_root(dir, walk)
 }
