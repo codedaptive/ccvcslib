@@ -17,9 +17,12 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.13" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.0" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
+The floor is tested on a real git 2.46.0 build (built from the kernel.org tarball, checksum verified; 2026-12-09):
+`GIT_ADVICE=0` keeps git's hints off stderr there, and question 62's `read-tree --no-sparse-checkout` works there.
+Both checks passed (spec section 24).
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
 
 ### Capabilities
@@ -36,6 +39,20 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.7.0
+
+- Questions 1 to 30 read what is stored, never what a replace ref or a graft shows (spec section 1, rule 9), as
+  questions 31 on already did; question 51 and question 74's hook runs keep plain git's view. Answers change only in
+  a repository with a `refs/replace/` ref or a graft file: those that read a commit's tree, parents or a blob through
+  HEAD or a given revision (spec section 24).
+- Every read among questions 1 to 30 touches nothing: `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`
+  (spec section 1, rule 6).
+- `VcsFailure` says which git failed and how (spec section 25). It gains `args` (git's arguments as run, a URL's
+  user part masked; empty when no git ran) and `signal` (the signal that ended git; always `None` on Windows). A git
+  ended by a signal the library did not send answers `Failed` as before, now with its signal and no exit status.
+  Breaking: `VcsFailure` is `#[non_exhaustive]`. Build one with `VcsFailure::new(message, exit_status)`, not a
+  struct literal, and a pattern that names its fields ends with `..`.
 
 ### Changed in 0.6.13
 
@@ -57,7 +74,8 @@ that matches `VcsError` exhaustively needs an arm for it. The process cap holds 
 
 - `uncommitted_diff_as_stored(dir)` (question 88, on `VcsReads`): `uncommitted_diff` (21)'s diff, except that
   `core.fileMode` is not pinned, so the value git uses in `dir` decides, and that it reads objects as stored (spec
-  section 1, rule 9), where question 21 keeps git's view through replace refs and grafts. In a repository with `core.fileMode`
+  section 1, rule 9), where question 21 then kept git's view through replace refs and grafts (from 0.7.0 it reads
+  stored objects too). In a repository with `core.fileMode`
   off, a changed exec bit is no change, as `git add` would store it. Ask it with a submodule's or nested
   repository's own folder for that repository's diff. Question 21 is unchanged (spec section 21). Additive; no
   signature changed.

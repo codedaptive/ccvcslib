@@ -28,6 +28,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 13 | v0.6.11 (Bob 2026-12-09, creator #1321, for Jin): question 21's diff with the repository's own `core.fileMode` (88) (21) | this file |
 | 14 | v0.6.12 (Bob 2026-12-09, creator #1360, for Jin): the topmost folders a folder's own `.gitignore` files keep out, nested repositories included (89), no git run (22) | this file |
 | 15 | v0.6.13 (Bob 2026-12-09, creator #1433, for Orc-Wuji): every git that writes an index is never taken as stuck (rule 7) (23) | this file |
+| 16 | v0.7.0 (Bob 2026-12-09, creator #1470): rules 6 and 9 cover questions 1 to 30; the git 2.46.0 floor checked by a run (24); a failure names git's args and the signal that ended it (25, creator #1478) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -59,7 +60,11 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
 6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`, and
    writes no index and no ref. Both settings are needed: git rewrites the index for a diff against the working copy
-   even with optional locks off, unless `diff.autoRefreshIndex` is false.
+   even with optional locks off, unless `diff.autoRefreshIndex` is false. This holds for every read of every
+   question, questions 1 to 30 included (v0.7.0, Bob 2026-12-09), and for a write's own reads. One exception:
+   question 2's diffs on its own private copy of the index (src/git_changes.rs) run without
+   `-c diff.autoRefreshIndex=false`, so git refreshes that copy as it diffs and a file touched with no change is
+   not listed. The caller's index is never written, which is what this rule protects.
    Every read, questions 1 to 30's reads included (all but 19, 22, 23, 24, 25, 29 and 30), also runs with
    `GIT_NO_LAZY_FETCH=1`, so in a partial clone it never fetches an object from the promisor remote: an object the
    clone lacks is answered as one with no object (git's error is `Failed`; for question 14, an id with no object). The
@@ -99,14 +104,14 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    no configuration: they run `git interpret-trailers` in an empty temporary folder, removed on every return, with
    `GIT_CEILING_DIRECTORIES` set to that folder's parent (so no repository is found), `GIT_CONFIG_NOSYSTEM=1` and
    `GIT_CONFIG_GLOBAL=/dev/null`; `dir` is not used for the run.
-9. **What is stored, not what is replaced.** Every question from 31 on, and questions 1 (`resolve_revision`), 2
-   (`changed_between`) and 14 (`stored_contents`), which section 2 gives Wuji for R1, R13 and R16, run git with
+9. **What is stored, not what is replaced.** Every question, questions 1 to 30 included (v0.7.0, Bob 2026-12-09;
+   before it only 1, 2 and 14 of them), runs git with
    `GIT_NO_REPLACE_OBJECTS=1` and `GIT_GRAFT_FILE=/dev/null`, so the ids, trees, parents and contents they read or
    write are the stored ones, never a replace ref's or a graft's; and with `GIT_ADVICE=0`, so git's graft-file hint
    never reaches stderr, where a reply reading git's words would take it for part of them. The exceptions are question
    51, which counts what plain git would print for the user, in git's English text (section 3, question 51), and
    question 74's two hook runs, which give the repository's hooks the repository as plain git shows it (section 9).
-   The other questions from 1 to 30 keep their behaviour as to replace refs and grafts.
+   An answer from questions 1 to 30 changes only in a repository holding a replace ref or a graft (section 24).
 
 ## 2. Reads already answered (no new question)
 
@@ -1159,3 +1164,62 @@ writer the crate runs and covers any it comes to run. No signature changes.
 Tests (ZITs): question 57 with its `add` making no progress for longer than the stuck limit (held on a blocked input,
 or with the stuck limit shortened for the test) is not stopped and answers its tree; past the total limit it is still
 stopped, and no `.lock` is left under its private index's folder.
+
+## 24. Rules 6 and 9 for questions 1 to 30, and the git 2.46.0 floor checked (v0.7.0; Bob, 2026-12-09, creator #1470)
+
+Bob's rulings on the designer's review list (creator #1470). No signature changes.
+
+- **Rule 9 for questions 1 to 30.** Every question from 1 to 30 now runs git with `GIT_NO_REPLACE_OBJECTS=1`,
+  `GIT_GRAFT_FILE=/dev/null` and `GIT_ADVICE=0`. Before, only questions 1, 2 and 14 did. Questions 51 and 74's hook
+  runs are still the exceptions. An answer changes only in a repository that holds a replace ref
+  (`refs/replace/`) or a graft file: there, ids, parents, trees, diffs and contents are the stored ones, where
+  before they were the replacement's. In every other repository the bytes are the same. The tools that ask
+  questions 1 to 30 (Tensile, Tao, Jin and Wuji) are told which of their questions this reaches when the tag is
+  made.
+- **Rule 6 for questions 1 to 30.** The rule's text now names them. Questions 3, 18, 21 and 28 were brought in line
+  earlier as bug fixes. Any read from 1 to 30 still running without `GIT_OPTIONAL_LOCKS=0` and
+  `-c diff.autoRefreshIndex=false` is brought in line.
+- **The floor, run.** On a real git 2.46.0 build: `GIT_ADVICE=0` silences the graft-file hint (ADR 0019), and
+  question 62's `read-tree --no-sparse-checkout` dry run works as on 2.56. If either fails, the floor is raised to
+  the first version where both work, and the floor's text says so.
+
+Tests (ZITs): for every question from 1 to 30 that reads history, a repository with a replace ref: the answer is
+the stored history's. A graft changes only a commit's parents, so a graft case is written only for the questions that
+walk parents: 1 (a name such as `HEAD~1`), 2 and 9. Question 2's diffs on its private index copy keep git's refresh
+(rule 6), and its existing tests of a file touched with no change still pass. Questions 51 and 74's hook runs still see the replacement. A read from
+1 to 30 leaves the index's bytes and modification time unchanged. On git 2.46.0 (where the test machine has it;
+otherwise skipped, naming the missing build): the two floor checks above. Each floor run is also recorded in the
+README's status.
+
+## 25. A failure names the git it ran and the signal that ended it (v0.7.0; Bob, 2026-12-09, creator #1478)
+
+Asked by Orc-Wuji (#28582, item 3), through Ccvcslib-Orc (#1479). Before v0.7.0 a git killed from outside the crate
+(the OOM killer, a `kill`, another watchdog) already answers `Failed`, with `exit_status: None` and git's stderr as
+the message. Nothing in it says which git ran or that a signal ended it, so Wuji cannot say either. This section
+adds both; which error answers is unchanged.
+
+- **Which error.** A git that started and was ended by a signal the crate did not send answers `Failed`, as before,
+  now with `signal: Some(n)` and `exit_status: None`. `Unavailable` keeps two cases only: git could not be started, and the
+  crate's own stop at its stuck or total limit (section 1, rule 7). A stop for a caller's deadline or cancel handle
+  stays `Stopped` (section 11). The crate tells its own signals apart from an outside one by whether it sent one to
+  that git.
+- **`VcsFailure`** becomes `#[non_exhaustive]`, with these public fields, each readable:
+  - `message: String` and `exit_status: Option<i32>`, as now;
+  - `args: Vec<String>`: the arguments git ran with after the program name, in order, exactly as the crate passed
+    them, its own `-c` settings included. They are empty where no git ran (a request the crate refused before running
+    anything, or an answer it could not use from a run it does not name). An argument that holds a URL with a user
+    part (`scheme://user[:password]@host...`) has that part replaced by `***` (`scheme://***@host...`). No
+    environment value and no input given to git on stdin is ever included;
+  - `signal: Option<i32>`: on macOS and Linux, the signal number that ended git when a signal did and the crate did
+    not send it; always `None` on Windows, where a killed process has an exit code (kept in `exit_status`).
+  `VcsFailure::new(message, exit_status)` builds one with no args and no signal, for callers and tests that make one.
+  Its `Display` gives the message, then `git <args> was stopped by signal <n>` when a signal is set.
+- **Paths in args.** The args hold the repository's paths, ref names, commit messages and pathspecs as given. They
+  are a caller's data, given back to the caller. They are never sent anywhere by the crate; whether they are logged is
+  the caller's decision.
+
+Tests (ZITs, macOS and Linux): a git killed with `SIGKILL` from outside while a read runs (a `cat-file --batch` held
+on its input) answers `Failed` with `signal: Some(9)`, `exit_status: None` and its args. A git the crate stops at its
+stuck limit still answers `Unavailable`. A refused request (an id that is not hex) has empty args. A remote URL with
+`user:secret@` shows `***@` in args and nowhere `secret`. A git exiting 128 has `exit_status: Some(128)`, its args, and
+`signal: None`. ZUT: `VcsFailure::new` gives empty args and no signal. `Display` names the signal when set.
