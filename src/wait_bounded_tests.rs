@@ -193,6 +193,7 @@ fn a_stopped_call_ends_the_wait_with_no_status() {
 
 #[cfg(unix)]
 mod writer_limits {
+    use crate::git_files_as_tree::git_files_as_tree;
     use crate::git_limit::GitLimit;
     use crate::git_reply::GitReply;
     use crate::git_run_with_input::git_run_with_input;
@@ -276,6 +277,47 @@ mod writer_limits {
         let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
         assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
         assert_eq!(result, Ok(TreeWithPathsOutcome::Tree(tree)));
+    }
+
+    #[test]
+    fn stalled_files_as_tree_add_completes_after_the_stall_limit() {
+        let mut failed = Vec::new();
+        for (name, cap, sleep, completes) in [("past_stall", 60, 3, true), ("past_cap", 2, 5, false)] {
+            let row = std::panic::catch_unwind(|| {
+                let dir = TempDir::new("files-as-tree-writer-limit");
+                stop_test_repo(&dir.path);
+                let git = |args: &[&str]| {
+                    let output = Command::new("git").args(args).current_dir(&dir.path).stdin(Stdio::null()).output().unwrap();
+                    assert!(output.status.success(), "{name}: git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+                    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+                };
+                git(&["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "base"]);
+                let base = Revision(git(&["rev-parse", "HEAD"]));
+                let record = dir.join(".git/filter-index");
+                let quoted = record.to_str().unwrap().replace('\'', "'\\''");
+                git(&["config", "filter.hold.clean", &format!("printf '%s' \"$GIT_INDEX_FILE\" > '{quoted}'; sleep {sleep}; cat")]);
+                std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n").unwrap();
+                std::fs::write(dir.join("a.txt"), "known content\n").unwrap();
+
+                let _reset = ResetBounds;
+                SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(cap)))));
+                let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
+                let index = std::fs::read_to_string(&record).unwrap_or_else(|_| panic!("{name}: filter did not record the index"));
+                if completes {
+                    let tree = result.unwrap_or_else(|error| panic!("{name}: expected tree, got {error:?}"));
+                    assert_eq!(git(&["ls-tree", "-r", "--name-only", &tree.0]), ".gitattributes\na.txt", "{name}");
+                    assert_eq!(git(&["rev-parse", &format!("{}:a.txt", tree.0)]), git(&["hash-object", "--no-filters", "a.txt"]), "{name}");
+                } else {
+                    assert_eq!(result, Err(VcsError::Unavailable), "{name}");
+                    let folder = std::path::Path::new(&index).parent().unwrap();
+                    assert!(!folder.exists(), "{name}: private index folder (and any .lock in it) remains");
+                }
+            });
+            if row.is_err() {
+                failed.push(name);
+            }
+        }
+        assert!(failed.is_empty(), "failed rows: {failed:?}");
     }
 
     #[test]

@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 /// callers keep their own walk-up and canonical step. A method's doc may name the callers that ask its question, and names
 /// the fork code it reproduces, where there is one (paths from the repository root; `fork :N` is 4fdda779 src/extraction/index.ts:N;
 /// `blast/diff.ts`, `orphans/index.ts` and `shared/git.ts` are under 4fdda779 src/extensions/queries/).
-/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index` and
+/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index`, `files_as_tree`'s `add --sparse -A` and
 /// `write-tree` are never taken as stuck), except the copy and write calls of questions 19, 22, 23, 24, 25,
 /// 29 and 30, the reads of 27 and 28, question 14's read (how many bytes it reads is the caller's), the network read
 /// of 49's `remote_refs`, every run but an armed call's lock-path `rev-parse` read of the working-copy writes 61 to 67 and 85, the network writes 68, 69 and 69a and
