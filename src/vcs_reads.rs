@@ -4,7 +4,7 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 59 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 60 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -533,6 +533,26 @@ pub trait VcsReads {
     fn sparse_leaves_out(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 86. The paths to watch so that any move of HEAD for the working copy whose top is `dir` (HEAD pointing
+    /// elsewhere, or the branch it names getting a new commit) changes one of them; each exists when it is read. A
+    /// changed path does not always mean HEAD moved (packed-refs changes when any ref is packed or deleted): the caller
+    /// reads HEAD again to know, and asks again after any change, since the paths can change. The own git dir and the
+    /// common dir come from `dir`'s `.git` as question 82 reads it; with none of its own it is Failed("no .git of its
+    /// own"), and an entry of another kind Failed naming it. With the common dir's `extensions.refStorage` unset or
+    /// `files`: the own HEAD, which must hold `ref:`, any whitespace and a full ref name with no empty, `.` or `..`
+    /// part, or a full id (else Failed naming it); for a
+    /// ref, its loose file (in the own git dir for `refs/worktree/`, `refs/bisect/` and `refs/rewritten/`, else the
+    /// common dir) or, when that does not exist, the nearest folder above it that does, the ref not followed if it is
+    /// itself symbolic; then the common dir's packed-refs if it exists. With `reftable`: the own git dir's
+    /// `reftable/tables.list`, then a linked copy's common one, each Failed naming it when missing; any other value is
+    /// Failed naming it. No path is given twice; paths are joined to `dir`, not made canonical. It runs no git, so it
+    /// takes no slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
+    /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
+    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable.
+    fn head_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -722,5 +742,8 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
         Vcs::sparse_leaves_out(self, dir, path)
+    }
+    fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Vcs::head_watch_paths(self, dir)
     }
 }

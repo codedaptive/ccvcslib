@@ -2,6 +2,16 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.8 — 2026-12-09
+
+**A new question on `VcsReads`.**
+
+What changes:
+
+- `head_watch_paths`: the existing files to watch so that any move of HEAD changes one of them, for a repository or a
+  linked worktree. It reads files only and runs no git.
+- Additive: no signature changes. A type that implements `VcsReads` itself gets the new question as `Unavailable`.
+
 ## 0.6.7 — 2026-12-08
 
 **The crate is published to crates.io.**

@@ -102,6 +102,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         sparse_leaves_out(dir, "f"),
         ignore_rule_files_by_role(dir),
         worktree_link(dir),
+        head_watch_paths(dir),
     );
 }
 

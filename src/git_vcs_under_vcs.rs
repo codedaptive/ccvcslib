@@ -447,4 +447,8 @@ impl Vcs for GitVcsUnder {
     fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
         self.run(|vcs| Vcs::sparse_leaves_out(vcs, dir, path))
     }
+
+    fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        self.run(|vcs| Vcs::head_watch_paths(vcs, dir))
+    }
 }
