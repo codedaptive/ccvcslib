@@ -2,6 +2,16 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.12 — 2026-12-09
+
+**A new question on `VcsReads`.**
+
+What changes:
+
+- `folder_ignored_folders`: the topmost folders under a folder that its own `.gitignore` files keep out, nested
+  checkouts included. It runs no git and needs no `.git`. A kept-out folder is listed and not entered.
+- Additive: no signature changes. A type that implements `VcsReads` itself gets the new question as `Unavailable`.
+
 ## 0.6.11 — 2026-12-09
 
 **A new question on `VcsReads`.**

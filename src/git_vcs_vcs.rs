@@ -24,6 +24,7 @@ use super::git_is_sparse::git_is_sparse;
 use super::git_tracks_path::git_tracks_path;
 use super::git_worktree_link::git_worktree_link;
 use super::git_folder_ignored_files::git_folder_ignored_files;
+use super::git_folder_ignored_folders::git_folder_ignored_folders;
 use super::git_head_watch_paths::git_head_watch_paths;
 use super::git_file_kind_settings::git_file_kind_settings;
 use super::git_sparse_leaves_out::git_sparse_leaves_out;
@@ -655,6 +656,11 @@ impl Vcs for GitVcs {
     /// `git_folder_ignored_files`: the folder's own `.gitignore` files, no git run; answers Jin's ccjin.
     fn folder_ignored_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_folder_ignored_files(dir)
+    }
+
+    /// `git_folder_ignored_folders`: the folder's own `.gitignore` files, no git run; answers Jin.
+    fn folder_ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        git_folder_ignored_folders(dir)
     }
 
     /// `git_sparse_leaves_out`: the git dir's `info/sparse-checkout`, no git run; answers Jin's ccjin.

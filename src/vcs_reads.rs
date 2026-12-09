@@ -4,7 +4,7 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 62 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 63 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -583,6 +583,21 @@ pub trait VcsReads {
     fn uncommitted_diff_as_stored(&self, _dir: &Path) -> Result<Vec<u8>, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 89. The folders under `dir` that `dir`'s own `.gitignore` files keep out, each the topmost such folder: one
+    /// whose own path a pattern keeps out (a trailing `/` pattern included) and none of whose parents below `dir` is
+    /// kept out, relative to `dir` and sorted by bytes; `dir` itself is never listed. It reads what question 83 reads
+    /// and matches as question 83 matches. A folder kept out is listed and not entered, since nothing under it can be
+    /// let back in; a sub-folder holding a `.git` entry (a folder or a file) is judged as any folder and never entered,
+    /// as it is another repository; an entry named `.git` or `.jj` is skipped at any depth; a link is not a folder: it
+    /// is never followed and never listed. A folder whose files alone are kept out is not listed unless a pattern keeps
+    /// out the folder itself. A `.gitignore` or folder that cannot be read is Failed naming it; `dir` missing or not a
+    /// folder is Failed. It runs no git, so it takes no slot, and it takes no deadline or cancel handle of its own; as
+    /// question 83, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers Stopped
+    /// before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin.
+    fn folder_ignored_folders(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -781,5 +796,8 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
         Vcs::uncommitted_diff_as_stored(self, dir)
+    }
+    fn folder_ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Vcs::folder_ignored_folders(self, dir)
     }
 }

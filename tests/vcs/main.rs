@@ -4,7 +4,7 @@
 //! working-copy writes, remote writes and packing, commit signatures, the git-process cap and the system's version.
 //! Every capability trait's methods are answered by GitVcs, not the trait default.
 //! Stored-object reads ignore replace refs; sparse indexes, patterns and sparse off, tracked paths, ignore roles, folder ignored
-//! files, worktree links, HEAD watch paths, file kind settings and stored-mode diffs are covered.
+//! files and folder ignored folders, worktree links, HEAD watch paths, file kind settings and stored-mode diffs are covered.
 //! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
 
 mod git_fixture;
@@ -18,6 +18,7 @@ mod git_vcs_file_at_revision;
 mod git_vcs_file_bytes;
 mod git_vcs_file_kind_settings;
 mod git_vcs_folder_ignored_files;
+mod git_vcs_folder_ignored_folders;
 mod git_vcs_head_watch_paths;
 mod git_vcs_history;
 mod git_vcs_ignore_rule_files_by_role;

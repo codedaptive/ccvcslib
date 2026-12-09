@@ -99,6 +99,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         is_sparse(dir),
         tracks_path(dir, "f"),
         folder_ignored_files(dir),
+        folder_ignored_folders(dir),
         sparse_leaves_out(dir, "f"),
         ignore_rule_files_by_role(dir),
         worktree_link(dir),
