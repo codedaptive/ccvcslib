@@ -10,7 +10,8 @@
 - Section 20 records that question 21 stays as it is. Section 12 lists 87; the status table has batch 12.
 
 ## Why
-- Jin's key takes each file's kind as `git add` records it. Kong refused Jin reading config files itself (severity 1).
+- Jin's key takes each file's kind as `git add` records it. Team jin's Kong refused Jin reading config files itself (severity 1;
+  runners-req97, Coord-runners #7393, per Orc-Jin #27754).
 - The effective value, not a files-only read: Orc suggested reading the local and worktree config files, as
   question 79 reads `objectFormat`. That misses a global or system `core.fileMode=false` and includes, and then Jin's key would record a kind `git add` does not. One bounded read costs one
   spawn per repository; a wrong key costs a wrong proof.
