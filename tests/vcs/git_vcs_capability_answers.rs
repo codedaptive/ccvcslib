@@ -172,6 +172,7 @@ fn reads_answers() {
         is_sparse(),
         tracks_path("README.md"),
         folder_ignored_files(),
+        folder_ignored_folders(),
         sparse_leaves_out("README.md"),
         ignore_rule_files_by_role(),
         worktree_link(),

@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 96 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 97 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 /// `ignore_rule_files_by_role` and `worktree_link`; and the questions Jin asks, 83 and 84, and 85 with Mortar: `folder_ignored_files`,
 /// `sparse_leaves_out` and `sparse_off`; and the question Tessera asks for its watcher, 86, `head_watch_paths`; and the
 /// question Jin asks for file kinds, 87, `file_kind_settings`; and the question Jin asks for its key, 88,
-/// `uncommitted_diff_as_stored`.
+/// `uncommitted_diff_as_stored`; and the question Jin asks for ignored folders, 89, `folder_ignored_folders`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -1029,6 +1029,21 @@ pub trait Vcs {
     /// nested repository's or a submodule's own folder as `dir` gets that repository's settings. A system that cannot
     /// answer keeps this default, Unavailable. Answers Jin.
     fn uncommitted_diff_as_stored(&self, _dir: &Path) -> Result<Vec<u8>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 89. The folders under `dir` that `dir`'s own `.gitignore` files keep out, each the topmost such folder: one
+    /// whose own path a pattern keeps out (a trailing `/` pattern included) and none of whose parents below `dir` is
+    /// kept out, relative to `dir` and sorted by bytes; `dir` itself is never listed. It reads what question 83 reads
+    /// and matches as question 83 matches. A folder kept out is listed and not entered, since nothing under it can be
+    /// let back in; a sub-folder holding a `.git` entry (a folder or a file) is judged as any folder and never entered,
+    /// as it is another repository; an entry named `.git` or `.jj` is skipped at any depth; a link is not a folder: it
+    /// is never followed and never listed. A folder whose files alone are kept out is not listed unless a pattern keeps
+    /// out the folder itself. A `.gitignore` or folder that cannot be read is Failed naming it; `dir` missing or not a
+    /// folder is Failed. It runs no git, so it takes no slot, and it takes no deadline or cancel handle of its own; as
+    /// question 83, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers Stopped
+    /// before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin.
+    fn folder_ignored_folders(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 }

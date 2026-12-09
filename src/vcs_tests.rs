@@ -99,6 +99,7 @@ mod capability_union {
             ("is_sparse", u.is_sparse(dir).err()),
             ("tracks_path", u.tracks_path(dir, "f").err()),
             ("folder_ignored_files", u.folder_ignored_files(dir).err()),
+            ("folder_ignored_folders", u.folder_ignored_folders(dir).err()),
             ("sparse_leaves_out", u.sparse_leaves_out(dir, "f").err()),
             ("ignore_rule_files_by_role", u.ignore_rule_files_by_role(dir).err()),
             ("worktree_link", u.worktree_link(dir).err()),

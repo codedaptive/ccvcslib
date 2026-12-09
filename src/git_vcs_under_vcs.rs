@@ -444,6 +444,10 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::folder_ignored_files(vcs, dir))
     }
 
+    fn folder_ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        self.run(|vcs| Vcs::folder_ignored_folders(vcs, dir))
+    }
+
     fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
         self.run(|vcs| Vcs::sparse_leaves_out(vcs, dir, path))
     }

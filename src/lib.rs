@@ -60,8 +60,8 @@
 //! ls-files, bounded; `ignore_rule_files_by_role` one config, bounded; `file_kind_settings` one config, bounded;
 //! `uncommitted_paths` up to three: status, top level, hash-object; `uncommitted_diff` up to three: rev-parse, hash-object, diff;
 //! `uncommitted_diff_as_stored` up to three: rev-parse, hash-object, diff;
-//! `own_repository`, `mid_rewrite`, `worktree_link`, `folder_ignored_files`, `sparse_leaves_out` and `head_watch_paths`
-//! none, reading the
+//! `own_repository`, `mid_rewrite`, `worktree_link`, `folder_ignored_files`, `folder_ignored_folders`,
+//! `sparse_leaves_out` and `head_watch_paths` none, reading the
 //! files; `track_paths_with_kinds`, `stored_contents`,
 //! `bytes_only_reached_by`, `move_refs`, `push_refs` and `push_refs_atomic` none when given no paths, ids, refs,
 //! moves or pushes), with `GitVcs`'s own git-only methods off the trait (`hooks_dir`, `release_tags`). The two
@@ -415,6 +415,12 @@ mod cannot_read;
 mod check_usable_path;
 mod own_git_dir;
 mod git_folder_ignored_files;
+mod ignore_level;
+mod read_ignore_level;
+mod levels_exclude;
+mod folder_entries;
+mod holds_git;
+mod git_folder_ignored_folders;
 mod git_sparse_leaves_out;
 mod git_head_watch_paths;
 mod file_kind_settings;
@@ -668,6 +674,8 @@ mod star_run_tests;
 mod bracket_posix_class_tests;
 #[cfg(test)]
 mod ignore_verdict_tests;
+#[cfg(test)]
+mod levels_exclude_tests;
 #[cfg(test)]
 mod sparse_query_path_tests;
 #[cfg(test)]
