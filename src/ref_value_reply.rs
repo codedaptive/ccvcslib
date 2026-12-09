@@ -17,7 +17,7 @@ pub(crate) fn ref_value_reply(reply: GitReply, name: &str) -> Result<Option<Revi
             [found] if found.name == name => Ok(Some(found.id.clone())),
             _ => Err(VcsError::Failed(format!("not one show-ref line for {name:?}").into())),
         },
-        GitReply::Exit { status: Some(128), stderr } if stderr == format!("fatal: '{name}' - not a valid ref\n") => {
+        GitReply::Exit { status: Some(128), stderr, .. } if stderr == format!("fatal: '{name}' - not a valid ref\n") => {
             Ok(None)
         }
         other => Err(reply_error(other)),

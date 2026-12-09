@@ -17,7 +17,7 @@ fn git_merge_trees_refuses_before_any_run() {
     ] {
         assert_eq!(
             git_merge_trees(GitEnvPolicy::Lifecycle, dir, ours, theirs, base, attributes_from),
-            Err(VcsError::Failed(VcsFailure { message: "not a revision id".into(), exit_status: None })),
+            Err(VcsError::Failed(VcsFailure::new("not a revision id", None))),
             "{ours:?} {theirs:?} {base:?} {attributes_from:?}"
         );
     }

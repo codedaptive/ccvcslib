@@ -9,7 +9,7 @@ fn read_merge_tree_reads_each_exit() {
     let clean = format!("{tree}\0");
     let conflicted = format!("{tree}\0conflict\0dir/b c\0\x001\0conflict\0Auto-merging\0Auto-merging conflict\0");
     let cut_off = format!("{tree}\0a\0b");
-    let failed = |message: &str, exit_status| Err(VcsError::Failed(VcsFailure { message: message.into(), exit_status }));
+    let failed = |message: &str, exit_status| Err(VcsError::Failed(VcsFailure::new(message, exit_status)));
     for (status, stdout, stderr, expected) in [
         (Some(0), clean.as_str(), "", Ok(MergeOutcome::Clean { tree: Revision(tree.clone()) })),
         (

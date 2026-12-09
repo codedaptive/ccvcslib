@@ -37,13 +37,10 @@ fn release_tags_lists_the_remotes_tags() {
 fn release_tags_without_an_origin_is_failed_with_gits_status_and_first_line() {
     let tmp = TempDir::new("vcs-tags-none");
     let repo = init_repo(&tmp.join("repo"));
-    assert_eq!(
-        GitVcs::default().release_tags(&repo),
-        Err(VcsError::Failed(VcsFailure {
-            message: "128: fatal: 'origin' does not appear to be a git repository".into(),
-            exit_status: Some(128),
-        }))
-    );
+    let result = GitVcs::default().release_tags(&repo);
+    let Err(VcsError::Failed(failure)) = result else { panic!("not git's failure: {result:?}") };
+    assert_eq!(failure.message, "128: fatal: 'origin' does not appear to be a git repository");
+    assert_eq!(failure.exit_status, Some(128));
 }
 
 #[test]

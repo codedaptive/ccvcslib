@@ -260,6 +260,9 @@ mod read_dot_git_entry;
 mod release_tags_reply;
 mod reply_bytes;
 mod reply_error;
+mod masked_args;
+mod exit_signal;
+mod run_failure;
 mod reply_line;
 mod reply_text;
 mod reply_utf8_line;
@@ -294,6 +297,7 @@ mod vcs_failure;
 mod vcs_failure_display;
 mod vcs_failure_from_str;
 mod vcs_failure_from_string;
+mod vcs_failure_new;
 mod revision_entry_kind;
 mod revision_entry_new;
 mod revision_entry_get_kind;
@@ -784,6 +788,12 @@ mod read_file_kind_settings_tests;
 #[cfg(test)]
 mod reply_error_tests;
 #[cfg(test)]
+mod masked_args_tests;
+#[cfg(all(test, unix))]
+mod exit_signal_tests;
+#[cfg(all(test, unix))]
+mod run_failure_tests;
+#[cfg(test)]
 mod reply_line_tests;
 #[cfg(test)]
 mod reply_text_tests;
@@ -807,6 +817,8 @@ mod vcs_failure_display_tests;
 mod vcs_failure_from_str_tests;
 #[cfg(test)]
 mod vcs_failure_from_string_tests;
+#[cfg(test)]
+mod vcs_failure_new_tests;
 #[cfg(test)]
 mod revision_entry_new_tests;
 #[cfg(test)]

@@ -125,10 +125,23 @@ fn child_sees_safe_git_environment_for_both_policies() {
             panic!("{policy:?}: {reply:?}");
         };
         let stdout = String::from_utf8(stdout).expect("utf-8 environment");
-        for expected in ["GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1"] {
+        let expected_lines = [
+            "GIT_TERMINAL_PROMPT=0",
+            "GIT_OPTIONAL_LOCKS=0",
+            "GIT_NO_LAZY_FETCH=1",
+            "GIT_NO_REPLACE_OBJECTS=1",
+            "GIT_GRAFT_FILE=/dev/null",
+            "GIT_ADVICE=0",
+        ];
+        for expected in expected_lines {
             if !stdout.lines().any(|line| line == expected) {
                 failures.push(format!("{policy:?}: missing {expected}"));
             }
+        }
+        // git hands its `-c` pairs to an alias as GIT_CONFIG_PARAMETERS; the key is matched in any case (2.56 keeps it)
+        let parameters = stdout.lines().find(|line| line.starts_with("GIT_CONFIG_PARAMETERS="));
+        if !parameters.is_some_and(|line| line.to_ascii_lowercase().contains("diff.autorefreshindex")) {
+            failures.push(format!("{policy:?}: no diff.autorefreshindex in GIT_CONFIG_PARAMETERS"));
         }
         if stdout.lines().any(|line| line.starts_with("GIT_GLOB_PATHSPECS=")) {
             failures.push(format!("{policy:?}: GIT_GLOB_PATHSPECS was inherited"));

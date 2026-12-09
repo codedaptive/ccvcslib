@@ -65,7 +65,7 @@ fn read_tree(
     let args = [["read-tree"].as_slice(), flags, &["--end-of-options", &from.0, &to.0]].concat();
     let reply =
         locks_left_after(locks, || git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited));
-    if let GitReply::Exit { status: Some(128), stderr } = &reply {
+    if let GitReply::Exit { status: Some(128), stderr, .. } = &reply {
         if let Some(named) = read_move_refusal(stderr) {
             return Ok(MoveOutcome::Refused { paths: git_move_refusal_paths(policy, dir, from, to, &named)? });
         }

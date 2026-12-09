@@ -4,7 +4,9 @@
 //! Its sibling tests cover what it answers before git runs; its parse (`parse_index_records`) has its own; what git
 //! records is proved by the integration test in `tests/vcs/git_vcs_runner_writes.rs`.
 
+use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
+use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run_lock_paths::git_run_lock_paths;
 use super::git_run_unlimited::git_run_unlimited;
 use super::git_run_with_input::git_run_with_input;
@@ -32,8 +34,9 @@ use std::path::Path;
 /// Failed before the index write when a path is not in the listing, when the index holds a gitlink and the kind is not
 /// NestedRepository, or when the kind is NestedRepository and the index entry is not a gitlink; the add has already
 /// run, so every path stays in the index as `git add` recorded it. The prefix read is bounded; the add, the listing and
-/// the write run with no time limit. Every run is a write's, so none sets `GIT_READ_ENV`. An armed call reads its lock
-/// paths first, after the refusals: one more run.
+/// the write run with no time limit. Every run has `GIT_ENV_STORED`; the prefix read and the listing, the write's own
+/// reads, also have `GIT_READ_CONFIG` before the subcommand. Every run is a write's, so none sets `GIT_READ_ENV`. An
+/// armed call reads its lock paths first, after the refusals: one more run.
 /// Lock paths: dir's own index.lock (`git_run_lock_paths`), named by `locks_left_after` for the add and the index
 /// write when the call is stopped.
 pub(crate) fn git_track_paths_with_kinds(
@@ -63,17 +66,19 @@ pub(crate) fn git_track_paths_with_kinds(
                 "--pathspec-file-nul",
             ],
             policy,
-            &[],
+            &GIT_ENV_STORED,
             Some(names.as_bytes()),
             GitLimit::Unlimited,
         )
     }))?;
+    let show_prefix = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "--show-prefix"]].concat();
     let mut prefix =
-        reply_bytes(git_run_with_input(dir, &["rev-parse", "--show-prefix"], policy, &[], None, GitLimit::Bounded))?;
+        reply_bytes(git_run_with_input(dir, &show_prefix, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))?;
     if prefix.last() == Some(&b'\n') {
         prefix.pop();
     }
-    let records = parse_index_records(&reply_bytes(git_run_unlimited(dir, &["ls-files", "-s", "-z"], policy))?)?;
+    let listing = [GIT_READ_CONFIG.as_slice(), &["ls-files", "-s", "-z"]].concat();
+    let records = parse_index_records(&reply_bytes(git_run_unlimited(dir, &listing, policy))?)?;
     // Each path's first record; after the add every listed name is merged, so it has one.
     let mut listed: HashMap<&[u8], &IndexRecord> = HashMap::new();
     for record in &records {
@@ -95,7 +100,8 @@ pub(crate) fn git_track_paths_with_kinds(
         input.push(0);
     }
     reply_bytes(locks_left_after(&locks, || {
-        git_run_with_input(dir, &["update-index", "-z", "--index-info"], policy, &[], Some(&input), GitLimit::Unlimited)
+        let index_info = ["update-index", "-z", "--index-info"];
+        git_run_with_input(dir, &index_info, policy, &GIT_ENV_STORED, Some(&input), GitLimit::Unlimited)
     }))
     .map(drop)
 }

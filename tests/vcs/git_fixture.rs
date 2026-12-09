@@ -53,6 +53,14 @@ pub fn commit_all(repo: &Path, message: &str) -> String {
     git_out(repo, &["rev-parse", "HEAD"])
 }
 
+/// Writes a graft for `commit` with the given parents in the repository's graft file.
+pub fn graft_commit(repo: &Path, commit: &str, parents: &[&str]) {
+    let path = git_out(repo, &["rev-parse", "--git-path", "info/grafts"]);
+    let mut fields = vec![commit];
+    fields.extend_from_slice(parents);
+    std::fs::write(repo.join(path), format!("{}\n", fields.join(" "))).unwrap();
+}
+
 /// Sets `README.md`'s mtime to 2000-01-01 (so its stat data no longer matches the index) and returns the index's bytes
 /// and mtime.
 pub fn stale_file_and_index_snapshot(repo: &Path) -> (Vec<u8>, std::time::SystemTime) {

@@ -1,12 +1,14 @@
 //! `git_listing_size`: how many characters a listing git prints for a person holds.
 
 use super::check_full_revision_id::check_full_revision_id;
+use super::exit_signal::exit_signal;
 use super::git_limit::GitLimit;
 use super::git_read_config::GIT_READ_CONFIG;
 use super::git_read_env::GIT_READ_ENV;
 use super::git_reply::GitReply;
 use super::git_run_counted::git_run_counted;
 use super::is_option_like::is_option_like;
+use super::masked_args::masked_args;
 use super::reply_error::reply_error;
 use super::{GitEnvPolicy, Listing, Revision, VcsError};
 use std::path::Path;
@@ -29,8 +31,8 @@ const STATUS: [&str; 4] = ["-c", "color.status=never", "status", "--long"];
 /// configuration applies, and replace refs and grafts are read as plain git reads them, since the count stands for what
 /// plain git prints. Every revision must be a full id (`is_full_revision_id`), else Failed("not a revision id"), and a
 /// path starting with `-` or holding a NUL is Failed("not a usable path"), both before git runs. Exit 0 is the count;
-/// any other exit is `reply_error`'s reading of git's exit code and stderr (NotAWorkingCopy outside a repository,
-/// else Failed); `git_run_counted`'s error is the answer (Unavailable, or Failed when its wait failed). Bounded, with
+/// any other exit is `reply_error`'s reading of git's exit code, stderr, args and signal (NotAWorkingCopy outside a
+/// repository, else Failed); `git_run_counted`'s error is the answer (Unavailable, or Failed when its wait failed). Bounded, with
 /// `GIT_READ_ENV`. The index stays
 /// byte-identical: `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`) and `diff.autoRefreshIndex=false` (`GIT_READ_CONFIG`, in
 /// `PLAIN`) together keep diff and status from writing a refreshed one; optional locks off alone still lets a diff
@@ -43,7 +45,8 @@ pub(crate) fn git_listing_size(policy: GitEnvPolicy, dir: &Path, listing: Listin
     if status.success() {
         return Ok(count);
     }
-    Err(reply_error(GitReply::Exit { status: status.code(), stderr: String::from_utf8_lossy(&stderr).into_owned() }))
+    let (stderr, signal) = (String::from_utf8_lossy(&stderr).into_owned(), exit_signal(&status));
+    Err(reply_error(GitReply::Exit { status: status.code(), stderr, args: masked_args(&args), signal }))
 }
 
 /// The arguments of `listing`'s run, after the refusals that come before git runs.

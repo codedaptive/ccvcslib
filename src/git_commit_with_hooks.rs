@@ -17,6 +17,7 @@ use super::person_env::person_env;
 use super::reply_bytes::reply_bytes;
 use super::reply_line::reply_line;
 use super::reply_tree_id::reply_tree_id;
+use super::run_failure::run_failure;
 use super::run_folder::RunFolder;
 use super::temp_index::TempIndex;
 use super::{CommitHook, GitEnvPolicy, HookedCommit, Person, Revision, VcsError};
@@ -41,7 +42,7 @@ use std::path::Path;
 ///    way; the message is then the file as the hook left it, Failed when it cannot be read, is not UTF-8 or holds NUL.
 /// 5. A hook run exiting non-zero is `Refused` with its hook, git's exit code (the hook's) and its stdout then stderr
 ///    as lossy text; nothing is committed and after pre-commit's refusal commit-msg does not run. A hook run with no
-///    exit code is Failed; one that cannot run is Unavailable.
+///    exit code is Failed, naming its args and the signal that ended it; one that cannot run is Unavailable.
 /// 6. `write-tree` on the private index as the hooks left it, with `-c GIT_NO_HOOKS` as the index set-up runs take,
 ///    read by `reply_tree_id` (Failed with git's words when it exits non-zero, as for an unmerged index), then
 ///    `git_commit_tree` of that tree with the hooked message, answered as `Committed`.
@@ -117,7 +118,8 @@ fn set_private_index(policy: GitEnvPolicy, dir: &Path, tree: &Revision, index: &
 }
 
 /// Runs one hook through `git_hook_run` with only `index`'s pairs added: None when it exits 0, `Refused` naming
-/// `hook` on any other exit code, Failed when the run has none (a signal ended git itself), and `git_hook_run`'s error
+/// `hook` on any other exit code, Failed with `args` and the signal when the run has none (a signal ended git
+/// itself), and `git_hook_run`'s error
 /// when it answers one (Unavailable when it cannot run, Failed when its wait failed and git was stopped).
 fn hook_refusal(
     policy: GitEnvPolicy,
@@ -133,6 +135,6 @@ fn hook_refusal(
             let text = String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr);
             Ok(Some(HookedCommit::Refused { hook, exit, output: text }))
         }
-        None => Err(VcsError::Failed("hook run ended with no exit code".into())),
+        None => Err(run_failure(VcsError::Failed("hook run ended with no exit code".into()), args, &output.status)),
     }
 }

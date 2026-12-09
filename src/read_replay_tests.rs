@@ -15,7 +15,7 @@ fn read_replay_reads_each_exit() {
         expected: Expected::At(Revision(old.into())),
         new: Some(Revision(new.into())),
     };
-    let failed = |message: String, exit_status| Err(VcsError::Failed(VcsFailure { message, exit_status }));
+    let failed = |message: String, exit_status| Err(VcsError::Failed(VcsFailure::new(message, exit_status)));
     for (status, stdout, stderr, expected) in [
         (Some(0), one.as_str(), "", Ok(ReplayOutcome::Moves(vec![moved("refs/heads/topic", &a, &b)]))),
         (

@@ -18,7 +18,7 @@ fn a_blank_answer_is_an_empty_answer_failure() {
 fn a_failed_reply_keeps_its_error() {
     assert_eq!(reply_line(GitReply::Unavailable), Err(VcsError::Unavailable));
     assert_eq!(
-        reply_line(GitReply::Exit { status: Some(128), stderr: "fatal: not a git repository".into() }),
+        reply_line(GitReply::Exit { status: Some(128), stderr: "fatal: not a git repository".into(), args: Vec::new(), signal: None }),
         Err(VcsError::NotAWorkingCopy)
     );
 }

@@ -19,7 +19,7 @@ fn git_replay_onto_refuses_before_any_run() {
     ] {
         assert_eq!(
             git_replay_onto(GitEnvPolicy::Lifecycle, dir, base, tip_ref, onto, attributes_from),
-            Err(VcsError::Failed(VcsFailure { message: message.into(), exit_status: None })),
+            Err(VcsError::Failed(VcsFailure::new(message, None))),
             "{base:?} {tip_ref:?} {onto:?} {attributes_from:?}"
         );
     }

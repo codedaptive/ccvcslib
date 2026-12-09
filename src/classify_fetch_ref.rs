@@ -11,7 +11,7 @@ pub(crate) fn classify_fetch_ref(reply: GitReply, remote_ref: &str) -> Result<Fe
     let missing = format!("fatal: couldn't find remote ref {remote_ref}\n");
     match reply {
         GitReply::Ok(_) => Ok(FetchOutcome::Fetched),
-        GitReply::Exit { status: Some(128), stderr } if stderr == missing => Ok(FetchOutcome::MissingSource),
+        GitReply::Exit { status: Some(128), stderr, .. } if stderr == missing => Ok(FetchOutcome::MissingSource),
         other => Err(reply_error(other)),
     }
 }

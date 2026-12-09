@@ -16,7 +16,7 @@ use std::path::Path;
 /// folder; `--no-renames` gives a staged rename as its old path deleted and its new path added, whatever the user's
 /// rename settings, so both are in `changed`. Ignored files are not listed (no `--ignored`). Outside a working copy
 /// NotAWorkingCopy; any other git error Failed. Bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`)
-/// before the subcommand, as every read of questions 31 and after passes it, `GIT_ENV_STORED` and `GIT_READ_ENV`, so
+/// before the subcommand, as every read passes it, `GIT_ENV_STORED` and `GIT_READ_ENV`, so
 /// HEAD's tree is the stored one. Status leaves the index untouched through `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`),
 /// not the config.
 pub(crate) fn git_working_copy_changes(policy: GitEnvPolicy, dir: &Path) -> Result<WorkingCopyChanges, VcsError> {

@@ -2,7 +2,7 @@ use crate::check_usable_path::check_usable_path;
 use crate::{VcsError, VcsFailure};
 
 fn refused(message: &str) -> Result<(), VcsError> {
-    Err(VcsError::Failed(VcsFailure { message: message.to_string(), exit_status: None }))
+    Err(VcsError::Failed(VcsFailure::new(message, None)))
 }
 
 #[test]

@@ -10,6 +10,7 @@ use super::git_replay_usage::git_replay_usage;
 use super::git_run_output::git_run_output;
 use super::read_replay::read_replay;
 use super::replay_usage::ReplayUsage;
+use super::run_failure::run_failure;
 use super::{GitEnvPolicy, ReplayOutcome, Revision, VcsError};
 use std::path::Path;
 
@@ -47,4 +48,5 @@ pub(crate) fn git_replay_onto(
     args.extend(["--onto", onto.0.as_str(), "--end-of-options", range.as_str()]);
     let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
     read_replay(output.status.code(), &output.stdout, &output.stderr)
+        .map_err(|error| run_failure(error, &args, &output.status))
 }

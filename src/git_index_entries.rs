@@ -18,7 +18,7 @@ use std::path::Path;
 /// no quoting; `--full-name` and the `:/` pathspec (top magic) cover the whole index from any folder of the working
 /// copy, paths from its top. Without `--sparse`, git expands a sparse index, so a partial copy's entries outside its
 /// cone are listed. No caller value reaches git. Bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`)
-/// before the subcommand, as every read of questions 31 and after passes it, `GIT_ENV_STORED`, so the ids are the
+/// before the subcommand, as every read passes it, `GIT_ENV_STORED`, so the ids are the
 /// stored ones, and `GIT_READ_ENV`, so a partial clone fetches nothing; `GIT_OPTIONAL_LOCKS=0` comes from the policy
 /// (`git_env_sets`), which also removes (`git_env_removes`) an inherited `GIT_LITERAL_PATHSPECS`, which would make git
 /// read `:/` as a file name.

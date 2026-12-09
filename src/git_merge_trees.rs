@@ -7,6 +7,7 @@ use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
 use super::git_run_output::git_run_output;
 use super::read_merge_tree::read_merge_tree;
+use super::run_failure::run_failure;
 use super::{GitEnvPolicy, MergeOutcome, Revision, VcsError};
 use std::path::Path;
 
@@ -35,4 +36,5 @@ pub(crate) fn git_merge_trees(
     args.extend(["--end-of-options", ours.0.as_str(), theirs.0.as_str()]);
     let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
     read_merge_tree(output.status.code(), &output.stdout, &output.stderr)
+        .map_err(|error| run_failure(error, &args, &output.status))
 }

@@ -26,13 +26,14 @@ const MISSING: &str = "git: 'replay' is not a git command. See 'git --help'.\n";
 
 #[test]
 fn read_replay_usage_reads_each_answer() {
-    let failed = |message: &str, exit_status| Err(VcsError::Failed(VcsFailure { message: message.into(), exit_status }));
+    let failed = |message: &str, exit_status| Err(VcsError::Failed(VcsFailure::new(message, exit_status)));
     for (status, stdout, stderr, expected) in [
         (Some(0), USAGE_2_56, "", Ok(ReplayUsage::Present { ref_action: true })),
         (Some(129), USAGE_2_56, "", Ok(ReplayUsage::Present { ref_action: true })),
         (Some(129), "", USAGE_2_56, Ok(ReplayUsage::Present { ref_action: true })),
         (Some(129), USAGE_2_44, "", Ok(ReplayUsage::Present { ref_action: false })),
         (Some(1), "", MISSING, Ok(ReplayUsage::Missing)),
+        (None, "", MISSING, failed("git: 'replay' is not a git command. See 'git --help'.", None)),
         (Some(0), "replay\n", "", failed("replay -h exited 0 with no usage: \"replay\"", None)),
         (Some(128), "", "fatal: something else\n", failed("fatal: something else", Some(128))),
         (Some(129), "usage: git frobnicate\n", "", failed("usage: git frobnicate", Some(129))),

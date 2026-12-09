@@ -1,0 +1,49 @@
+//! The git 2.46.0 floor's graft advice and working-copy dry run.
+
+use std::io::Write;
+use std::path::Path;
+use std::process::Command;
+use ccvcslib::{GitVcs, MoveOutcome, Revision, Vcs, VcsError};
+use crate::git_fixture::{commit_all, git_out, graft_commit};
+use crate::test_repo::{git, init_repo, TempDir};
+
+// Write directly so libtest does not capture the skip notice.
+#[allow(clippy::explicit_write)]
+fn floor_available(repo: &Path) -> bool {
+    let found = GitVcs::default().system_version(repo).unwrap().found;
+    if found == "2.46.0" { return true; }
+    writeln!(std::io::stderr(), "skipped: needs git 2.46.0 first on PATH (the floor build); found {found}").unwrap();
+    false
+}
+
+#[test]
+fn floor_graft_advice_is_silenced() {
+    let tmp = TempDir::new("floor-advice");
+    let repo = init_repo(&tmp.join("repo"));
+    if !floor_available(&repo) { return; }
+    let tip = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    graft_commit(&repo, &tip.0, &[]);
+    let absent = Revision("1111111111111111111111111111111111111111".into());
+    let graft = repo.join(git_out(&repo, &["rev-parse", "--git-path", "info/grafts"]));
+    let plain = Command::new("git").current_dir(&repo).env("GIT_GRAFT_FILE", graft).env_remove("GIT_ADVICE")
+        .args(["rev-list", "--topo-order", "--reverse", "--end-of-options", &tip.0, &format!("^{}", absent.0)])
+        .output().unwrap();
+    assert!(String::from_utf8_lossy(&plain.stderr).contains("hint:"));
+    let Err(VcsError::Failed(failure)) = GitVcs::default().commits_between(&repo, &absent, &tip)
+        else { panic!("expected Failed") };
+    assert!(!failure.message.contains("hint:"), "{}", failure.message);
+}
+
+#[test]
+fn floor_move_working_copy_dry_run() {
+    let tmp = TempDir::new("floor-move");
+    let repo = init_repo(&tmp.join("repo"));
+    if !floor_available(&repo) { return; }
+    let from = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+    std::fs::write(repo.join("README.md"), "second\n").unwrap();
+    commit_all(&repo, "second");
+    let to = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+    git(&repo, &["checkout", "-q", "HEAD^", "--", "README.md"]);
+    assert_eq!(GitVcs::default().move_working_copy(&repo, &from, &to), Ok(MoveOutcome::Moved));
+    assert_eq!(std::fs::read(repo.join("README.md")).unwrap(), b"second\n");
+}

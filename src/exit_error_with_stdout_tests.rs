@@ -4,7 +4,7 @@ use crate::exit_error_with_stdout::exit_error_with_stdout;
 use crate::{VcsError, VcsFailure};
 
 fn failed(message: &str, exit_status: Option<i32>) -> VcsError {
-    VcsError::Failed(VcsFailure { message: message.into(), exit_status })
+    VcsError::Failed(VcsFailure::new(message, exit_status))
 }
 
 #[test]

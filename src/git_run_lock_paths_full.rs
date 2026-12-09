@@ -5,6 +5,7 @@
 use super::call_scope::CallScope;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
+use super::git_read_config::GIT_READ_CONFIG;
 use super::git_reply::GitReply;
 use super::git_run_with_input::git_run_with_input;
 use super::ref_lock_paths::ref_lock_paths;
@@ -17,8 +18,8 @@ use std::path::{Path, PathBuf};
 /// `config_worktree`. Empty, with no git run, when the call armed on this thread has no deadline and no handle
 /// (`CallScope::armed`: such a call is never stopped, so it notes no locks and keeps its git call count) or when
 /// nothing is asked. Otherwise the store folders come from one bounded
-/// `git rev-parse --absolute-git-dir --git-common-dir` in `dir` with `GIT_ENV_STORED` alone: a write's own read, so
-/// no `GIT_READ_ENV` (spec 1).
+/// `git rev-parse --absolute-git-dir --git-common-dir` in `dir`, `GIT_READ_CONFIG` before it, with `GIT_ENV_STORED`
+/// alone: a write's own read, so no `GIT_READ_ENV` (spec 1).
 pub(crate) fn git_run_lock_paths_full(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -31,7 +32,7 @@ pub(crate) fn git_run_lock_paths_full(
     if !CallScope::armed() || (!index && refs.is_empty() && !shallow && !config && !config_worktree) {
         return Ok(Vec::new());
     }
-    let args = ["rev-parse", "--absolute-git-dir", "--git-common-dir"];
+    let args = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "--absolute-git-dir", "--git-common-dir"]].concat();
     let reply = git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded);
     let (own, common) = store_folders(dir, reply)?;
     Ok(ref_lock_paths(&own, &common, index, refs, shallow, config, config_worktree))
