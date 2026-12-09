@@ -177,6 +177,7 @@ fn reads_answers() {
         worktree_link(),
         head_watch_paths(),
         file_kind_settings(),
+        uncommitted_diff_as_stored(),
     );
     assert_read_answers!(vcs, under, repo.join("src").as_path();
         tracked_changes(),

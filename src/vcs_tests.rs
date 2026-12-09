@@ -104,6 +104,7 @@ mod capability_union {
             ("worktree_link", u.worktree_link(dir).err()),
             ("head_watch_paths", u.head_watch_paths(dir).err()),
             ("file_kind_settings", u.file_kind_settings(dir).err()),
+            ("uncommitted_diff_as_stored", u.uncommitted_diff_as_stored(dir).err()),
             ("record_nested_repository", u.record_nested_repository(dir, "p", &id).err()),
             ("track_paths_with_kinds", u.track_paths_with_kinds(dir, &[]).err()),
             ("stage_all", u.stage_all(dir).err()),

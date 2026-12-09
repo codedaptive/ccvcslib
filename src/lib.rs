@@ -59,6 +59,7 @@
 //! `is_sparse` none, reading the index file, or one bounded ls-files when the index is not read; `tracks_path` one
 //! ls-files, bounded; `ignore_rule_files_by_role` one config, bounded; `file_kind_settings` one config, bounded;
 //! `uncommitted_paths` up to three: status, top level, hash-object; `uncommitted_diff` up to three: rev-parse, hash-object, diff;
+//! `uncommitted_diff_as_stored` up to three: rev-parse, hash-object, diff;
 //! `own_repository`, `mid_rewrite`, `worktree_link`, `folder_ignored_files`, `sparse_leaves_out` and `head_watch_paths`
 //! none, reading the
 //! files; `track_paths_with_kinds`, `stored_contents`,
@@ -204,7 +205,9 @@ mod parse_index_records;
 mod parse_index_entries;
 mod parse_commit_signature;
 mod has_signature_header;
+mod git_tracked_diff;
 mod git_uncommitted_diff;
+mod git_uncommitted_diff_as_stored;
 mod git_untracked_entries;
 mod git_working_tree_diff;
 mod nested_pin;

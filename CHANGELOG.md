@@ -2,6 +2,17 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.11 — 2026-12-09
+
+**A new question on `VcsReads`.**
+
+What changes:
+
+- `uncommitted_diff_as_stored`: `uncommitted_diff`'s diff, except that `core.fileMode` is not pinned, so the repository's
+  own setting decides and a changed exec bit is no change where file modes are off, as `git add` would store it. It
+  reads objects as stored. `uncommitted_diff` is unchanged.
+- Additive: no signature changes. A type that implements `VcsReads` itself gets the new question as `Unavailable`.
+
 ## 0.6.10 — 2026-12-09
 
 **A new question on `VcsReads`.**

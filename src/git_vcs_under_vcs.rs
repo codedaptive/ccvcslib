@@ -455,4 +455,8 @@ impl Vcs for GitVcsUnder {
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         self.run(|vcs| Vcs::file_kind_settings(vcs, dir))
     }
+
+    fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
+        self.run(|vcs| Vcs::uncommitted_diff_as_stored(vcs, dir))
+    }
 }
