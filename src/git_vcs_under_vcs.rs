@@ -8,7 +8,7 @@ use super::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnReposito
 use super::{RefPush, RefValue, ReplayOutcome, Revision, RevisionEntry, RevisionEntryKind, SeriesRange};
 use super::{SiblingWorkingCopy, SystemVersion, TrackedEntry, TreeEntry, TreeEntryAt, TreeWithPathsOutcome};
 use super::{GitVcsUnder, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles};
-use super::{IgnoreRuleFile, WorktreeLink};
+use super::{FileKindSettings, IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 impl Vcs for GitVcsUnder {
@@ -450,5 +450,9 @@ impl Vcs for GitVcsUnder {
 
     fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         self.run(|vcs| Vcs::head_watch_paths(vcs, dir))
+    }
+
+    fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
+        self.run(|vcs| Vcs::file_kind_settings(vcs, dir))
     }
 }

@@ -2,6 +2,17 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.10 — 2026-12-09
+
+**A new question on `VcsReads`.**
+
+What changes:
+
+- `file_kind_settings`: the effective `core.fileMode` and `core.symlinks` for a repository, as `FileKindSettings`,
+  with git's defaults when unset. A submodule's or nested repository's folder answers for that repository. One bounded
+  `git config` read.
+- Additive: no signature changes. A type that implements `VcsReads` itself gets the new question as `Unavailable`.
+
 ## 0.6.9 — 2026-12-09
 
 **Reference writes are never taken as stuck.**

@@ -57,7 +57,7 @@
 //! other calls (`listing_size` one, bounded, through the counting run `git_run_counted`; `system_version` one,
 //! bounded; `commit_signature` up to two, bounded: cat-file --batch, then log unless the id is not a commit;
 //! `is_sparse` none, reading the index file, or one bounded ls-files when the index is not read; `tracks_path` one
-//! ls-files, bounded; `ignore_rule_files_by_role` one config, bounded;
+//! ls-files, bounded; `ignore_rule_files_by_role` one config, bounded; `file_kind_settings` one config, bounded;
 //! `uncommitted_paths` up to three: status, top level, hash-object; `uncommitted_diff` up to three: rev-parse, hash-object, diff;
 //! `own_repository`, `mid_rewrite`, `worktree_link`, `folder_ignored_files`, `sparse_leaves_out` and `head_watch_paths`
 //! none, reading the
@@ -414,6 +414,9 @@ mod own_git_dir;
 mod git_folder_ignored_files;
 mod git_sparse_leaves_out;
 mod git_head_watch_paths;
+mod file_kind_settings;
+mod read_file_kind_settings;
+mod git_file_kind_settings;
 mod head_target;
 mod read_head_target;
 mod reftable_refs;
@@ -477,6 +480,7 @@ pub use commit_signature::CommitSignature;
 pub use exclude::Exclude;
 pub use expected::Expected;
 pub use fetch_outcome::FetchOutcome;
+pub use file_kind_settings::FileKindSettings;
 pub use git_env_policy::GitEnvPolicy;
 pub use git_env_removed::git_env_removed;
 pub use git_vcs::GitVcs;
@@ -763,6 +767,8 @@ mod parse_porcelain_status_tests;
 mod parse_staged_entries_tests;
 #[cfg(test)]
 mod parse_worktree_list_tests;
+#[cfg(test)]
+mod read_file_kind_settings_tests;
 #[cfg(test)]
 mod reply_error_tests;
 #[cfg(test)]

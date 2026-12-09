@@ -103,6 +103,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         ignore_rule_files_by_role(dir),
         worktree_link(dir),
         head_watch_paths(dir),
+        file_kind_settings(dir),
     );
 }
 

@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 94 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 95 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -9,7 +9,7 @@ use super::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, TrackedEntry, 
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use super::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
 use super::{CommitSignature, Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion, TreeEntryAt};
-use super::{IgnoreRuleFile, WorktreeLink};
+use super::{FileKindSettings, IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 /// The questions: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 /// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; 78,
 /// `commit_signature`; the questions a code-intelligence tool asks, 79 to 82: `is_sparse`, `tracks_path`,
 /// `ignore_rule_files_by_role` and `worktree_link`; and the questions the ccjin tool asks, 83 and 84, and 85: `folder_ignored_files`,
-/// `sparse_leaves_out` and `sparse_off`; and the question the same tool asks for its watcher, 86, `head_watch_paths`.
+/// `sparse_leaves_out` and `sparse_off`; and the question the same tool asks for its watcher, 86, `head_watch_paths`; and the question the same tool asks for file kinds, 87, `file_kind_settings`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -971,6 +971,21 @@ pub trait Vcs {
     /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
     /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable.
     fn head_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 87. The values of `core.fileMode` and `core.symlinks` that git uses in `dir`, as `git add` there reads them:
+    /// one bounded read in `dir`, `git config -z --type=bool --get-regexp ^core\.(filemode|symlinks)$`, over the
+    /// configuration git reads there (system, global, the repository's, its worktree config where
+    /// `extensions.worktreeConfig` is on, and includes); config injected through `GIT_CONFIG_PARAMETERS` or
+    /// `GIT_CONFIG_COUNT` is not read, as the crate removes it from every git run. Where a key appears more than once,
+    /// the last record decides. A key with no record gets git's default: `file_mode` true; `symlinks` true, except
+    /// false on Windows, as Git for Windows defaults. Exit 1 (no key matched) is that default for both. A value git
+    /// cannot read as a boolean is Failed with git's words. A `dir` inside a submodule or a nested repository answers
+    /// for that repository; a `dir` in no repository answers what git uses there (system, global, defaults), Ok. As
+    /// every call (spec section 11), a call given an already-cancelled handle or a zero deadline (through
+    /// `GitVcsUnder`) answers Stopped. A system that cannot answer keeps this default, Unavailable. Answers Jin.
+    fn file_kind_settings(&self, _dir: &Path) -> Result<FileKindSettings, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
