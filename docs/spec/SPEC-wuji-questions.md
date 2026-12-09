@@ -917,12 +917,13 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   git applies them; no parent folder's rules, no `info/exclude`, no `core.excludesFile` and no index are read, so a
   `dir` inside another repository is answered with its own rules alone, and a file an index tracks is listed if the
   rules match it. Each ignored file is listed relative to `dir`, sorted by bytes; a file inside an ignored
-  folder is listed (git still reads the folder). A link is listed as a file and never followed. An entry named
-  `.git` is skipped, and a sub-folder holding a `.git` entry is not entered (it is another repository), inside an ignored folder too: a
-  nested repository's files are its own, so none of them is listed (git 2.56's listing names it only as a folder,
-  `build/sub/`, which this answer of files leaves out). An entry
-  named `.jj` is skipped too, at any depth, whatever its rules say, so a jj workspace's store is never walked
-  (v0.6.5, Jin #26490); this is the one place the answer differs from git's listing. `dir` itself
+  folder is listed (git still reads the folder), unless it is in a nested repository (below). A link is listed as a
+  file and never followed. An entry named `.git` is skipped, and a sub-folder holding a `.git` entry is not entered,
+  inside an ignored folder too: it is another repository, and its files are its own, so none of them is listed. An
+  entry named `.jj` is skipped too, at any depth, whatever its rules say, so a jj workspace's store is never walked
+  (v0.6.5, Jin #26490). The answer differs from git's listing in two places only: every path under a `.jj` folder is
+  left out, and so is the folder entry git 2.56 gives for a nested repository inside an ignored folder (`build/sub/`,
+  a folder, where this answer lists files). `dir` itself
   may hold a `.git`; its `.gitignore` files are still the only rules read. An empty folder lists nothing. A
   `.gitignore` or folder that cannot be read is `Failed` naming it; `dir` missing or not a folder is `Failed`.
   Tests (ZITs): each answer equal to
