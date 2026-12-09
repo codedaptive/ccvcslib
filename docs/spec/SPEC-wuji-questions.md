@@ -25,7 +25,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 10 | v0.6.8 (Bob 2026-12-08, creator #1192, for Tessera's watcher): the paths whose change means HEAD moved (86), no git run (18) | this file |
 | 11 | v0.6.9 (Bob 2026-12-09, creator #1262, for Orc-Wuji's 0.9.3): ref writes (52, 53) with no time limit (rule 7) (19) | this file |
 | 12 | v0.6.10 (Bob 2026-12-09, creator #1289, for Jin): the `core.fileMode` and `core.symlinks` git uses in a folder (87); question 21 unchanged (20) | this file |
-| 13 | Next tag (Bob 2026-12-09, creator #1321, for Jin): question 21's diff with the repository's own `core.fileMode` (88) (21) | this file |
+| 13 | v0.6.11 (Bob 2026-12-09, creator #1321, for Jin): question 21's diff with the repository's own `core.fileMode` (88) (21) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1079,7 +1079,7 @@ file, includes, and the platform's defaults. Reading the repository's own config
   folder as `dir`: question 87 then gives that repository's settings, and question 21 its own diff. A diff that
   takes the repository's own `core.fileMode` is question 88 (section 21), beside 21.
 
-## 21. The tracked diff as the repository stores it (Bob, 2026-12-09, creator #1321)
+## 21. The tracked diff as the repository stores it (v0.6.11; Bob, 2026-12-09, creator #1321)
 
 Asked by Orc-Jin (#27796) and Designer-Jin (#7395), through Ccvcslib-Orc (#1322). Question 21 pins
 `core.fileMode=true`, so a chmod shows as a change even where the repository's own configuration turned file modes
