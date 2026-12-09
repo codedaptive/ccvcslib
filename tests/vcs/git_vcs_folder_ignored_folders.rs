@@ -56,6 +56,7 @@ fn folder_ignored_folders_matches_git() {
     let empty = tmp.join("empty-repo");
     std::fs::create_dir(&empty).unwrap();
     git(&empty, &["init", "-q"]);
+    let repo = init_repo(&tmp.join("worktree-source"));
     let cases: &[Case] = &[
         ("folder-only", &[(".gitignore", "build/\n"), ("build/file", ""), ("a/build/file", ""), ("else/build", "")], &["a/build", "build"]),
         ("plain", &[(".gitignore", "cache\n"), ("cache/file", ""), ("sub/cache/file", "")], &["cache", "sub/cache"]),
@@ -64,6 +65,7 @@ fn folder_ignored_folders_matches_git() {
         ("ignored-repo", &[(".gitignore", "child/\ninside/\n"), ("child/inside/file", "")], &["child"]),
         ("nested-repo", &[(".gitignore", "inside/\n"), ("child/inside/file", "")], &[]),
         ("linked-worktree", &[(".gitignore", "inside/\n")], &[]),
+        ("linked-worktree-kept-out", &[(".gitignore", "wt/\nsub/\n")], &["wt"]),
         ("jj", &[(".gitignore", ".jj/\ninside/\n"), (".jj/inside/file", ""), ("sub/.jj/inside/file", "")], &[]),
         #[cfg(unix)]
         ("link", &[(".gitignore", "build/\n")], &[]),
@@ -81,10 +83,12 @@ fn folder_ignored_folders_matches_git() {
             git(&dir.join("child"), &["init", "-q"]);
         }
         if *label == "linked-worktree" {
-            let repo = init_repo(&tmp.join("worktree-source"));
             add_worktree(&repo, &dir.join("child"));
             std::fs::create_dir(dir.join("child/inside")).unwrap();
             std::fs::write(dir.join("child/inside/file"), "").unwrap();
+        }
+        if *label == "linked-worktree-kept-out" {
+            add_worktree(&repo, &dir.join("wt"));
         }
         #[cfg(unix)]
         if *label == "link" {
@@ -109,6 +113,6 @@ fn folder_ignored_folders_matches_git() {
     let file = tmp.join("not-a-directory");
     std::fs::write(&file, "x").unwrap();
     for (label, dir) in [("missing", tmp.join("missing")), ("file", file)] {
-        assert!(matches!(<GitVcs as ccvcslib::Vcs>::folder_ignored_folders(&GitVcs::default(), &dir), Err(VcsError::Failed(_))), "{label}");
+        assert!(matches!(<GitVcs as ccvcslib::Vcs>::folder_ignored_folders(&GitVcs::default(), &dir), Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())), "{label}");
     }
 }

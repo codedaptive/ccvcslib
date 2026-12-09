@@ -421,6 +421,7 @@ mod levels_exclude;
 mod folder_entries;
 mod holds_git;
 mod git_folder_ignored_folders;
+mod walk_ignored_root;
 mod git_sparse_leaves_out;
 mod git_head_watch_paths;
 mod file_kind_settings;

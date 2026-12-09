@@ -18,7 +18,7 @@ fn oracle(git_dir: &Path, dir: &Path) -> Vec<PathBuf> {
         .env_remove("GIT_COMMON_DIR")
         .output().unwrap();
     assert!(out.status.success(), "git oracle: {}", String::from_utf8_lossy(&out.stderr));
-    // The spec differs from git's listing only by excluding .jj entries.
+    // The spec differs from git's listing by excluding .jj entries, and a nested repository's folder entry (the caller takes it out).
     out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty())
         .map(|s| std::str::from_utf8(s).unwrap())
         .filter(|s| !s.split('/').any(|component| component == ".jj"))
@@ -50,6 +50,7 @@ fn folder_ignored_files_matches_git() {
         ("jj-file-excluded", &[(".gitignore", "out/\n"), ("out/.jj", ""), ("out/keep", "")], &["out/keep"]),
         ("jj-nested", &[(".gitignore", "*.tmp\n"), ("sub/.jj/.gitignore", "/*.tmp\n"), ("sub/.jj/state", ""), ("sub/.jj/a.tmp", ""), ("sub/b.tmp", "")], &["sub/b.tmp"]),
         ("nested-repo", &[(".gitignore", "*.tmp\n"), ("outside.tmp", ""), ("child/.git/config", ""), ("child/inside.tmp", "")], &["outside.tmp"]),
+        ("nested-repo-ignored", &[(".gitignore", "build/\n"), ("build/a", ""), ("build/sub/inside", "")], &["build/a"]),
         ("outer-rules", &[(".gitignore", "*.tmp\n"), ("inside.tmp", ""), ("outer-only.log", "")], &["inside.tmp"]),
         ("tracked", &[(".gitignore", "*.tmp\n"), ("tracked.tmp", "")], &["tracked.tmp"]),
     ];
@@ -71,11 +72,20 @@ fn folder_ignored_files_matches_git() {
         if *label == "nested-repo" {
             git(&dir.join("child"), &["init", "-q"]);
         }
+        if *label == "nested-repo-ignored" {
+            git(&dir.join("build/sub"), &["init", "-q"]);
+        }
         if *label == "tracked" {
             git(&dir, &["init", "-q"]);
             git(&dir, &["add", "-f", "tracked.tmp"]);
         }
-        let from_git = oracle(&empty.join(".git"), &dir);
+        let mut from_git = oracle(&empty.join(".git"), &dir);
+        if *label == "nested-repo-ignored" {
+            // Git names the nested repository only as a folder entry; an answer of files leaves it out.
+            let folder_entry = PathBuf::from("build/sub/");
+            assert!(from_git.contains(&folder_entry), "git fixture: {label} lists {}", folder_entry.display());
+            from_git.retain(|path| path != &folder_entry);
+        }
         assert_eq!(from_git, expected.iter().map(PathBuf::from).collect::<Vec<_>>(), "git fixture: {label}");
         assert_eq!(GitVcs::default().folder_ignored_files(&dir), Ok(from_git), "{label}");
     }
@@ -96,6 +106,6 @@ fn folder_ignored_files_matches_git() {
     let file = tmp.join("not-a-directory");
     std::fs::write(&file, "x").unwrap();
     for (label, dir) in [("missing", tmp.join("missing")), ("file", file)] {
-        assert!(matches!(GitVcs::default().folder_ignored_files(&dir), Err(VcsError::Failed(_))), "{label}");
+        assert!(matches!(GitVcs::default().folder_ignored_files(&dir), Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())), "{label}");
     }
 }

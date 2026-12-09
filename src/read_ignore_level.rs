@@ -1,7 +1,8 @@
 //! `read_ignore_level`: one folder's `.gitignore`, read as the level its walk applies.
 //!
 //! No sibling unit tests: it reads the filesystem, which a unit test may not; its parser (`parse_ignore_file`) has
-//! its own; it is proved by tests/vcs/git_vcs_folder_ignored_files.rs.
+//! its own; it is proved by tests/vcs/git_vcs_folder_ignored_files.rs and
+//! tests/vcs/git_vcs_folder_ignored_folders.rs.
 
 use super::cannot_read::cannot_read;
 use super::ignore_level::IgnoreLevel;
