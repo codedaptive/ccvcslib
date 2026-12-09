@@ -15,3 +15,8 @@
   section 1's rule 3: rule 3 is about caller arguments, and HEAD's text is not one.
 - A missing `config` sets no extension, which is git's files default. A dangling link is still the entry that git
   rewrites, so watching it is right.
+
+## Added after v0.6.8 (Kong #1226, through Ccvcslib-Orc #1237)
+- The whitespace after `ref:` is named: spaces, tabs, CRs and LFs, which are the characters git's `isspace` takes.
+- A ref name holding NUL, CR or LF is `Failed`, as lib already answers. Git never writes such a name for a ref, so no
+  HEAD git made is refused. No behaviour changes.

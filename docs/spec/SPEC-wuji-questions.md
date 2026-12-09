@@ -990,9 +990,9 @@ questions do, so it takes no slot (section 6), section 1's rules 6, 7 and 9 do n
     exist; read from the `[extensions]` section as question 79 reads `objectFormat`; a `config` that is not UTF-8 is
     `Failed` naming it). The answer is, in this order:
     1. `<own git dir>/HEAD`. It must exist and its first line, trailing whitespace dropped, must be either `ref:`,
-       any whitespace (none included, as git 2.56 reads it), and a full ref name, or a full id (detached). The ref
-       name must start with `refs/` and have no empty, `.` or `..` part, so the file it names stays under its git
-       dir. Anything else is `Failed` naming the file.
+       any run of spaces, tabs, CRs and LFs (none included, as git 2.56 reads it), and a full ref name, or a full
+       id (detached). The ref name must start with `refs/`, have no empty, `.` or `..` part, so the file it names
+       stays under its git dir, and hold no NUL, CR or LF, which no file name git writes for a ref holds. Anything else is `Failed` naming the file.
     2. Detached: nothing more.
     3. A ref: the ref's loose file, in the own git dir when the name starts with `refs/worktree/`, `refs/bisect/` or
        `refs/rewritten/` (git keeps those per working copy), in the common dir for every other name. If the file
