@@ -17,7 +17,7 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.8" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.9" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -36,6 +36,13 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.9
+
+- `move_refs` (52) and `put_on_branch` (53) run their git with no time limit: a silent, slow
+  `reference-transaction` hook is never taken as stuck, so the call no longer kills git mid-transaction and leaves a
+  `.lock` behind. Only the caller's deadline or cancel handle stops them (`GitVcs::under`); a stop names any lock left
+  in `locks_left` (spec section 19). No signature changed.
 
 ### New in 0.6.8
 
