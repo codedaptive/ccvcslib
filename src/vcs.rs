@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 93 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 94 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 /// `commit_with_hooks`; 75, `index_entries`; the object writes 76, `write_blob`, and 77, `tree_of_entries`; 78,
 /// `commit_signature`; the questions Tessera asks, 79 to 82: `is_sparse`, `tracks_path`,
 /// `ignore_rule_files_by_role` and `worktree_link`; and the questions Jin asks, 83 and 84, and 85 with Mortar: `folder_ignored_files`,
-/// `sparse_leaves_out` and `sparse_off`.
+/// `sparse_leaves_out` and `sparse_off`; and the question Tessera asks for its watcher, 86, `head_watch_paths`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -976,6 +976,26 @@ pub trait Vcs {
     /// stopped during it leaves no index and the next call fills again. A repeat after a stopped call finishes the
     /// work. Nothing is refused before it runs. A system that cannot answer keeps this default, Unavailable.
     fn sparse_off(&self, _dir: &Path) -> Result<(), VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 86. The paths to watch so that any move of HEAD for the working copy whose top is `dir` (HEAD pointing
+    /// elsewhere, or the branch it names getting a new commit) changes one of them; each exists when it is read. A
+    /// changed path does not always mean HEAD moved (packed-refs changes when any ref is packed or deleted): the caller
+    /// reads HEAD again to know, and asks again after any change, since the paths can change. The own git dir and the
+    /// common dir come from `dir`'s `.git` as question 82 reads it; with none of its own it is Failed("no .git of its
+    /// own"), and an entry of another kind Failed naming it. With the common dir's `extensions.refStorage` unset or
+    /// `files`: the own HEAD, which must hold `ref: ` and a full ref name or a full id (else Failed naming it); for a
+    /// ref, its loose file (in the own git dir for `refs/worktree/`, `refs/bisect/` and `refs/rewritten/`, else the
+    /// common dir) or, when that does not exist, the nearest folder above it that does, the ref not followed if it is
+    /// itself symbolic; then the common dir's packed-refs if it exists. With `reftable`: the own git dir's
+    /// `reftable/tables.list`, then a linked copy's common one, each Failed naming it when missing; any other value is
+    /// Failed naming it. No path is given twice; paths are joined to `dir`, not made canonical. It runs no git, so it
+    /// takes no slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
+    /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
+    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Tessera's
+    /// Done 9.
+    fn head_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
