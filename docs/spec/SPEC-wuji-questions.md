@@ -22,6 +22,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 7 | v0.6.3 (Bob 2026-12-07, for Tessera's Done 9): a sparse copy without a git run (79), whether the index tracks a path (80), ignore-rule files with their roles (81), a working copy's `.git` link read from files (82) (15) | this file |
 | 8 | v0.6.4 (Bob 2026-12-08, creator #986, for Jin's ccjin): the files a folder's own `.gitignore` files keep out (83), whether the sparse patterns leave a path out (84), no git run in either (16) | this file |
 | 9 | v0.6.5 (Bob 2026-12-08, creator #1032, for Mortar and Jin): index and file writers never taken as stuck (rule 7), a copy made whole (85), q65 leaves the index's stat data fresh, q83 skips `.jj` (17) | this file |
+| 10 | v0.6.8 (Bob 2026-12-08, creator #1192, for Tessera's watcher): the paths whose change means HEAD moved (86), no git run (18) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -755,8 +756,8 @@ The split, by question:
   (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77).
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
   `message_with_trailers` (60), `system_version` (71), `index_entries` (75), `commit_signature` (78), `is_sparse`
-  (79), `tracks_path` (80), `ignore_rule_files_by_role` (81), `worktree_link` (82), `folder_ignored_files` (83)
-  and `sparse_leaves_out` (84).
+  (79), `tracks_path` (80), `ignore_rule_files_by_role` (81), `worktree_link` (82), `folder_ignored_files` (83),
+  `sparse_leaves_out` (84) and `head_watch_paths` (86).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -968,3 +969,48 @@ Asked by Mortar (#26873, #26736, #26828) and Jin (#26490), through Ccvcslib-Orc 
   `git diff-files --quiet` exits 0 and `git status --porcelain` lists no tracked file (an untracked file still
   shows as `??`).
 - **Question 83 skips `.jj`** (section 16, question 83), with no new parameter, so its signature stays.
+
+## 18. What Tessera asks for its watcher (v0.6.8; Bob, 2026-12-08, creator #1192)
+
+Asked by Ting for Tessera's Done 9 (tessera #27608), through Ccvcslib-Orc (#1194). A new method in `VcsReads`
+(section 12), so no signature changes and no caller breaks. It runs no git: it reads files only, as section 16's
+questions do, so it takes no slot (section 6), section 1's rules 6, 7 and 9 do not apply, and under `GitVcs::under`
+(section 11) a deadline of zero or a handle already cancelled answers its `Stop` before anything is read.
+
+- **86. `head_watch_paths(dir) -> Vec<PathBuf>`.** The paths to watch so that any move of HEAD, for the working
+  copy whose top is `dir`, changes one of them: HEAD pointing elsewhere, or the branch it names getting a new
+  commit. Every path given exists when it is read. A path that changes does not always mean HEAD moved (packed-refs
+  changes when any ref is packed or deleted); the caller reads HEAD again to know. After any change the caller asks
+  again, since the paths can change (a new loose ref, a new folder for it).
+  - **Where the files are.** `dir`'s `.git` is read as question 82 reads it. `Folder`: the working copy's own git
+    dir and the common dir are both `dir/.git`. `Linked`: the own git dir is `admin`, and the common dir is `common`,
+    or `admin` itself when `common` is `None` (a `.git` file of a separate git dir has no `commondir`). `Absent` is
+    `Failed("no .git of its own")`; `Unknown` is `Failed` naming `dir/.git`.
+  - **Files backend** (the common dir's `config` sets no `extensions.refStorage`, or sets it to `files`; read from the
+    `[extensions]` section as question 79 reads `objectFormat`). The answer is, in this order:
+    1. `<own git dir>/HEAD`. It must exist and its first line, trailing whitespace dropped, must be either `ref: `
+       and a full ref name (rule 3 of section 1), or a full id (detached); anything else is `Failed` naming the file.
+    2. Detached: nothing more.
+    3. A ref: the ref's loose file, in the own git dir when the name starts with `refs/worktree/`, `refs/bisect/` or
+       `refs/rewritten/` (git keeps those per working copy), in the common dir for every other name. If the file
+       exists, it is given. If it does not (an unborn branch, or a branch held only in packed-refs), the nearest
+       folder above it that exists is given instead, since the branch's next commit creates the file there and
+       leaves packed-refs as it was (checked on git 2.56: after `pack-refs --all`, a commit wrote
+       `refs/heads/master` and packed-refs kept its bytes). The ref's file is read only to tell it exists: a ref
+       that is itself symbolic is not followed further, so only HEAD's own target is watched.
+    4. `<common dir>/packed-refs`, if it exists.
+  - **Reftable backend** (`extensions.refStorage` is `reftable`). HEAD is a fixed stub there and every ref update
+    rewrites a stack's `tables.list`, so the answer is `<own git dir>/reftable/tables.list`, then, for a `Linked`
+    copy, `<common dir>/reftable/tables.list` (checked on git 2.56: a linked worktree has its own
+    `worktrees/<id>/reftable/` stack, which holds its HEAD). A missing `tables.list` is `Failed` naming it.
+    Any other `refStorage` value is `Failed` naming it.
+  - No path is given twice. Paths are as question 82 gives them (joined to `dir`, not made canonical).
+
+  Tests (ZITs), each asserting the exact list: a branch HEAD with a loose ref and no packed-refs; the same after
+  `pack-refs --all` (the `refs/heads` folder and packed-refs), then a commit (the loose file and packed-refs); a
+  branch named `a/b` held only in packed-refs (`refs/heads`, as `refs/heads/a` does not exist); an unborn branch in a
+  new repository (HEAD and `refs/heads`); a detached HEAD (HEAD alone); a linked worktree on a branch (its own HEAD,
+  the common dir's ref file and packed-refs); a reftable repository and a linked worktree of one; a symbolic ref as
+  HEAD's target (its file given, not followed); a `.git` file of a separate git dir with no `commondir`; no `.git`
+  (`Failed`); a HEAD of other text (`Failed`). One test watches each answer's paths across the move it covers (a
+  commit, a `switch`, a `checkout --detach`) and asserts one of them changed.

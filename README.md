@@ -17,7 +17,7 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.7" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.8" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -37,10 +37,19 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
 
+### New in 0.6.8
+
+- `head_watch_paths(dir)` (question 86, on `VcsReads`): the files to watch so that any move of HEAD changes one of
+  them: HEAD, the loose file of the branch it names (or the nearest folder above it that exists, for an unborn or
+  packed-only branch) and packed-refs; HEAD alone when detached; in a linked worktree, its own HEAD and the common
+  dir's ref files; in a reftable repository, `reftable/tables.list` (its own, plus the common dir's for a linked
+  worktree). It reads files only and runs no git. A changed path does not always mean HEAD moved, and the paths can
+  change: read HEAD again and ask again after any change (spec section 18). Additive; no signature changed.
+
 ### Changed in 0.6.7
 
-- The crate is published on crates.io from 0.6.7 (`cargo add ccvcslib`). Each `v*` tag without a qualifier publishes
-  that version from `.github/workflows/release.yml`; the workflow runs no tests. No code changed.
+- `.github/workflows/release.yml`: a `v*` tag without a qualifier publishes that version to crates.io
+  (`cargo add ccvcslib`); the workflow runs no tests. No code changed.
 
 ### Changed in 0.6.6
 
