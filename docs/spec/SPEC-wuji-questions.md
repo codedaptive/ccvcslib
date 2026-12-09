@@ -23,6 +23,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 8 | v0.6.4 (Bob 2026-12-08, creator #986, for Jin's ccjin): the files a folder's own `.gitignore` files keep out (83), whether the sparse patterns leave a path out (84), no git run in either (16) | this file |
 | 9 | v0.6.5 (Bob 2026-12-08, creator #1032, for Mortar and Jin): index and file writers never taken as stuck (rule 7), a copy made whole (85), q65 leaves the index's stat data fresh, q83 skips `.jj` (17) | this file |
 | 10 | v0.6.8 (Bob 2026-12-08, creator #1192, for Tessera's watcher): the paths whose change means HEAD moved (86), no git run (18) | this file |
+| 11 | v0.6.9 (Bob 2026-12-09, creator #1262, for Orc-Wuji's 0.9.3): ref writes (52, 53) with no time limit (rule 7) (19) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -76,6 +77,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    Their work is disk work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar
    #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load). Only the total limit applies to
    them. Reads keep the stuck limit; a subcommand found to stall the same way is added to this list by name.
+   A git that writes refs (question 52's `update-ref`, question 53's `symbolic-ref`) has no time limit at all
+   (`GitLimit::Unlimited`, v0.6.9): it runs the repository's `reference-transaction` hook, which may be silent and
+   slow (Orc-Wuji, creator #1262: a no-op hook took 49 s under load), and a git stopped mid-transaction leaves the
+   ref's `.lock` and half a publish behind. Only a caller's deadline or cancel handle (section 11) stops it.
    A git given up on at either limit is stopped as a failed wait is (section 6, item 1), before its slot is freed:
    for a call with a deadline or a cancel handle, with its group, as section 11 stops it; for a call with neither,
    git itself, killed. Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many
@@ -272,8 +277,9 @@ Every write follows section 1, and also:
    for a push) lets git run them: that is git's behaviour, not the library running a program. No write here passes
    `--no-verify` or clears `core.hooksPath`, unlike questions 22, 29 and 30. The commit checks (W4) and the
    label hooks read (W20) are batch 3.
-3. **Limits.** A write of objects or refs is bounded. A write of a working copy's files (61-67 and 85), the network
-   writes (68, 69, and question 63's fetch of missing blobs) and packing (70) run with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
+3. **Limits.** A write of objects is bounded. A write of refs (52, 53; section 1, rule 7), a write of a working copy's
+   files (61-67 and 85), the network writes (68, 69, and question 63's fetch of missing blobs) and packing (70) run
+   with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
    the crate has three modes: bounded, bounded for an index writer (never taken as stuck, section 1, rule 7) and
   unlimited, and no fourth. A write's own small reads (the lock-path reads of
   section 11, question 85's whole-copy check) stay bounded inside an unlimited write. The network writes run with
@@ -1017,3 +1023,18 @@ questions do, so it takes no slot (section 6), section 1's rules 6, 7 and 9 do n
   HEAD's target (its file given, not followed); a `.git` file of a separate git dir with no `commondir`; no `.git`
   (`Failed`); a HEAD of other text (`Failed`). One test watches each answer's paths across the move it covers (a
   commit, a `switch`, a `checkout --detach`) and asserts one of them changed.
+
+## 19. Ref writes with no time limit (v0.6.9; Bob, 2026-12-09, creator #1262)
+
+Asked by Orc-Wuji for Wuji 0.9.3, through Ccvcslib-Orc (#1263). Questions 52 and 53 run their git with no time limit
+(section 1, rule 7; section 5, rule 3). No signature changes. The crate runs no other git that writes refs with a
+limit: the network writes (68, 69) and the working-copy writes are unlimited already, and the crate never runs
+`branch`, `tag` or `pack-refs`. A ref that some other write moves as part of its own work (question 74's commit)
+follows that write's limit.
+
+Tests (ZITs), each in a repository whose `reference-transaction` hook sleeps longer than the stuck limit (10 s, or
+the stuck limit shortened for the test) and writes nothing to its output:
+- question 52 moves its refs (`Moved`), and no `.lock` is left under the git dir;
+- question 53 points HEAD at the branch, and no `HEAD.lock` is left;
+- with a deadline shorter than the hook's sleep (section 11), question 52 answers `Stopped`, and the ref is where it
+  was or where it was asked to go, never half moved; any lock left is named in `locks_left`.
