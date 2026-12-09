@@ -17,7 +17,7 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.11" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.12" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -36,6 +36,15 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### New in 0.6.12
+
+- `folder_ignored_folders(dir)` (question 89, on `VcsReads`): the topmost folders under `dir` that `dir`'s own
+  `.gitignore` files keep out, read and matched as `folder_ignored_files` (83) does, with no git and no `.git`
+  needed. A kept-out folder is listed and not entered. A sub-folder holding `.git` (a nested checkout) is judged as a
+  folder and never entered. `.git` and `.jj` are skipped, and a link is never followed or listed. A folder whose files
+  alone are kept out is not listed; question 83 gives those files. Questions 83, `is_ignored` and `ignored_folders`
+  are unchanged (spec section 22). Additive; no signature changed.
 
 ### New in 0.6.11
 

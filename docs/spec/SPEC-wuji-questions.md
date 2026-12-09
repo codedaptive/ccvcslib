@@ -26,6 +26,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 11 | v0.6.9 (Bob 2026-12-09, creator #1262, for Orc-Wuji's 0.9.3): ref writes (52, 53) with no time limit (rule 7) (19) | this file |
 | 12 | v0.6.10 (Bob 2026-12-09, creator #1289, for Jin): the `core.fileMode` and `core.symlinks` git uses in a folder (87); question 21 unchanged (20) | this file |
 | 13 | v0.6.11 (Bob 2026-12-09, creator #1321, for Jin): question 21's diff with the repository's own `core.fileMode` (88) (21) | this file |
+| 14 | v0.6.12 (Bob 2026-12-09, creator #1360, for Jin): the topmost folders a folder's own `.gitignore` files keep out, nested repositories included (89), no git run (22) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -765,7 +766,7 @@ The split, by question:
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
   `message_with_trailers` (60), `system_version` (71), `index_entries` (75), `commit_signature` (78), `is_sparse`
   (79), `tracks_path` (80), `ignore_rule_files_by_role` (81), `worktree_link` (82), `folder_ignored_files` (83),
-  `sparse_leaves_out` (84), `head_watch_paths` (86), `file_kind_settings` (87) and `uncommitted_diff_as_stored` (88).
+  `sparse_leaves_out` (84), `head_watch_paths` (86), `file_kind_settings` (87), `uncommitted_diff_as_stored` (88) and `folder_ignored_folders` (89).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -1097,3 +1098,38 @@ store it from that repository, so it gets its own question beside 21.
   set only in a global file (through `GIT_CONFIG_GLOBAL`), same answers; `core.fileMode=true` (88's bytes equal 21's);
   a nested repository whose own `core.fileMode` is false inside a parent whose is true, asked with the nested
   folder (88 empty after a chmod there).
+
+## 22. The folders a folder's own `.gitignore` files keep out (v0.6.12; Bob, 2026-12-09, creator #1360)
+
+Asked by Orc-Jin (#27863, rnuxsxyy#5), through Ccvcslib-Orc (#1361). Jin's spec counts a checkout or a git store
+under a folder that an outside jj workspace ignores as nothing, judged by that workspace's own `.gitignore` files.
+Question 83 lists files only and never enters a sub-folder holding `.git`, so it cannot say that such a folder is
+ignored. `is_ignored` and `ignored_folders` run git, which climbs to an enclosing repository and reads
+its excludes; other tools rely on that view, so they stay as they are. A new question beside 83 answers folders.
+
+- **89. `folder_ignored_folders(dir) -> Vec<PathBuf>`,** in `VcsReads`. The folders under `dir` that `dir`'s own
+  `.gitignore` files keep out, each the topmost such folder: a folder whose own path a pattern keeps out (section
+  16's rules, a trailing `/` pattern included), and none of whose parents below `dir` is kept out. Listed relative to
+  `dir`, sorted by bytes. It reads what question 83 reads, matches as question 83 matches (the shared rules of section
+  16), runs no git, and is stopped as question 83 is. The walk:
+  - a folder kept out is listed and not entered, since nothing under it can be let back in;
+  - a sub-folder holding a `.git` entry (a folder or a file) is judged as any folder: listed if kept out. It is never
+    entered, kept out or not, as it is another repository;
+  - an entry named `.git` or `.jj` is skipped at any depth, as in question 83;
+  - a link is not a folder: it is never followed and never listed here (question 83 lists it as a file);
+  - `dir` itself is never listed. `dir` missing or not a folder, or a `.gitignore` or folder that cannot be read, is
+    `Failed` naming it.
+
+  A folder whose every file is kept out by file patterns is not listed unless a pattern keeps out the folder itself:
+  its files are question 83's answer. Git's `ls-files --directory` lists such a folder too; this question does not.
+
+  Tests (ZITs): each listed folder, and every folder the walk reaches that is not listed, checked against
+  `git --git-dir=<new repo> --work-tree=<dir> check-ignore --no-index -z --stdin` given the folder's path, run as
+  question 83's oracle is (a repository just made by `git init` elsewhere, `GIT_CONFIG_NOSYSTEM=1`,
+  `GIT_CONFIG_GLOBAL=/dev/null`): listed folders are ignored there and their parents are not; unlisted ones are not
+  ignored. Cases: a `build/` pattern; a pattern with no trailing `/` matching a folder; an anchored folder pattern; a
+  folder kept out with `!` re-including a folder under it (still kept out: only the top is listed); an ignored nested
+  repository made by `git init` (listed, not entered); a nested repository not ignored, with a pattern that matches a
+  folder inside it (not entered, nothing under it listed); a linked worktree's `.git` file in a sub-folder (judged as a
+  nested repository); a `.jj` folder (skipped); a link to a folder matching a folder pattern (not listed); a folder
+  whose files alone are ignored by `*.o` (not listed).
