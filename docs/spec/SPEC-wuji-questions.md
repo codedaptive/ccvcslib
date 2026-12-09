@@ -986,14 +986,17 @@ questions do, so it takes no slot (section 6), section 1's rules 6, 7 and 9 do n
     dir and the common dir are both `dir/.git`. `Linked`: the own git dir is `admin`, and the common dir is `common`,
     or `admin` itself when `common` is `None` (a `.git` file of a separate git dir has no `commondir`). `Absent` is
     `Failed("no .git of its own")`; `Unknown` is `Failed` naming `dir/.git`.
-  - **Files backend** (the common dir's `config` sets no `extensions.refStorage`, or sets it to `files`; read from the
-    `[extensions]` section as question 79 reads `objectFormat`). The answer is, in this order:
-    1. `<own git dir>/HEAD`. It must exist and its first line, trailing whitespace dropped, must be either `ref: `
-       and a full ref name (rule 3 of section 1), or a full id (detached); anything else is `Failed` naming the file.
+  - **Files backend** (the common dir's `config` sets no `extensions.refStorage`, or sets it to `files`, or does not
+    exist; read from the `[extensions]` section as question 79 reads `objectFormat`; a `config` that is not UTF-8 is
+    `Failed` naming it). The answer is, in this order:
+    1. `<own git dir>/HEAD`. It must exist and its first line, trailing whitespace dropped, must be either `ref:`,
+       any whitespace (none included, as git 2.56 reads it), and a full ref name, or a full id (detached). The ref
+       name must start with `refs/` and have no empty, `.` or `..` part, so the file it names stays under its git
+       dir. Anything else is `Failed` naming the file.
     2. Detached: nothing more.
     3. A ref: the ref's loose file, in the own git dir when the name starts with `refs/worktree/`, `refs/bisect/` or
        `refs/rewritten/` (git keeps those per working copy), in the common dir for every other name. If the file
-       exists, it is given. If it does not (an unborn branch, or a branch held only in packed-refs), the nearest
+       exists (the entry itself, links not followed, so a dangling link counts), it is given. If it does not (an unborn branch, or a branch held only in packed-refs), the nearest
        folder above it that exists is given instead, since the branch's next commit creates the file there and
        leaves packed-refs as it was (checked on git 2.56: after `pack-refs --all`, a commit wrote
        `refs/heads/master` and packed-refs kept its bytes). The ref's file is read only to tell it exists: a ref
