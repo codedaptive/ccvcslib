@@ -985,8 +985,8 @@ pub trait Vcs {
     /// reads HEAD again to know, and asks again after any change, since the paths can change. The own git dir and the
     /// common dir come from `dir`'s `.git` as question 82 reads it; with none of its own it is Failed("no .git of its
     /// own"), and an entry of another kind Failed naming it. With the common dir's `extensions.refStorage` unset or
-    /// `files`: the own HEAD, which must hold `ref:`, any whitespace and a full ref name with no empty, `.` or `..`
-    /// part, or a full id (else Failed naming it); for a
+    /// `files`: the own HEAD, which must hold `ref:`, any run of spaces, tabs, CRs and LFs (none included) and a full
+    /// ref name with no empty, `.` or `..` part and no NUL, CR or LF, or a full id (else Failed naming it); for a
     /// ref, its loose file (in the own git dir for `refs/worktree/`, `refs/bisect/` and `refs/rewritten/`, else the
     /// common dir) or, when that does not exist, the nearest folder above it that does, the ref not followed if it is
     /// itself symbolic; then the common dir's packed-refs if it exists. With `reftable`: the own git dir's

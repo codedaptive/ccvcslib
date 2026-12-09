@@ -6,7 +6,7 @@
 /// The target of a HEAD file's first line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeadTarget<'a> {
-    /// `ref:`, any whitespace and a full ref name: the ref HEAD names.
+    /// `ref:`, any run of spaces, tabs, CRs and LFs (none included) and a full ref name: the ref HEAD names.
     Ref(&'a str),
     /// A full object id: HEAD is detached.
     Detached,
