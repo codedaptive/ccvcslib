@@ -11,9 +11,13 @@ and makes its low-level changes to it. Git is the only system behind it today.
 
 ## Using it
 
-Pin a tag in your `Cargo.toml`. A tagged version never changes.
+Add it from crates.io:
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.6" }
+    cargo add ccvcslib
+
+Or pin a tag in your `Cargo.toml`. A tagged version never changes.
+
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.7" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -32,6 +36,11 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.7
+
+- The crate is published on crates.io from 0.6.7 (`cargo add ccvcslib`). Each `v*` tag without a qualifier publishes
+  that version from `.github/workflows/release.yml`; the workflow runs no tests. No code changed.
 
 ### Changed in 0.6.6
 
