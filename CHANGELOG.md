@@ -2,6 +2,17 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.13 — 2026-12-09
+
+**A busy machine no longer stops `files_as_tree`.**
+
+What changes:
+
+- `files_as_tree`'s `git add` is never taken as stuck: like `read-tree` and `write-tree`, it often shows no progress for
+  several seconds on a busy machine while it writes the index. Only the total limit applies to it. Every git the crate
+  runs that writes an index is now bounded this way or runs with no time limit.
+- No signature changes.
+
 ## 0.6.12 — 2026-12-09
 
 **A new question on `VcsReads`.**

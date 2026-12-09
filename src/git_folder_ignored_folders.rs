@@ -2,18 +2,16 @@
 //! from files only; no git runs.
 //!
 //! No sibling unit tests: it reads the filesystem, which a unit test may not; its matcher (`levels_exclude`) has its
-//! own, and its reads (`read_ignore_level`, `folder_entries`, `holds_git`) live in their own files; it is proved by
-//! tests/vcs/git_vcs_folder_ignored_folders.rs.
+//! own, and its reads (`read_ignore_level`, `folder_entries`, `holds_git`) and its start (`walk_ignored_root`) live in
+//! their own files; it is proved by tests/vcs/git_vcs_folder_ignored_folders.rs.
 
-use super::cannot_read::cannot_read;
 use super::folder_entries::folder_entries;
 use super::holds_git::holds_git;
 use super::ignore_level::IgnoreLevel;
 use super::levels_exclude::levels_exclude;
-use super::path_from_bytes::path_from_bytes;
 use super::read_ignore_level::read_ignore_level;
+use super::walk_ignored_root::walk_ignored_root;
 use super::VcsError;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The folders under `dir` that the `.gitignore` files in `dir` and its sub-folders exclude, each the topmost such
@@ -22,13 +20,7 @@ use std::path::{Path, PathBuf};
 /// depth; a sub-folder holding a `.git` entry is judged as any folder but never entered. Failed when `dir` is missing
 /// or not a folder, or when a `.gitignore`, a folder or an entry cannot be read.
 pub(crate) fn git_folder_ignored_folders(dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-    if !fs::metadata(dir).map_err(|error| cannot_read(dir, error))?.is_dir() {
-        return Err(VcsError::Failed(format!("{} is not a folder", dir.display()).into()));
-    }
-    let mut found = Vec::new();
-    walk(dir, &[], &mut Vec::new(), &mut found)?;
-    found.sort();
-    found.iter().map(|rel| path_from_bytes(rel)).collect()
+    walk_ignored_root(dir, walk)
 }
 
 /// Reads `folder`'s `.gitignore` (none when NotFound) as the deepest level, then judges each sub-folder: an excluded

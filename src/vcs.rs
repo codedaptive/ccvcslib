@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
 /// callers keep their own walk-up and canonical step.
-/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index` and
+/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index`, `files_as_tree`'s `add --sparse -A` and
 /// `write-tree` are never taken as stuck), except the copy and write calls of questions 19, 22, 23, 24, 25,
 /// 29 and 30, the reads of 27 and 28, question 14's read (how many bytes it reads is the caller's), the network read
 /// of 49's `remote_refs`, every run but an armed call's lock-path `rev-parse` read of the working-copy writes 61 to 67 and 85, the network writes 68, 69 and 69a and
@@ -915,14 +915,16 @@ pub trait Vcs {
     /// its sub-folders are read, each applying to its own folder and below by git's ignore-pattern rules; no parent
     /// folder's rules, no `info/exclude`, no `core.excludesFile`, no configuration and no index are read, so a file an
     /// index tracks is listed if the rules match it. Each ignored file is relative to `dir`, sorted by bytes; a file
-    /// inside an ignored folder is listed; a link is listed as a file and never followed. An entry named `.git` is
-    /// skipped and a sub-folder holding one is not entered; `dir` itself may hold a `.git`. An entry named `.jj` is
-    /// skipped too, at any depth, whatever the rules say, so a jj workspace's store is never walked. A `.gitignore`
-    /// or folder that cannot be read is Failed naming it; `dir` missing or not a folder is Failed. It runs no git, so
-    /// it takes no slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
-    /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
-    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin's
-    /// ccjin.
+    /// inside an ignored folder is listed (git still reads the folder), unless it is in a nested repository; a link is
+    /// listed as a file and never followed. An entry named `.git` is skipped and a sub-folder holding one is not
+    /// entered, inside an ignored folder too, so none of a nested repository's files is listed; `dir` itself may hold a
+    /// `.git`. An entry named `.jj` is skipped too, at any depth, whatever the rules say, so a jj workspace's store is
+    /// never walked. The answer differs from git's listing only for paths under `.jj` and for a nested repository's
+    /// folder entry. A `.gitignore` or folder that cannot be read is Failed naming it; `dir` missing or not a folder is
+    /// Failed. It runs no git, so it takes no slot, and it takes no deadline or cancel handle of its own; as every call
+    /// (spec section 11) and as `worktree_link`, a call given an already-cancelled handle or a zero deadline (through
+    /// `GitVcsUnder`) answers Stopped before anything is read. A system that cannot answer keeps this default,
+    /// Unavailable. Answers Jin's ccjin.
     fn folder_ignored_files(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -989,17 +991,16 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
-    /// 88. Question 21's answer in every respect, except that `core.fileMode` is not pinned and the objects are read
-    /// as stored: the exact bytes of the
-    /// tracked diff, staged or not, of the repository checked out at `dir` against its checked-out revision, or
-    /// against the empty tree when it has none; empty when nothing tracked changed. Its quoting, colour, external
-    /// drivers, text conversion, rename detection, path prefixes and hunk shape are pinned as question 21's are; the
-    /// `core.fileMode` git uses in `dir` decides, as question 87 reads it, so where it is false a change of the
-    /// executable bit alone is no change. `core.symlinks` is pinned by neither 21 nor 88. Reads the objects as stored,
-    /// never as a replace ref or a graft shows them. Writes no index (`-c diff.autoRefreshIndex=false`). A folder
-    /// that is no repository is Failed, never a diff against the empty tree. Up to three git runs, each bounded. A
-    /// nested repository's or a submodule's own folder as `dir` gets that repository's settings. A system that cannot
-    /// answer keeps this default, Unavailable. Answers Jin.
+    /// 88. Question 21's answer in every respect, except that `core.fileMode` is not pinned and the objects are read as
+    /// stored: the exact bytes of the tracked diff, staged or not, of the repository checked out at `dir` against its
+    /// checked-out revision, or against the empty tree when it has none; empty when nothing tracked changed. Its
+    /// quoting, colour, external drivers, text conversion, rename detection, path prefixes and hunk shape are pinned as
+    /// question 21's are; the `core.fileMode` git uses in `dir` decides, as question 87 reads it, so where it is false
+    /// a change of the executable bit alone is no change. `core.symlinks` is pinned by neither 21 nor 88. Reads the
+    /// objects as stored, never as a replace ref or a graft shows them. Writes no index
+    /// (`-c diff.autoRefreshIndex=false`). A folder that is no repository is Failed, never a diff against the empty
+    /// tree. Up to three git runs, each bounded. A nested repository's or a submodule's own folder as `dir` gets that
+    /// repository's settings. A system that cannot answer keeps this default, Unavailable. Answers Jin.
     fn uncommitted_diff_as_stored(&self, _dir: &Path) -> Result<Vec<u8>, VcsError> {
         Err(VcsError::Unavailable)
     }

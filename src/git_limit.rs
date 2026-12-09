@@ -4,11 +4,10 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GitLimit {
     /// A read, except the build id's two, the stored contents and the remote listing (see `Unlimited`), or a write of
-    /// objects, or an index write by `add --sparse -A`, other than the three index writers (see
-    /// `BoundedWrite`): stopped when stuck or past its
+    /// objects, other than the index writers (see `BoundedWrite`): stopped when stuck or past its
     /// cap (`git_limit_bounds`), since a tool call waits on it.
     Bounded,
-    /// A bounded run of an index writer (`read-tree`, `update-index`, `write-tree`),
+    /// A bounded run of an index writer (`read-tree`, `update-index`, `add --sparse -A`, `write-tree`),
     /// wherever it runs, a private index included: never taken as stuck, only stopped past its cap
     /// (`git_limit_bounds`). Its work is disk work, and a git waiting on a busy disk shows neither a running thread
     /// nor CPU growth, so the stuck check would stop a writer that is still working.

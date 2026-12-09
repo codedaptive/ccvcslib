@@ -52,7 +52,7 @@
 //! `commit_with_hooks`); its prefix read, `sparse_off`'s rev-parse --git-path index, config read and ls-files,
 //! `commit_tree`'s and `write_blob`'s object writes, `commit_with_hooks`' write-tree and commit-tree, every run of
 //! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded; of these bounded runs, the index
-//! writers (`read-tree`, `update-index`, `write-tree`) are never taken as stuck, only stopped at the
+//! writers (`read-tree`, `update-index`, `files_as_tree`'s `add --sparse -A`, `write-tree`) are never taken as stuck, only stopped at the
 //! total limit (`GitLimit::BoundedWrite`). The
 //! other calls (`listing_size` one, bounded, through the counting run `git_run_counted`; `system_version` one,
 //! bounded; `commit_signature` up to two, bounded: cat-file --batch, then log unless the id is not a commit;
@@ -421,6 +421,7 @@ mod levels_exclude;
 mod folder_entries;
 mod holds_git;
 mod git_folder_ignored_folders;
+mod walk_ignored_root;
 mod git_sparse_leaves_out;
 mod git_head_watch_paths;
 mod file_kind_settings;

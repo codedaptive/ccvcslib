@@ -1,7 +1,7 @@
 //! `folder_entries`: one folder's entries in a folder walk, with their relative paths as bytes.
 //!
 //! No sibling unit tests: it reads the filesystem, which a unit test may not; it is proved by
-//! tests/vcs/git_vcs_folder_ignored_files.rs.
+//! tests/vcs/git_vcs_folder_ignored_files.rs and tests/vcs/git_vcs_folder_ignored_folders.rs.
 
 use super::cannot_read::cannot_read;
 use super::VcsError;
