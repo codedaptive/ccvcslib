@@ -102,6 +102,7 @@ mod capability_union {
             ("sparse_leaves_out", u.sparse_leaves_out(dir, "f").err()),
             ("ignore_rule_files_by_role", u.ignore_rule_files_by_role(dir).err()),
             ("worktree_link", u.worktree_link(dir).err()),
+            ("head_watch_paths", u.head_watch_paths(dir).err()),
             ("record_nested_repository", u.record_nested_repository(dir, "p", &id).err()),
             ("track_paths_with_kinds", u.track_paths_with_kinds(dir, &[]).err()),
             ("stage_all", u.stage_all(dir).err()),

@@ -24,6 +24,7 @@ use super::git_is_sparse::git_is_sparse;
 use super::git_tracks_path::git_tracks_path;
 use super::git_worktree_link::git_worktree_link;
 use super::git_folder_ignored_files::git_folder_ignored_files;
+use super::git_head_watch_paths::git_head_watch_paths;
 use super::git_sparse_leaves_out::git_sparse_leaves_out;
 use super::git_commit_index::git_commit_index;
 use super::git_commit_with_hooks::git_commit_with_hooks;
@@ -658,5 +659,11 @@ impl Vcs for GitVcs {
     /// `git_sparse_leaves_out`: the git dir's `info/sparse-checkout`, no git run; answers Jin's ccjin.
     fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
         git_sparse_leaves_out(dir, path)
+    }
+
+    /// `git_head_watch_paths`: HEAD, the ref's loose file or folder and packed-refs, or the reftable stacks' `tables.list`,
+    /// from the files; no git run; answers Tessera's Done 9.
+    fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        git_head_watch_paths(dir)
     }
 }

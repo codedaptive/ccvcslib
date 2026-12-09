@@ -1,4 +1,4 @@
-//! `check_full_ref_name`: the refusal of a ref name a write may not give git.
+//! `check_full_ref_name`: the refusal of a ref name a write may not give git, or a HEAD file may not name (question 86).
 
 use super::VcsError;
 

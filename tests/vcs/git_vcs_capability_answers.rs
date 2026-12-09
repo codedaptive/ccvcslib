@@ -175,6 +175,7 @@ fn reads_answers() {
         sparse_leaves_out("README.md"),
         ignore_rule_files_by_role(),
         worktree_link(),
+        head_watch_paths(),
     );
     assert_read_answers!(vcs, under, repo.join("src").as_path();
         tracked_changes(),
