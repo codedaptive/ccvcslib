@@ -27,6 +27,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 12 | v0.6.10 (Bob 2026-12-09, creator #1289, for Jin): the `core.fileMode` and `core.symlinks` git uses in a folder (87); question 21 unchanged (20) | this file |
 | 13 | v0.6.11 (Bob 2026-12-09, creator #1321, for Jin): question 21's diff with the repository's own `core.fileMode` (88) (21) | this file |
 | 14 | v0.6.12 (Bob 2026-12-09, creator #1360, for Jin): the topmost folders a folder's own `.gitignore` files keep out, nested repositories included (89), no git run (22) | this file |
+| 15 | v0.6.13 (Bob 2026-12-09, creator #1433, for Orc-Wuji): every git that writes an index is never taken as stuck (rule 7) (23) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -75,10 +76,15 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    A git is working when a thread of its process is running or ready to run (on Linux every task's state is read),
    or its cpu time (user plus kernel) grew since the last look; stuck means neither. On Windows only the cpu time is
    read (`GetProcessTimes`). Where neither can be read, git is never taken as stuck; only the total limit applies.
-   Nor is a bounded run of an index writer ever taken as stuck: `read-tree`, `update-index` and `write-tree`,
-   wherever they run (a private index included, as questions 57, 59 and 74 use).
+   Nor is a bounded run of an index writer ever taken as stuck (`GitLimit::BoundedWrite`): any git the crate runs
+   that writes an index, wherever it runs (a private index included, as questions 57, 59 and 74 use), runs either so
+   or with no time limit, never plain bounded. By name: `read-tree`, `update-index`, `write-tree`, and (v0.6.13)
+   `add`, `commit`, `checkout-index`, `restore`, `checkout` and `sparse-checkout set` and `add`. A git the crate comes
+   to run that writes an index follows this rule without a new entry. A write of a working copy that runs with no
+   time limit today (section 5, rule 3) keeps it; this rule never adds a limit.
    Their work is disk work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar
-   #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load). Only the total limit applies to
+   #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load; Orc-Wuji, v0.6.13: question 57's
+   `add` quiet for 8 to 12 s under load, mostly in system time). Only the total limit applies to
    them. Reads keep the stuck limit; a subcommand found to stall the same way is added to this list by name.
    A git that writes refs (question 52's `update-ref`, question 53's `symbolic-ref`) has no time limit at all
    (`GitLimit::Unlimited`, v0.6.9): it runs the repository's `reference-transaction` hook, which may be silent and
@@ -923,7 +929,7 @@ match paths by git's ignore-pattern rules (gitignore(5), git 2.56), written once
   entry named `.jj` is skipped too, at any depth, whatever its rules say, so a jj workspace's store is never walked
   (v0.6.5, Jin #26490). The answer differs from git's listing in two places only: every path under a `.jj` folder is
   left out, and so is the folder entry git 2.56 gives for a nested repository inside an ignored folder (`build/sub/`,
-  a folder, where this answer lists files). `dir` itself
+  a folder, where this answer lists none of its files). `dir` itself
   may hold a `.git`; its `.gitignore` files are still the only rules read. An empty folder lists nothing. A
   `.gitignore` or folder that cannot be read is `Failed` naming it; `dir` missing or not a folder is `Failed`.
   Tests (ZITs): each answer equal to
@@ -1137,3 +1143,19 @@ its excludes; other tools rely on that view, so they stay as they are. A new que
   folder inside it (not entered, nothing under it listed); a linked worktree's `.git` file in a sub-folder (judged as a
   nested repository); a `.jj` folder (skipped); a link to a folder matching a folder pattern (not listed); a folder
   whose files alone are ignored by `*.o` (not listed).
+
+## 23. Every git that writes an index is never taken as stuck (v0.6.13; Bob, 2026-12-09, creator #1433)
+
+Asked by Orc-Wuji, through Ccvcslib-Orc (#1434). Under load, `ccwuji save` saw question 57's `add` quiet for 8 to 12 s,
+mostly in system time, and stopped as stuck, as `read-tree` was in v0.6.5. Section 1, rule 7 now names every index
+writer the crate runs and covers any it comes to run. No signature changes.
+
+- Question 57's `add` runs never taken as stuck (`GitLimit::BoundedWrite`), as its `read-tree`, `update-index` and
+  `write-tree` already do. It was the one index writer still run plain bounded.
+- The other index writers (questions 24, 29 and 30's `add` and `commit`, the working-copy writes' `checkout-index`,
+  `restore`, `checkout` and `sparse-checkout`) already run with no time limit, and keep it. Moving them to
+  `BoundedWrite` would add a total limit, and a kill at that limit would leave `index.lock` behind (section 19's reason).
+
+Tests (ZITs): question 57 with its `add` making no progress for longer than the stuck limit (held on a blocked input,
+or with the stuck limit shortened for the test) is not stopped and answers its tree; past the total limit it is still
+stopped, and no `.lock` is left under its private index's folder.
