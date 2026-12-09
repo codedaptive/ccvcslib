@@ -25,6 +25,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 10 | v0.6.8 (Bob 2026-12-08, creator #1192, for Tessera's watcher): the paths whose change means HEAD moved (86), no git run (18) | this file |
 | 11 | v0.6.9 (Bob 2026-12-09, creator #1262, for Orc-Wuji's 0.9.3): ref writes (52, 53) with no time limit (rule 7) (19) | this file |
 | 12 | v0.6.10 (Bob 2026-12-09, creator #1289, for Jin): the `core.fileMode` and `core.symlinks` git uses in a folder (87); question 21 unchanged (20) | this file |
+| 13 | Next tag (Bob 2026-12-09, creator #1321, for Jin): question 21's diff with the repository's own `core.fileMode` (88) (21) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -764,7 +765,7 @@ The split, by question:
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
   `message_with_trailers` (60), `system_version` (71), `index_entries` (75), `commit_signature` (78), `is_sparse`
   (79), `tracks_path` (80), `ignore_rule_files_by_role` (81), `worktree_link` (82), `folder_ignored_files` (83),
-  `sparse_leaves_out` (84), `head_watch_paths` (86) and `file_kind_settings` (87).
+  `sparse_leaves_out` (84), `head_watch_paths` (86), `file_kind_settings` (87) and `uncommitted_diff_as_stored` (88).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -1075,5 +1076,24 @@ file, includes, and the platform's defaults. Reading the repository's own config
 - **Question 21 is unchanged.** Its bytes are pinned against configuration, file modes included, because Tensile's
   runners compare them across machines; making them follow each repository's settings would change what every
   existing caller gets. For a path inside a submodule or a nested repository, the caller asks with that repository's
-  folder as `dir`: question 87 then gives that repository's settings, and question 21 its own diff. No new diff
-  question is made: Jin's spec (section 8) hashes the files itself, and the settings are what it lacked.
+  folder as `dir`: question 87 then gives that repository's settings, and question 21 its own diff. A diff that
+  takes the repository's own `core.fileMode` is question 88 (section 21), beside 21.
+
+## 21. The tracked diff as the repository stores it (Bob, 2026-12-09, creator #1321)
+
+Asked by Orc-Jin (#27796) and Designer-Jin (#7395), through Ccvcslib-Orc (#1322). Question 21 pins
+`core.fileMode=true`, so a chmod shows as a change even where the repository's own configuration turned file modes
+off. Tensile's runners rely on that, so question 21 stays as it is. Jin's key takes a change as `git add` would
+store it from that repository, so it gets its own question beside 21.
+
+- **88. `uncommitted_diff_as_stored(dir) -> Vec<u8>`,** in `VcsReads`. Question 21's answer in every respect (its base,
+  its flags, its runs, its limits, a folder that is no repository `Failed`), except in two things. As a question
+  from 31 on, it reads what is stored (section 1, rule 9), where question 21 keeps its view of replace refs and
+  grafts. And `core.fileMode` is not pinned: the value git uses in `dir` decides, as question 87 reads it, so where it is false a change of the
+  executable bit alone is no change. `core.symlinks` is pinned by neither question, so in both the value git uses in
+  `dir` decides. The caller asks with a nested repository's own folder as `dir` to get that repository's settings.
+  Tests (ZITs): a repository with `core.fileMode=false` and a chmod alone (question 21 shows the mode change; 88 is
+  empty); the same with a content change too (88 shows the content change with no mode lines); `core.fileMode=false`
+  set only in a global file (through `GIT_CONFIG_GLOBAL`), same answers; `core.fileMode=true` (88's bytes equal 21's);
+  a nested repository whose own `core.fileMode` is false inside a parent whose is true, asked with the nested
+  folder (88 empty after a chmod there).
