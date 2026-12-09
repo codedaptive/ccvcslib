@@ -17,7 +17,7 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.12" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.13" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
@@ -36,6 +36,13 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.6.13
+
+- Question 57's `git add` (as `files_as_tree` runs it) is never stopped as stuck: like `read-tree` and
+  `write-tree`, it often shows no progress for several seconds on a busy machine while it writes the index. Only the
+  total limit applies to it. Every git the crate runs that writes an index is now bounded this way or runs with no
+  time limit (spec section 1, rule 7; section 23).
 
 ### New in 0.6.12
 
