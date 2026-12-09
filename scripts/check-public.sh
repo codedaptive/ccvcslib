@@ -9,7 +9,7 @@ cd "$ROOT" || exit 2
 NAMES='moot|tessera|aimodel|ai-model-lab|\bforge\b|fulcrum|alpha-?llm|alphamini|\bmortar\b|cliproxy|minillm|\bparall\b|dev_docs|simple[- ]machines|\bbob\b|/Users/|devlop|ddfactory|com\.bob|team-codegraph|codegraph-team|teams/codegraph|products/codegraph|/opt/homebrew/bin/python3|geniuslocus|ariamcp|queuekit|persistencekit|neuronkit'
 # "bench" is checked apart: `cargo bench` is cargo's own subcommand, so a line that names cargo may say it.
 BENCH='\bbench\b'
-# The public org may appear only in README.md, LICENSE and SECURITY.md (the address for security reports).
+# The public org may appear only in README.md, LICENSE, SECURITY.md and Cargo.toml (the address for security reports).
 ORG='codedaptive'
 # Secrets: API keys, tokens, private keys.
 SECRETS='sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}'
@@ -24,8 +24,8 @@ fail=0
 # README.md is marketing: it may name sibling projects. Everything else stays strict.
 hits=$( { scan -i "$NAMES" | grep -vE '^README\.md:'; scan -i "$BENCH" | grep -vi 'cargo'; } | sort -u)
 if [ -n "$hits" ]; then echo "private names or paths:"; echo "$hits" ; fail=1; fi
-org=$(scan -i "$ORG" | grep -vE '^(README\.md|LICENSE|SECURITY\.md):')
-if [ -n "$org" ]; then echo "org name outside README.md, LICENSE and SECURITY.md:"; echo "$org" ; fail=1; fi
+org=$(scan -i "$ORG" | grep -vE '^(README\.md|LICENSE|SECURITY\.md|Cargo\.toml):')
+if [ -n "$org" ]; then echo "org name outside README.md, LICENSE, SECURITY.md and Cargo.toml:"; echo "$org" ; fail=1; fi
 sec=$(scan "$SECRETS")
 if [ -n "$sec" ]; then echo "possible secrets:"; echo "$sec" ; fail=1; fi
 [ $fail -eq 0 ] && echo "check-public: clean ($(list | wc -l | tr -d ' ') files checked)"

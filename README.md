@@ -78,11 +78,17 @@ Each of these removes something that goes wrong when a tool runs git by hand.
 
 You need Rust 1.89 or later, and `git` on an absolute `PATH` entry. The writes need git 2.46.0 or later.
 
-Pin a tag in your `Cargo.toml`. A tagged version never changes.
+Add it from crates.io:
+
+```sh
+cargo add ccvcslib
+```
+
+Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.6" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.6.7" }
 ```
 
 **Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each

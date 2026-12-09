@@ -2,6 +2,16 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.7 — 2026-12-08
+
+**The crate is published to crates.io.**
+
+What changes:
+
+- `cargo add ccvcslib` installs it. The release workflow publishes each `v*` tag to crates.io; a tag with a
+  qualifier publishes nothing.
+- No code changed.
+
 ## 0.6.6 — 2026-12-08
 
 **`sparse_off` fixes.**
