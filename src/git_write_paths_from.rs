@@ -5,6 +5,7 @@
 use super::git_check_tree::git_check_tree;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
+use super::git_read_config::GIT_READ_CONFIG;
 use super::git_run_lock_paths::git_run_lock_paths;
 use super::git_run_with_input::git_run_with_input;
 use super::locks_left_after::locks_left_after;
@@ -50,10 +51,11 @@ pub(crate) fn git_write_paths_from(
         .map(|_| ())
 }
 
-/// One `ls-tree -z <tree> -- <paths...>` in `dir`, without `--full-tree` so each path is read, and printed back,
-/// relative to `dir` as restore reads it; each path's record is found by `parse_tree_entry`, and the first path with
-/// none is Failed `not in tree: <path>`. A path matches only a record of exactly its spelling: git lists `.` and a
-/// folder written as `d/` by their contents and prints `./x` as `x`, so `.`, `d/` and `./x` are Failed too.
+/// One `-c diff.autoRefreshIndex=false ls-tree -z <tree> -- <paths...>` in `dir`, without `--full-tree` so each path
+/// is read, and printed back, relative to `dir` as restore reads it; each path's record is found by
+/// `parse_tree_entry`, and the first path with none is Failed `not in tree: <path>`. A path matches only a record of
+/// exactly its spelling: git lists `.` and a folder written as `d/` by their contents and prints `./x` as `x`, so
+/// `.`, `d/` and `./x` are Failed too.
 fn refuse_missing(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -61,7 +63,7 @@ fn refuse_missing(
     paths: &[String],
     env: &[(&str, Option<&str>)],
 ) -> Result<(), VcsError> {
-    let command = ["ls-tree", "-z", &tree.0, "--"];
+    let command = [GIT_READ_CONFIG.as_slice(), &["ls-tree", "-z", &tree.0, "--"]].concat();
     let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
     let stdout = reply_bytes(git_run_with_input(dir, &args, policy, env, None, GitLimit::Unlimited))?;
     for path in paths {

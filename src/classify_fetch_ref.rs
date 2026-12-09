@@ -6,7 +6,8 @@ use super::{FetchOutcome, VcsError};
 
 /// Exit 0 is Fetched. Exit 128 whose stderr is exactly git's `fatal: couldn't find remote ref <remote_ref>` line is
 /// MissingSource: the remote has no such ref, and git has written nothing. Any other reply is `reply_error`'s:
-/// NotAWorkingCopy for a folder in no repository, Failed with git's trimmed stderr and exit code, or Unavailable.
+/// NotAWorkingCopy for a folder in no repository, Failed with git's trimmed stderr (masked by `VcsFailure::new`) and
+/// exit code, or Unavailable.
 pub(crate) fn classify_fetch_ref(reply: GitReply, remote_ref: &str) -> Result<FetchOutcome, VcsError> {
     let missing = format!("fatal: couldn't find remote ref {remote_ref}\n");
     match reply {

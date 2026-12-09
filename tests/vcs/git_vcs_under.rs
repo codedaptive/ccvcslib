@@ -29,7 +29,8 @@ fn stopped_before_make_repository_runs_nothing() {
 #[cfg(unix)]
 const GRACE: Duration = Duration::from_secs(10);
 
-/// The deadlines tried in turn, short to long, until one stops the commit after the hook's child is running.
+/// The deadlines tried in turn, short to long, until one stops the call after the process it waits on is running
+/// (the commit's hook child, or ls-remote's upload-pack).
 #[cfg(unix)]
 const DEADLINES: [Duration; 4] =
     [Duration::from_millis(300), Duration::from_secs(1), Duration::from_secs(3), Duration::from_secs(10)];
@@ -113,19 +114,34 @@ fn deadline_stops_remote_refs() {
     use crate::test_repo::git;
     use std::os::unix::fs::PermissionsExt;
 
-    let tmp = TempDir::new("under-network");
-    let repo = init_repo(&tmp.join("repo"));
-    let remote = init_repo(&tmp.join("remote"));
-    let script = tmp.join("upload-pack");
-    let started = tmp.join("upload-started");
-    std::fs::write(&script, format!("#!/bin/sh\ntouch {}\nsleep 30\n", shell_quote(&started))).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    git(&repo, &["remote", "add", "origin", remote.to_str().unwrap()]);
-    git(&repo, &["config", "remote.origin.uploadpack", &shell_quote(&script)]);
-    let answer = GitVcs::default().under(CallControl::default().deadline(Duration::from_secs(2)))
-        .remote_refs(&repo, "origin", &[]);
-    assert!(started.exists(), "ls-remote did not run the configured upload-pack");
-    assert!(matches!(answer, Err(VcsError::Stopped { stop: Stop::DeadlinePassed, .. })), "{answer:?}");
+    for deadline in DEADLINES {
+        let tmp = TempDir::new("under-network");
+        let repo = init_repo(&tmp.join("repo"));
+        let remote = init_repo(&tmp.join("remote"));
+        let script = tmp.join("upload-pack");
+        let started = tmp.join("upload-started");
+        // The shell holds git's stdout pipe open while `cat` waits on git's stdin, which stays open until git is
+        // stopped: the remote never answers and never ends on its own. `exec` would close that pipe and git would
+        // see the remote hang up instead.
+        std::fs::write(&script, format!("#!/bin/sh\ntouch {}\ncat >/dev/null\n", shell_quote(&started))).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        git(&repo, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        git(&repo, &["config", "remote.origin.uploadpack", &shell_quote(&script)]);
+        let (send, answered) = std::sync::mpsc::channel();
+        let asked = repo.clone();
+        std::thread::spawn(move || {
+            let _ = send.send(GitVcs::default().under(CallControl::default().deadline(deadline))
+                .remote_refs(&asked, "origin", &[]));
+        });
+        // The upload-pack never answers, so a deadline that does not stop the call would hang the suite. The bound
+        // is far past the deadline and GRACE, so it never decides a passing result; it only names the hang.
+        let Ok(answer) = answered.recv_timeout(deadline + GRACE + Duration::from_secs(120)) else {
+            panic!("{deadline:?}: remote_refs did not stop at its deadline");
+        };
+        assert!(matches!(answer, Err(VcsError::Stopped { stop: Stop::DeadlinePassed, .. })), "{deadline:?}: {answer:?}");
+        if started.exists() { return; }
+    }
+    panic!("at every deadline the stop came before ls-remote ran the upload-pack");
 }
 
 // An isolated Unix child runs the shell hook and allows its slot locks to be checked.

@@ -18,7 +18,8 @@ fn oracle(git_dir: &Path, dir: &Path) -> Vec<PathBuf> {
         .env_remove("GIT_COMMON_DIR")
         .output().unwrap();
     assert!(out.status.success(), "git oracle: {}", String::from_utf8_lossy(&out.stderr));
-    // The spec differs from git's listing by excluding .jj entries, and a nested repository's folder entry (the caller takes it out).
+    // The spec differs from git's listing by excluding .jj entries, and a nested repository's folder entry (the caller
+    // takes it out).
     out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty())
         .map(|s| std::str::from_utf8(s).unwrap())
         .filter(|s| !s.split('/').any(|component| component == ".jj"))
@@ -106,6 +107,12 @@ fn folder_ignored_files_matches_git() {
     let file = tmp.join("not-a-directory");
     std::fs::write(&file, "x").unwrap();
     for (label, dir) in [("missing", tmp.join("missing")), ("file", file)] {
-        assert!(matches!(GitVcs::default().folder_ignored_files(&dir), Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())), "{label}");
+        assert!(
+            matches!(
+                GitVcs::default().folder_ignored_files(&dir),
+                Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())
+            ),
+            "{label}"
+        );
     }
 }

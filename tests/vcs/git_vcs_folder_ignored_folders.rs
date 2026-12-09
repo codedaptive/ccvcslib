@@ -113,6 +113,12 @@ fn folder_ignored_folders_matches_git() {
     let file = tmp.join("not-a-directory");
     std::fs::write(&file, "x").unwrap();
     for (label, dir) in [("missing", tmp.join("missing")), ("file", file)] {
-        assert!(matches!(<GitVcs as ccvcslib::Vcs>::folder_ignored_folders(&GitVcs::default(), &dir), Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())), "{label}");
+        assert!(
+            matches!(
+                <GitVcs as ccvcslib::Vcs>::folder_ignored_folders(&GitVcs::default(), &dir),
+                Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())
+            ),
+            "{label}"
+        );
     }
 }

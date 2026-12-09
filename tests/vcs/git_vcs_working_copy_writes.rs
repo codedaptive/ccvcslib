@@ -12,7 +12,10 @@ fn tree(repo: &Path, revision: &str) -> Revision {
 }
 
 fn assert_message(result: Result<(), VcsError>, expected: &str) {
-    assert!(matches!(result, Err(VcsError::Failed(VcsFailure { message, exit_status: None, .. })) if message == expected));
+    assert!(matches!(
+        result,
+        Err(VcsError::Failed(VcsFailure { message, exit_status: None, .. })) if message == expected
+    ));
 }
 
 fn assert_exit(result: Result<(), VcsError>, expected: i32) {
@@ -421,6 +424,43 @@ fn write_paths_from_writes_literal_paths_and_refuses_missing_paths() {
     assert_eq!(fs::read_to_string(repo.join("removed")).unwrap(), "local removed edit\n");
     assert_eq!(git_out(&repo, &["ls-files", "-s"]), index);
     assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
+}
+
+#[test]
+fn write_paths_from_failed_reads_report_read_config() {
+    let tmp = TempDir::new("write-paths-read-config");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::write(tmp.join("bad-tree"), b"garbage\n").unwrap();
+    let bad = git_out(
+        &repo,
+        &["hash-object", "-t", "tree", "--literally", "-w", tmp.join("bad-tree").to_str().unwrap()],
+    );
+    fs::write(tmp.join("listing"), format!("040000 tree {bad}\td\n")).unwrap();
+    let root = std::process::Command::new("git")
+        .args(["mktree", "--missing"])
+        .current_dir(&repo)
+        .stdin(fs::File::open(tmp.join("listing")).unwrap())
+        .output().unwrap();
+    assert!(root.status.success(), "mktree: {root:?}");
+    let root = String::from_utf8(root.stdout).unwrap().trim().to_owned();
+    let rows = [
+        ("refuse_missing ls-tree", &bad, vec!["-c", "diff.autoRefreshIndex=false", "ls-tree", "-z", &bad, "--", "d"]),
+        (
+            "prefetch ls-tree -r",
+            &root,
+            vec!["-c", "diff.autoRefreshIndex=false", "ls-tree", "-r", "-z", &root, "--", "d"],
+        ),
+    ];
+    let mut failures = Vec::new();
+    for (name, tree, expected) in rows {
+        let result = GitVcs::default().write_paths_from(&repo, &Revision(tree.clone()), &["d".into()]);
+        let Err(VcsError::Failed(failure)) = result else { panic!("{name}: expected Failed: {result:?}") };
+        assert_eq!(failure.exit_status, Some(128), "{name}");
+        if failure.args != expected {
+            failures.push((name, failure.args, expected));
+        }
+    }
+    assert!(failures.is_empty(), "read args (name, actual, expected): {failures:#?}");
 }
 
 #[test]

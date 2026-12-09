@@ -4,7 +4,15 @@ use crate::{VcsError, VcsFailure};
 
 #[test]
 fn unit_a_status_128_not_a_repository_is_case_insensitive() {
-    assert_eq!(reply_error(GitReply::Exit { status: Some(128), stderr: "fatal: NOT A GIT REPOSITORY\n".into(), args: Vec::new(), signal: None }), VcsError::NotAWorkingCopy);
+    assert_eq!(
+        reply_error(GitReply::Exit {
+            status: Some(128),
+            stderr: "fatal: NOT A GIT REPOSITORY\n".into(),
+            args: Vec::new(),
+            signal: None,
+        }),
+        VcsError::NotAWorkingCopy
+    );
 }
 
 #[test]
@@ -12,13 +20,35 @@ fn unit_a_other_exits_are_trimmed_failures_carrying_the_status() {
     let batch = vec!["cat-file".to_string(), "--batch".to_string()];
     let killed = VcsFailure { message: "killed".into(), exit_status: None, args: batch.clone(), signal: Some(9) };
     let rows = [
-        (Some(1), None, vec![], "  not a git repository \n", VcsError::Failed(VcsFailure::new("not a git repository", Some(1)))),
-        (None, None, vec![], "  not a git repository \n", VcsError::Failed(VcsFailure::new("not a git repository", None))),
-        (Some(128), None, vec![], "  fatal: bad object \n", VcsError::Failed(VcsFailure::new("fatal: bad object", Some(128)))),
+        (
+            Some(1),
+            None,
+            vec![],
+            "  not a git repository \n",
+            VcsError::Failed(VcsFailure::new("not a git repository", Some(1))),
+        ),
+        (
+            None,
+            None,
+            vec![],
+            "  not a git repository \n",
+            VcsError::Failed(VcsFailure::new("not a git repository", None)),
+        ),
+        (
+            Some(128),
+            None,
+            vec![],
+            "  fatal: bad object \n",
+            VcsError::Failed(VcsFailure::new("fatal: bad object", Some(128))),
+        ),
         (None, Some(9), batch, " killed\n", VcsError::Failed(killed)),
     ];
     for (status, signal, args, stderr, expected) in rows {
-        assert_eq!(reply_error(GitReply::Exit { status, stderr: stderr.into(), args, signal }), expected, "{status:?} {signal:?} {stderr:?}");
+        assert_eq!(
+            reply_error(GitReply::Exit { status, stderr: stderr.into(), args, signal }),
+            expected,
+            "{status:?} {signal:?} {stderr:?}"
+        );
     }
 }
 

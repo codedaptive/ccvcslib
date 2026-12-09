@@ -30,7 +30,9 @@ fn exit_reports_status_and_only_first_stderr_line() {
     assert_eq!(
         release_tags_reply(GitReply::Exit {
             status: Some(128),
-            stderr: "fatal: 'origin' does not appear to be a git repository\nfatal: Could not read\n".into(), args: Vec::new(), signal: None,
+            stderr: "fatal: 'origin' does not appear to be a git repository\nfatal: Could not read\n".into(),
+            args: Vec::new(),
+            signal: None,
         }),
         Err(VcsError::Failed(VcsFailure::new("128: fatal: 'origin' does not appear to be a git repository", Some(128))))
     );
@@ -48,7 +50,12 @@ fn signal_exit_uses_signal_as_status() {
     );
     let args = vec!["ls-remote".to_string(), "--tags".to_string(), "origin".to_string()];
     assert_eq!(
-        release_tags_reply(GitReply::Exit { status: None, stderr: "killed\n".into(), args: args.clone(), signal: Some(9) }),
+        release_tags_reply(GitReply::Exit {
+            status: None,
+            stderr: "killed\n".into(),
+            args: args.clone(),
+            signal: Some(9),
+        }),
         Err(VcsError::Failed(VcsFailure { message: "signal: killed".into(), exit_status: None, args, signal: Some(9) }))
     );
 }

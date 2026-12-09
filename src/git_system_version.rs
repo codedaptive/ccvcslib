@@ -20,6 +20,13 @@ use std::path::Path;
 /// `read_system_version`; a line it cannot read is Failed("git version not readable: <line, quoted>").
 pub(crate) fn git_system_version(policy: GitEnvPolicy, dir: &Path) -> Result<SystemVersion, VcsError> {
     let args = [GIT_READ_CONFIG.as_slice(), &["version"]].concat();
-    let line = reply_utf8_line(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))?;
+    let line = reply_utf8_line(git_run_with_input(
+        dir,
+        &args,
+        policy,
+        &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(),
+        None,
+        GitLimit::Bounded,
+    ))?;
     read_system_version(&line).ok_or_else(|| VcsError::Failed(format!("git version not readable: {line:?}").into()))
 }

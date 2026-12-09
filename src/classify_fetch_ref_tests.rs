@@ -4,7 +4,12 @@ use crate::{FetchOutcome, VcsError, VcsFailure};
 
 #[test]
 fn classify_fetch_ref_reads_missing_source_only_from_git_exact_refusal() {
-    let exit = |status: i32, stderr: &str| GitReply::Exit { status: Some(status), stderr: stderr.into(), args: Vec::new(), signal: None };
+    let exit = |status: i32, stderr: &str| GitReply::Exit {
+        status: Some(status),
+        stderr: stderr.into(),
+        args: Vec::new(),
+        signal: None,
+    };
     let failed = |message: &str, status: i32| {
         Err(VcsError::Failed(VcsFailure::new(message, Some(status))))
     };

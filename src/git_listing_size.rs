@@ -32,7 +32,8 @@ const STATUS: [&str; 4] = ["-c", "color.status=never", "status", "--long"];
 /// plain git prints. Every revision must be a full id (`is_full_revision_id`), else Failed("not a revision id"), and a
 /// path starting with `-` or holding a NUL is Failed("not a usable path"), both before git runs. Exit 0 is the count;
 /// any other exit is `reply_error`'s reading of git's exit code, stderr, args and signal (NotAWorkingCopy outside a
-/// repository, else Failed); `git_run_counted`'s error is the answer (Unavailable, or Failed when its wait failed). Bounded, with
+/// repository, else Failed); `git_run_counted`'s error is the answer (Unavailable, or Failed when its wait failed).
+/// Bounded, with
 /// `GIT_READ_ENV`. The index stays
 /// byte-identical: `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`) and `diff.autoRefreshIndex=false` (`GIT_READ_CONFIG`, in
 /// `PLAIN`) together keep diff and status from writing a refreshed one; optional locks off alone still lets a diff

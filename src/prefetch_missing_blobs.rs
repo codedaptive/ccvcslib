@@ -6,6 +6,7 @@
 
 use super::batch_check_missing::batch_check_missing;
 use super::git_limit::GitLimit;
+use super::git_read_config::GIT_READ_CONFIG;
 use super::git_reply::GitReply;
 use super::git_run_lock_paths::git_run_lock_paths;
 use super::git_run_with_input::git_run_with_input;
@@ -23,16 +24,17 @@ const PROMISOR_KEYS: &str = r"^(extensions\.partialclone|remote\..+\.promisor)$"
 
 /// Fetches the blobs of `paths` in `tree` that `dir`'s store lacks, so the restore after it has nothing to fetch:
 /// Git for Windows 2.56.1's restore fails on its own lazy fetch, so the fetch is made here on every system. Runs, each
-/// with `env` and no time limit, and each only when the one before it found something: `ls-tree -r -z <tree> --
-/// <paths...>` (`listed_blob_ids`) and `cat-file --batch-check` of those ids (`batch_check_missing`), both with
-/// `GIT_NO_LAZY_FETCH=1` too, so on git 2.44 and later finding the missing blobs fetches nothing (older git ignores the
-/// variable); `config -z --get-regexp` of `PROMISOR_KEYS` (`parse_promisor_remote`),
-/// whose exit 1 (no such key) or no promisor remote leaves the restore to answer as git does; then git's own lazy-fetch
-/// command, `-c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no
-/// --filter=blob:none --stdin --end-of-options <remote>`, the missing ids on stdin one per line. An id with no `:` is
-/// a refspec with no destination, so no ref moves, and `--no-write-fetch-head` writes no `FETCH_HEAD`. A remote that
-/// is not `is_usable_remote` is Failed `not a usable promisor remote: <name>`; a failed run is `reply_bytes`'s Failed (git's
-/// stderr), the config's other than exit 1 `reply_error`'s.
+/// with `env` and no time limit, and each only when the one before it found something; the three reads each run
+/// with `-c diff.autoRefreshIndex=false`: `ls-tree -r -z <tree> -- <paths...>` (`listed_blob_ids`) and
+/// `cat-file --batch-check` of those ids (`batch_check_missing`), both with `GIT_NO_LAZY_FETCH=1` too, so on git 2.44
+/// and later finding the missing blobs fetches nothing (older git ignores the variable); `config -z --get-regexp` of
+/// `PROMISOR_KEYS` (`parse_promisor_remote`), whose exit 1 (no such key) or no promisor remote leaves the restore to
+/// answer as git does; then git's own lazy-fetch command, `-c fetch.negotiationAlgorithm=noop fetch --no-tags
+/// --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin --end-of-options <remote>`, the missing ids
+/// on stdin one per line. An id with no `:` is a refspec with no destination, so no ref moves, and
+/// `--no-write-fetch-head` writes no `FETCH_HEAD`. A remote that is not `is_usable_remote` is Failed `not a usable
+/// promisor remote: <name>`; a failed run is `reply_bytes`'s Failed (git's stderr), the config's other than exit 1
+/// `reply_error`'s.
 /// Lock paths: shallow's for the fetch (`git_run_lock_paths`, one run more when armed), named by `locks_left_after`.
 pub(crate) fn prefetch_missing_blobs(
     policy: GitEnvPolicy,
@@ -42,7 +44,7 @@ pub(crate) fn prefetch_missing_blobs(
     env: &[(&str, Option<&str>)],
 ) -> Result<(), VcsError> {
     let check_env = [env, &[("GIT_NO_LAZY_FETCH", Some("1"))]].concat();
-    let command = ["ls-tree", "-r", "-z", &tree.0, "--"];
+    let command = [GIT_READ_CONFIG.as_slice(), &["ls-tree", "-r", "-z", &tree.0, "--"]].concat();
     let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
     let listing = git_run_with_input(dir, &args, policy, &check_env, None, GitLimit::Unlimited);
     let ids = listed_blob_ids(&reply_bytes(listing)?)?;
@@ -50,13 +52,13 @@ pub(crate) fn prefetch_missing_blobs(
         return Ok(());
     }
     let input = one_per_line(&ids);
-    let check = ["cat-file", "--batch-check"];
+    let check = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch-check"]].concat();
     let reply = git_run_with_input(dir, &check, policy, &check_env, Some(&input), GitLimit::Unlimited);
     let missing = batch_check_missing(&reply_bytes(reply)?);
     if missing.is_empty() {
         return Ok(());
     }
-    let config = ["config", "-z", "--get-regexp", PROMISOR_KEYS];
+    let config = [GIT_READ_CONFIG.as_slice(), &["config", "-z", "--get-regexp", PROMISOR_KEYS]].concat();
     let remote = match git_run_with_input(dir, &config, policy, env, None, GitLimit::Unlimited) {
         GitReply::Ok(stdout) => parse_promisor_remote(&stdout),
         GitReply::Exit { status: Some(1), .. } => None,
