@@ -1,8 +1,9 @@
 //! `git_head_watch_paths`: the paths whose change shows a working copy's HEAD may have moved (question 86); no git
 //! runs.
 //!
-//! No sibling unit tests: it reads the filesystem, which a unit test may not; its reads (`git_worktree_link`,
-//! `reftable_refs`, `read_head_target`) have their own; it is proved by tests/vcs/git_vcs_head_watch_paths.rs.
+//! No sibling unit tests: it reads the filesystem, which a unit test may not; its reads (`reftable_refs`,
+//! `read_head_target`) have their own; `git_worktree_link` is proved by tests/vcs/git_vcs_worktree_link.rs, and it by
+//! tests/vcs/git_vcs_head_watch_paths.rs.
 
 use super::cannot_read::cannot_read;
 use super::git_worktree_link::git_worktree_link;

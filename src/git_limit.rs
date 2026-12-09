@@ -4,7 +4,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GitLimit {
     /// A read, except the build id's two, the stored contents and the remote listing (see `Unlimited`), or a write of
-    /// objects or refs, or an index write by `add --sparse -A`, other than the three index writers (see
+    /// objects, or an index write by `add --sparse -A`, other than the three index writers (see
     /// `BoundedWrite`): stopped when stuck or past its
     /// cap (`git_limit_bounds`), since a tool call waits on it.
     Bounded,
@@ -17,6 +17,8 @@ pub(crate) enum GitLimit {
     /// repository needs, and stopping it halfway would leave a partial copy or index behind. Also the build id's two
     /// reads (the working tree's diff, its untracked entries): stopping either would leave the build id unknown.
     /// Question 14's stored contents, whose size is the caller's. And the network calls (the remote listing, fetch,
-    /// push), which wait on the network, and packing the store, which takes as long as the store needs.
+    /// push), which wait on the network, and packing the store, which takes as long as the store needs. And the ref
+    /// writes (question 52's update-ref, question 53's symbolic-ref): they run the repository's reference-transaction
+    /// hook, which may be silent and slow, and stopped mid-transaction they would leave the ref's `.lock` behind.
     Unlimited,
 }

@@ -19,8 +19,9 @@ use super::GitEnvPolicy;
 /// inside the first two and the prefix read inside `track_paths_with_kinds` stay bounded), as do the build id's reads
 /// `working_tree_diff` and `untracked_entries`, every run of the working-copy writes 61 to 67 (`set_index` to
 /// `remove_working_copy`) and 85 (`sparse_off`) but an armed call's lock-path `rev-parse` read and 85's reads (the index path, the sparse
-/// setting and the whole-copy `ls-files` of `git_is_sparse`), the network writes `fetch_ref`, `push_refs` and `push_refs_atomic`, and `pack_store`'s
-/// packing.
+/// setting and the whole-copy `ls-files` of `git_is_sparse`), the network writes `fetch_ref`, `push_refs` and
+/// `push_refs_atomic`, `pack_store`'s packing, and the ref writes of `move_refs` and `put_on_branch` (their lock-path
+/// and ref reads stay bounded).
 #[derive(Debug, Clone, Copy)]
 pub struct GitVcs {
     pub policy: GitEnvPolicy,

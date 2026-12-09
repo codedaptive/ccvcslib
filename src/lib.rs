@@ -42,15 +42,15 @@
 //! unless the copy is whole), and `fetch_ref`,
 //! `push_refs`, `push_refs_atomic` and `pack_store` one each, bounded but
 //! for the build id's two reads, `stored_contents`' read, `remote_refs`' network read, the network writes of
-//! `fetch_ref`, `push_refs` and `push_refs_atomic`, `pack_store`'s packing and the copies and writes, which have no
-//! time limit (among them `track_paths_with_kinds`' add, listing and index write, every run but the lock-path
+//! `fetch_ref`, `push_refs` and `push_refs_atomic`, `pack_store`'s packing, the ref writes of `move_refs` and
+//! `put_on_branch` (their lock-path and ref reads stay bounded), and the copies and writes, which have no time limit
+//! (among them `track_paths_with_kinds`' add, listing and index write, every run but the lock-path
 //! rev-parses of `set_index`, `move_working_copy`, `write_paths_from`, `make_empty_working_copy`,
 //! `fill_working_copy`, `choose_paths` and `add_paths`, `sparse_off`'s fill and disable, `stage_all`'s add -A,
 //! `record_nested_repository`'s
 //! update-index, `make_repository`'s init, every run of `remove_working_copy`, and the set-up and hook runs of
-//! `commit_with_hooks`); its prefix read, `sparse_off`'s rev-parse --git-path index, config read and ls-files, the
-//! ref writes of
-//! `move_refs` and `put_on_branch`, `commit_tree`'s and `write_blob`'s object writes, `commit_with_hooks`' write-tree and commit-tree, every run of
+//! `commit_with_hooks`); its prefix read, `sparse_off`'s rev-parse --git-path index, config read and ls-files,
+//! `commit_tree`'s and `write_blob`'s object writes, `commit_with_hooks`' write-tree and commit-tree, every run of
 //! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded; of these bounded runs, the index
 //! writers (`read-tree`, `update-index`, `write-tree`) are never taken as stuck, only stopped at the
 //! total limit (`GitLimit::BoundedWrite`). The
@@ -949,6 +949,9 @@ mod join_unless_stopped_integration;
 #[cfg(test)]
 #[path = "wait_bounded_tests.rs"]
 mod wait_bounded_integration;
+#[cfg(all(test, unix))]
+#[path = "ref_writes_unlimited_tests.rs"]
+mod ref_writes_unlimited_integration;
 #[cfg(test)]
 #[path = "read_child_activity_tests.rs"]
 mod read_child_activity_integration;

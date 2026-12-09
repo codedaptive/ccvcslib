@@ -2,6 +2,17 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.6.9 — 2026-12-09
+
+**Reference writes are never taken as stuck.**
+
+What changes:
+
+- `move_refs` and `put_on_branch` run their git with no time limit. A silent, slow `reference-transaction` hook is
+  no longer taken as stuck, so git is not killed mid-transaction and no `.lock` is left behind. Only the caller's
+  deadline or cancel handle (`GitVcs::under`) stops them, and a stop names any lock left in `locks_left`.
+- No signature changed.
+
 ## 0.6.8 — 2026-12-09
 
 **A new question on `VcsReads`.**

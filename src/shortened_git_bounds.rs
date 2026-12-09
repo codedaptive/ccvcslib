@@ -1,5 +1,6 @@
 //! `SHORTENED_GIT_BOUNDS`: the test-only shortening of the stall and cap (crate-private, `cfg(test)`), read by
-//! `git_limit_bounds` and set by the ZITs of `wait_bounded_integration::writer_limits` in `src/wait_bounded_tests.rs`.
+//! `git_limit_bounds` and set by the ZITs of `wait_bounded_integration::writer_limits` in `src/wait_bounded_tests.rs`
+//! and of `ref_writes_unlimited_integration` in `src/ref_writes_unlimited_tests.rs`.
 //!
 //! No sibling unit tests: it is a test seam with no behaviour of its own; the ZITs that set it are its tests.
 

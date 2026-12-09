@@ -1,9 +1,10 @@
 //! `extensions_value`: the value a repository's `config` file sets for one key of its `[extensions]` section.
 
-/// The value the last `[extensions]` line in `config` (the common dir's `config` file) sets for `key`, as git reads it;
-/// Ok(None) when no such line sets it, Err when `config` is not UTF-8. The section name and `key` are matched
-/// case-insensitively; `[extensions "x"]` and `[extensions.x]` are subsections, not it; a `key = value` after a header's
-/// `]` counts. A value is trimmed and may be double-quoted; `#` and `;` start a comment.
+/// The value the last `key = value` line under an `[extensions]` header in `config` (the common dir's `config` file)
+/// sets for `key`, as git reads it; Ok(None) when no such line sets it, Err when `config` is not UTF-8. The section
+/// name and `key` are matched case-insensitively; `[extensions "x"]` and `[extensions.x]` are subsections, not it; a
+/// `key = value` after a header's `]` counts. A value is trimmed and may be double-quoted; `#` and `;` start a
+/// comment.
 pub(crate) fn extensions_value<'a>(config: &'a [u8], key: &str) -> Result<Option<&'a str>, std::str::Utf8Error> {
     let mut in_extensions = false;
     let mut found = None;
