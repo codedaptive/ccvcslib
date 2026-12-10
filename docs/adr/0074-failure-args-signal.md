@@ -26,3 +26,12 @@
   literally, so the fields go in now with the attribute, and later fields break no one. Callers pin a tag, so no
   caller takes this change without choosing it. Bob placed it in the same tag as section 24; since it breaks the public
   surface, Ccvcslib-Orc named that tag v0.7.0, as 0.6.0 was for the last breaking change (Kong #1498).
+
+## Settled while building (Ccvcslib-Orc #1526; Kong qlrrmwzv#3, #4; Coord-lib #1525)
+- Each URL is masked on its own, from just after its `://` to the last `@` before the next `://` or the end of the
+  argument or message (Kong #1532, #1546). `message` is masked by the same rule as `args`, since git's own errors
+  print such a password (Coord-lib #1540). Lib and Ccvcslib-Orc first proposed stopping at the first `/`, `?` or
+  `#`, as RFC 3986 and git read the authority. For a password holding one of those
+  unencoded, that shows the rest of the password. Masking too much is harmless; showing part of a secret is not.
+- A push killed by an outside signal after printing every record answers `Failed`, as built. A killed push is not
+  known to be complete. Section 25's "unchanged" now says so.

@@ -1103,9 +1103,10 @@ off. Tensile's runners rely on that, so question 21 stays as it is. Jin's key ta
 store it from that repository, so it gets its own question beside 21.
 
 - **88. `uncommitted_diff_as_stored(dir) -> Vec<u8>`,** in `VcsReads`. Question 21's answer in every respect (its base,
-  its flags, its runs, its limits, a folder that is no repository `Failed`), except in two things. As a question
-  from 31 on, it reads what is stored (section 1, rule 9), where question 21 keeps its view of replace refs and
-  grafts. And `core.fileMode` is not pinned: the value git uses in `dir` decides, as question 87 reads it, so where it is false a change of the
+  its flags, its runs, its limits, a folder that is no repository `Failed`), except that `core.fileMode` is not
+  pinned. Before 0.7.0 there was a second difference: question 88 read what is stored (section 1, rule 9) where
+  question 21 kept its view of replace refs and grafts; since 0.7.0 question 21 reads what is stored too (section
+  24). As to `core.fileMode`: the value git uses in `dir` decides, as question 87 reads it, so where it is false a change of the
   executable bit alone is no change. `core.symlinks` is pinned by neither question, so in both the value git uses in
   `dir` decides. The caller asks with a nested repository's own folder as `dir` to get that repository's settings.
   Tests (ZITs): a repository with `core.fileMode=false` and a chmod alone (question 21 shows the mode change; 88 is
@@ -1196,7 +1197,8 @@ README's status.
 Asked by Orc-Wuji (#28582, item 3), through Ccvcslib-Orc (#1479). Before v0.7.0 a git killed from outside the crate
 (the OOM killer, a `kill`, another watchdog) already answers `Failed`, with `exit_status: None` and git's stderr as
 the message. Nothing in it says which git ran or that a signal ended it, so Wuji cannot say either. This section
-adds both; which error answers is unchanged.
+adds both. A git ended by an outside signal answers `Failed` in every question, a push (question 69) included even
+when it printed every record before the signal: a killed push is not known to be complete.
 
 - **Which error.** A git that started and was ended by a signal the crate did not send answers `Failed`, as before,
   now with `signal: Some(n)` and `exit_status: None`. `Unavailable` keeps two cases only: git could not be started, and the
@@ -1208,12 +1210,22 @@ adds both; which error answers is unchanged.
   - `args: Vec<String>`: the arguments git ran with after the program name, in order, exactly as the crate passed
     them, its own `-c` settings included. They are empty where no git ran (a request the crate refused before running
     anything, or an answer it could not use from a run it does not name). An argument that holds a URL with a user
-    part (`scheme://user[:password]@host...`) has that part replaced by `***` (`scheme://***@host...`). No
+    part (`scheme://user[:password]@host...`) has that part replaced by `***` (`scheme://***@host...`). Each URL
+    in the argument is masked on its own: the part masked runs from just after a `://` to the last `@` before the
+    next `://` or the argument's end, so two URLs in one argument get two masks and neither host is lost, and a password holding an unencoded `/`, `?`
+    or `#` is masked whole, though git's reading (RFC 3986) ends the authority at the first of them. Masking more than
+    the user part (where a path holds an `@`) is accepted; showing any of a password is not, with one limit: a password that itself holds `://` is masked
+    only after its last `://`, since no rule tells it apart from two URLs in one argument (as `-c
+    url.<a>.insteadOf=<b>` gives); such a password is kept whole when written encoded (`%3A%2F%2F`). No
     environment value and no input given to git on stdin is ever included;
   - `signal: Option<i32>`: on macOS and Linux, the signal number that ended git when a signal did and the crate did
     not send it; always `None` on Windows, where a killed process has an exit code (kept in `exit_status`).
   `VcsFailure::new(message, exit_status)` builds one with no args and no signal, for callers and tests that make one.
-  Its `Display` gives the message, then `git <args> was stopped by signal <n>` when a signal is set.
+  Its `Display` gives the message, then, when a signal is set, `git <args> was stopped by signal <n>`, with `; `
+  between the two when the message is not empty.
+  `message` is masked by the same rule as `args`: each URL in it, git's own words included, has its user part
+  replaced by `***`, since git (RFC 3986) ends the user part at the first `/`, `?` or `#` and so prints the rest of
+  such a password in its errors. No secret reaches a failure in any field.
 - **Paths in args.** The args hold the repository's paths, ref names, commit messages and pathspecs as given. They
   are a caller's data, given back to the caller. They are never sent anywhere by the crate; whether they are logged is
   the caller's decision.

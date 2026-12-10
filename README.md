@@ -17,7 +17,7 @@ Add it from crates.io:
 
 Or pin a tag in your `Cargo.toml`. A tagged version never changes.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.0" }
+    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.1" }
 
 The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
 The floor is tested on a real git 2.46.0 build (built from the kernel.org tarball, checksum verified; 2026-12-09):
@@ -39,6 +39,16 @@ method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (
 `VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
 Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
 that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+
+### Changed in 0.7.1
+
+- A URL's user part is masked in a failure's `message` as well as its `args`, git's own words included: each URL
+  from just after `://` to the last `@` before the next `://` or the end, so a password holding an unencoded `/`,
+  `?` or `#` is never partly shown (spec section 25). Before, git's own error text could carry such a password,
+  and so could the line the library prints to stderr when it stops a stuck git; both are masked now. One limit: a
+  password holding `://` is masked only after its last `://`; write it encoded (`%3A%2F%2F`) to keep it whole.
+- Question 63's own reads run with rule 6's settings (`GIT_OPTIONAL_LOCKS=0`, `-c diff.autoRefreshIndex=false`).
+  No signature changes.
 
 ### Changed in 0.7.0
 
@@ -74,9 +84,8 @@ that matches `VcsError` exhaustively needs an arm for it. The process cap holds 
 
 - `uncommitted_diff_as_stored(dir)` (question 88, on `VcsReads`): `uncommitted_diff` (21)'s diff, except that
   `core.fileMode` is not pinned, so the value git uses in `dir` decides, and that it reads objects as stored (spec
-  section 1, rule 9), where question 21 then kept git's view through replace refs and grafts (from 0.7.0 it reads
-  stored objects too). In a repository with `core.fileMode`
-  off, a changed exec bit is no change, as `git add` would store it. Ask it with a submodule's or nested
+  section 1, rule 9), where question 21 kept git's view through replace refs and grafts. In a repository with
+  `core.fileMode` off, a changed exec bit is no change, as `git add` would store it. Ask it with a submodule's or nested
   repository's own folder for that repository's diff. Question 21 is unchanged (spec section 21). Additive; no
   signature changed.
 
