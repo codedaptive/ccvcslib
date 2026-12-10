@@ -6,7 +6,7 @@ use std::path::PathBuf;
 /// Why a `Vcs` method, or one of `GitVcs`'s own methods, gave no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VcsError {
-    /// The folder is not inside a working copy.
+    /// The folder is not inside a working copy, or does not exist or is not a folder.
     NotAWorkingCopy,
     /// The version-control system could not be run, or was stopped by the crate's own time limit (stuck, or past its cap).
     Unavailable,

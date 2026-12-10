@@ -6,7 +6,7 @@ fn listing_size_refuses_a_revision_or_path_git_must_not_see_before_git_runs() {
     let full = Revision("a".repeat(40));
     let short = Revision("abcd".into());
     let paths = |path: &str| vec![path.to_string()];
-    // The folder does not exist, so a run would answer Unavailable; each row must be Failed before any run.
+    // The folder does not exist, so a run would answer NotAWorkingCopy; each row must be Failed before any run.
     for (label, listing, message) in [
         ("log, short base", Listing::LogWithPatches { base: short.clone(), tip: full.clone(), paths: vec![] }, Some("not a revision id")),
         ("log, option tip", Listing::LogWithPatches { base: full.clone(), tip: Revision("--all".into()), paths: vec![] }, Some("not a revision id")),

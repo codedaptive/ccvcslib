@@ -67,6 +67,11 @@ fn unit_a_unavailable_is_preserved() {
 }
 
 #[test]
+fn unit_a_not_a_working_copy_is_preserved() {
+    assert_eq!(reply_error(GitReply::NotAWorkingCopy), VcsError::NotAWorkingCopy);
+}
+
+#[test]
 fn unit_a_success_used_as_error_means_empty_answer() {
     assert_eq!(reply_error(GitReply::Ok(vec![])), VcsError::Failed("empty answer".into()));
 }

@@ -120,7 +120,8 @@ fn set_private_index(policy: GitEnvPolicy, dir: &Path, tree: &Revision, index: &
 /// Runs one hook through `git_hook_run` with only `index`'s pairs added: None when it exits 0, `Refused` naming
 /// `hook` on any other exit code, Failed with `args` and the signal when the run has none (a signal ended git
 /// itself), and `git_hook_run`'s error
-/// when it answers one (Unavailable when it cannot run, Failed when its wait failed and git was stopped).
+/// when it answers one (NotAWorkingCopy when `dir` does not exist or is not a folder, Unavailable when it cannot run,
+/// Failed when its wait failed and git was stopped).
 fn hook_refusal(
     policy: GitEnvPolicy,
     dir: &Path,

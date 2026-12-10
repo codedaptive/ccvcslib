@@ -1,7 +1,7 @@
 use crate::{GitVcs, Revision, Vcs, VcsError};
 use std::path::Path;
 
-/// On a folder that does not exist a git run would be Unavailable, so a Failed here was refused before git ran.
+/// On a folder that does not exist a git run would be NotAWorkingCopy, so a Failed here was refused before git ran.
 #[test]
 fn record_nested_repository_refuses_before_git_runs() {
     let id = "a".repeat(40);

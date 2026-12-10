@@ -6,7 +6,7 @@ use std::path::Path;
 
 #[test]
 fn git_merge_trees_refuses_before_any_run() {
-    // A folder that does not exist: a git run there would answer Unavailable, not these.
+    // A folder that does not exist: a git run there would answer NotAWorkingCopy, not these.
     let dir = Path::new("/nonexistent/ccvcslib");
     let (id, short) = (Revision("1".repeat(40)), Revision("abc".into()));
     for (ours, theirs, base, attributes_from) in [

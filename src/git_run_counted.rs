@@ -28,8 +28,9 @@ const CHUNK: usize = 64 * 1024;
 /// when an armed call is stopped before they end (the readers are then left to end on their own). Git's exit status,
 /// stdout's character count and stderr whatever the exit; `git_wait`'s error when it answers one (Failed when the wait
 /// failed and git was stopped; Unavailable when the call was stopped or a bounded wait gave up: the answer then comes
-/// at once, the readers left unjoined); Unavailable when `git_spawn` answers None (no git, git cannot be spawned, or
-/// the call is stopped before git starts), a pipe cannot be read (`git_abandon` then stops git, waits for it and gives
+/// at once, the readers left unjoined); `git_spawn`'s error when it answers one (NotAWorkingCopy when `cwd` does not
+/// exist or is not a folder; Unavailable when there is no git, git cannot be spawned, or the call is stopped before
+/// git starts); Unavailable when a pipe cannot be read (`git_abandon` then stops git, waits for it and gives
 /// back its slot), the call is stopped while they are joined, or a reader fails.
 pub(crate) fn git_run_counted(
     cwd: &Path,
@@ -38,7 +39,7 @@ pub(crate) fn git_run_counted(
     env: &[(&str, Option<&str>)],
     limit: GitLimit,
 ) -> Result<(ExitStatus, u64, Vec<u8>), VcsError> {
-    let (mut child, slot) = git_spawn(cwd, args, policy, env, Stdio::null()).ok_or(VcsError::Unavailable)?;
+    let (mut child, slot) = git_spawn(cwd, args, policy, env, Stdio::null())?;
     let (Some(stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
         git_abandon(child, slot);
         return Err(VcsError::Unavailable);
