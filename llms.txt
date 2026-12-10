@@ -33,7 +33,7 @@ The suite: https://code-chi.ai
 - Code Chi Tao (cctao): checks the code for lint against standards; https://github.com/codedaptive/tao
 - Code Chi Jin (ccjin): proves the code via tests and receipts; https://github.com/codedaptive/jin
 - Code Chi Wuji (ccwuji): keeps agents apart and lands their work in plain git; https://github.com/codedaptive/wuji
-- Code Chi Xiu (ccxiu): makes global deterministic code changes; https://code-chi.ai/xiu
-- Code Chi Dan (ccdan): runs a standing team of agents; https://code-chi.ai/dan
+- Code Chi Xiu (ccxiu): makes global deterministic code changes; https://github.com/codedaptive/xiu
+- Code Chi Dan (ccdan): runs a standing team of agents; https://github.com/codedaptive/dan
 - Code Chi VCS library (ccvcslib): answers every tool's version-control questions (this repository)
-- MOOT (mootx01): the memory layer for coding agents; https://mootx01.ai
+- MOOT (mootx01): the memory layer for coding agents; https://github.com/codedaptive/mootx01-ce

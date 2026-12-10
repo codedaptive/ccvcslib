@@ -381,10 +381,10 @@ repository, each with one job. Each one that needs version control asks through 
 | [Code Chi Tao](https://github.com/codedaptive/tao) | `cctao` | Checks the code for lint against standards |
 | [Code Chi Jin](https://github.com/codedaptive/jin) | `ccjin` | Proves the code via tests and receipts |
 | [Code Chi Wuji](https://github.com/codedaptive/wuji) | `ccwuji` | Keeps agents apart and lands their work in plain git |
-| [Code Chi Xiu](https://code-chi.ai/xiu) | `ccxiu` | Makes global deterministic code changes |
-| [Code Chi Dan](https://code-chi.ai/dan) | `ccdan` | Runs a standing team of agents |
+| [Code Chi Xiu](https://github.com/codedaptive/xiu) | `ccxiu` | Makes global deterministic code changes |
+| [Code Chi Dan](https://github.com/codedaptive/dan) | `ccdan` | Runs a standing team of agents |
 | **Code Chi VCS library** | `ccvcslib` | **Answers every tool's version-control questions** |
-| [MOOT](https://mootx01.ai) | `mootx01` | The memory layer for coding agents |
+| [MOOT](https://github.com/codedaptive/mootx01-ce) | `mootx01` | The memory layer for coding agents |
 
 You do not need the rest of the suite to use ccvcslib. It is an ordinary Rust crate with one dependency.
 
