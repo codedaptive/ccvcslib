@@ -83,21 +83,20 @@ writes need git 2.46.0 or later.
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "0.7.1"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+That adds `ccvcslib = "0.7.2"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.1" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.2" }
 ```
 
 To remove it, run `cargo remove ccvcslib`.
 
-**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each
-tag is cut after the whole test suite and the lint pass on macOS; the suite is not run on Windows or Linux, so tags
-after v0.6.1 were not run there. Up to v0.6.1, each tag also passed the suite on all three systems on GitHub Actions
-([run 47156439335](https://github.com/codedaptive/ccvcslib/actions/runs/47156439335) for v0.6.1). A few tests do not
-run on Windows because Windows cannot hold what they make, such as a file name with a `*` or `\` in it; each says why
-in the test.
+**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form.
+v0.7.2's whole test suite passes on all three: on macOS 27.3 with git 2.56.0 and on Ubuntu 24.04 (WSL2) with git
+2.56.1, 769 tests (432 unit, 337 integration); on native Windows with Git for Windows 2.56.1, 666 tests (393 unit, 273
+integration). Windows runs fewer because some tests make what Windows cannot hold, such as a file name with a `*` or
+`\` in it; each says why in the test. Each tag is cut after the whole suite and the lint pass on macOS.
 
 ### First success in five minutes
 
@@ -141,7 +140,8 @@ It prints the folder and the full 40-character id of the commit checked out ther
 ### When it fails
 
 Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
-it as `Error: <the error>` and exits 1. The first three below are from real runs of the program above:
+it as `Error: <the error>` and exits 1. The first three below are what the program above answers on v0.7.2;
+`tests/vcs/first_question_example.rs` checks each one against real git:
 
 | You see | It means | Do this |
 |---|---|---|
@@ -165,10 +165,12 @@ if !version.meets_write_floor {
 
 ### Why try it
 
-`cargo test` on v0.7.1 runs 432 unit tests and 322 integration tests, 754 in all, and all pass. The integration tests
+`cargo test` on v0.7.2 runs 432 unit tests and 337 integration tests, 769 in all, and all pass. The integration tests
 run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-10 with git 2.56.0 on macOS,
-`test result: ok. 432 passed` and `test result: ok. 322 passed; 1 ignored`; the ignored one is a helper that the
-process-cap tests start in a child process. Run it yourself and read the same lines.
+`test result: ok. 432 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
+`test result: ok. 336 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
+process. The same 769 pass on Ubuntu, and 666 on native Windows (see Platforms). Run it yourself and read the same
+lines.
 
 ### Quick start
 
@@ -370,20 +372,21 @@ Things to know before you call them:
 
 ## How it fits Code Chi
 
-Code Chi is a family of small tools for people and coding agents, each with one job. Each one that needs version
-control asks through this library.
+[Code Chi](https://code-chi.ai) is a suite of small tools for teams of AI coding agents working on one large
+repository, each with one job. Each one that needs version control asks through this library, and it works with MOOT.
 
-| Tool | Program | Its job |
+| Tool | Program | What it does |
 |---|---|---|
-| Code Chi Dan | `ccdan` | Turns a repository into a working team of coding agents, and connects the other tools |
-| Code Chi Ting | `ccting` | Reads the code into an index and answers questions about it |
-| [Code Chi Tao](https://github.com/codedaptive/tao) | `cctao` | Checks code against the rules a repository has chosen |
-| [Code Chi Jin](https://github.com/codedaptive/jin) | `ccjin` | Runs a repository's tests and builds and keeps a receipt of each run |
-| [Code Chi Wuji](https://github.com/codedaptive/wuji) | `ccwuji` | Writes the version-control history: folders, saves, joins, landings, the guard |
-| Code Chi Xiu | `ccxiu` | Changes source code by name |
-| **Code Chi VCS library** | `ccvcslib` | **The one Rust library through which Code Chi tools read and write version control** |
+| [Code Chi Ting](https://github.com/codedaptive/ting) | `ccting` | Reads the code and graphs it |
+| [Code Chi Tao](https://github.com/codedaptive/tao) | `cctao` | Checks the code for lint against standards |
+| [Code Chi Jin](https://github.com/codedaptive/jin) | `ccjin` | Proves the code via tests and receipts |
+| [Code Chi Wuji](https://github.com/codedaptive/wuji) | `ccwuji` | Keeps agents apart and lands their work in plain git |
+| [Code Chi Xiu](https://code-chi.ai/xiu) | `ccxiu` | Makes global deterministic code changes |
+| [Code Chi Dan](https://code-chi.ai/dan) | `ccdan` | Runs a standing team of agents |
+| **Code Chi VCS library** | `ccvcslib` | **Answers every tool's version-control questions** |
+| [MOOT](https://mootx01.ai) | `mootx01` | The memory layer for coding agents |
 
-You do not need the rest of the family to use ccvcslib. It is an ordinary Rust crate with one dependency.
+You do not need the rest of the suite to use ccvcslib. It is an ordinary Rust crate with one dependency.
 
 ## Related work
 

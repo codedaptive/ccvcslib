@@ -1,0 +1,7 @@
+Code Chi VCS library (ccvcslib)
+
+The Code Chi VCS library is distributed under the MIT License; see LICENSE.
+
+Third-party notices are in docs/LICENSES_THIRD_PARTY.md.
+
+ccvcslib runs the git program found on the machine; it does not bundle or link git.
