@@ -23,7 +23,12 @@ fn unit_a_blank_success_is_an_empty_answer_error() {
 #[test]
 fn unit_a_exit_one_means_no_revision() {
     assert_eq!(
-        optional_revision_reply(GitReply::Exit { status: Some(1), stderr: "missing".into(), args: Vec::new(), signal: None }),
+        optional_revision_reply(GitReply::Exit {
+            status: Some(1),
+            stderr: "missing".into(),
+            args: Vec::new(),
+            signal: None,
+        }),
         Ok(None)
     );
 }
@@ -43,13 +48,23 @@ fn unit_a_exit_128_not_a_repository_is_not_a_working_copy() {
 fn unit_a_other_exits_fail_with_trimmed_stderr() {
     for status in [Some(2), Some(128), None] {
         assert_eq!(
-            optional_revision_reply(GitReply::Exit { status, stderr: "  bad revision\n".into(), args: Vec::new(), signal: None }),
+            optional_revision_reply(GitReply::Exit {
+                status,
+                stderr: "  bad revision\n".into(),
+                args: Vec::new(),
+                signal: None,
+            }),
             Err(VcsError::Failed(VcsFailure::new("bad revision", status))),
             "{status:?}"
         );
     }
     assert_eq!(
-        optional_revision_reply(GitReply::Exit { status: Some(2), stderr: "not a git repository".into(), args: Vec::new(), signal: None }),
+        optional_revision_reply(GitReply::Exit {
+            status: Some(2),
+            stderr: "not a git repository".into(),
+            args: Vec::new(),
+            signal: None,
+        }),
         Err(VcsError::Failed(VcsFailure::new("not a git repository", Some(2))))
     );
 }

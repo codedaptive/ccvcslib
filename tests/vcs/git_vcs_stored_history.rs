@@ -1,4 +1,5 @@
-//! Questions 1–30's history reads ignore replace refs and grafts; question 51 and question 74's hooks see replacements.
+//! Questions 1–30's history reads ignore replace refs and grafts; question 51 and question 74's hooks see
+//! replacements.
 
 use std::fs;
 use std::path::PathBuf;

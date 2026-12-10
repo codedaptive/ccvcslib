@@ -6,9 +6,9 @@ use super::{VcsError, VcsFailure};
 
 /// A success is stdout as lossy UTF-8, trimmed. An exit is Failed with the message "<status or `signal`>: <first
 /// stderr line>" (git's exit code, or the word `signal` when a signal ended git, then the first line git wrote to
-/// stderr) and git's exit status, args and signal carried; it is not read by `reply_error`, since a remote query
-/// outside a working copy is still a failed remote query. A Failed reply (git's exit unknown) and Unavailable are
-/// `reply_error`'s.
+/// stderr), masked by `VcsFailure::new`, and git's exit status, args and signal carried; it is not read by
+/// `reply_error`, since a remote query outside a working copy is still a failed remote query. A Failed reply (git's
+/// exit unknown) and Unavailable are `reply_error`'s.
 pub(crate) fn release_tags_reply(reply: GitReply) -> Result<String, VcsError> {
     match reply {
         GitReply::Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).trim().to_string()),

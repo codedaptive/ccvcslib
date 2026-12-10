@@ -17,7 +17,11 @@ use std::path::{Path, PathBuf};
 /// on bytes that are not UTF-8) and drops no CR. Bounded, with `GIT_READ_CONFIG` before `rev-parse` and
 /// `GIT_ENV_STORED` then `env` as the run's own variables: `git_uncommitted_paths` (a read) passes `GIT_READ_ENV`;
 /// `git_copy_repository_at` and `git_make_working_copy_at` (writes, this their own read) pass none.
-pub(crate) fn git_top_level(policy: GitEnvPolicy, dir: &Path, env: &[(&str, Option<&str>)]) -> Result<PathBuf, VcsError> {
+pub(crate) fn git_top_level(
+    policy: GitEnvPolicy,
+    dir: &Path,
+    env: &[(&str, Option<&str>)],
+) -> Result<PathBuf, VcsError> {
     let args = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "--show-toplevel"]].concat();
     let env = [GIT_ENV_STORED.as_slice(), env].concat();
     let line = top_level_line(&reply_bytes(git_run_with_input(dir, &args, policy, &env, None, GitLimit::Bounded))?);

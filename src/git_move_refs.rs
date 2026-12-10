@@ -19,7 +19,8 @@ use std::path::Path;
 /// and no other check; then a refused label (`label_env`), then a refused input (`update_refs_input`), is Failed
 /// before git runs. The run's env is `GIT_ENV_STORED` plus the label's pair, so the reference-transaction hook git
 /// runs reads the label. Exit 0 is Moved, with no read. When git refuses,
-/// a Failed reply (git's exit unknown) or an exit by a signal is Failed with no read-back, and a reply `reply_error` reads as NotAWorkingCopy
+/// a Failed reply (git's exit unknown) or an exit by a signal is Failed with no read-back, and a reply `reply_error`
+/// reads as NotAWorkingCopy
 /// or Unavailable is that; otherwise `stale_or_refusal` names the stale ref or carries git's refusal.
 /// Lock paths: each moved ref's and packed-refs' (`git_run_lock_paths`), named by `locks_left_after` for the run alone.
 pub(crate) fn git_move_refs(

@@ -28,8 +28,9 @@ use std::path::Path;
 /// `GIT_AUTHOR_DATE` and `GIT_COMMITTER_DATE` removed, so the commit records exactly the identity given, dated when it
 /// runs: git ranks those variables above any config (`user.*`, `author.*`, `committer.*`), and the caller's own values
 /// of them never reach this run. Nothing is signed and a commit with no change is allowed. A non-zero exit is Failed
-/// carrying git's stdout and stderr, its exit code, its args and the signal that ended it, except exit 128 saying "not a git repository", which is
-/// NotAWorkingCopy; Unavailable when git cannot run, Failed when its wait failed (git is then stopped). A write of the
+/// carrying git's stdout and stderr (masked by `VcsFailure::new`), its exit code, its args and the signal that ended
+/// it, except exit 128 saying "not a git repository", which is NotAWorkingCopy; Unavailable when git cannot run, Failed
+/// when its wait failed (git is then stopped). A write of the
 /// repository's index and refs, so the commit runs with no time limit, with `GIT_ENV_STORED` beside the identity; the
 /// read of the new commit is bounded and, being the write's own, sets no `GIT_READ_ENV`. Answers what Tao's cli asks
 /// when it records a baseline.

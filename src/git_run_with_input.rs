@@ -15,7 +15,8 @@ use std::path::Path;
 
 /// `git_run_output` read as a `GitReply`: its stdout on exit 0; on any other exit its exit code, stderr (as lossy
 /// UTF-8), `args` (`masked_args`) and the signal that ended it (`exit_signal`), dropping stdout; Failed with
-/// `git_run_output`'s failure (which names the args, `git_wait`) when git's wait failed (git was stopped and its exit is unknown), and
+/// `git_run_output`'s failure (which names the args, `git_wait`) when git's wait failed (git was stopped and its exit
+/// is unknown), and
 /// Unavailable for any other error. The environment, input and wait are `git_run_output`'s.
 pub(crate) fn git_run_with_input<S: AsRef<OsStr>>(
     cwd: &Path,

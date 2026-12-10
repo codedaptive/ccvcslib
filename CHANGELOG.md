@@ -2,6 +2,21 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.7.1 — 2026-12-09
+
+**A URL's password is never shown in a failure's message or in the stop notice.**
+
+What changes:
+
+- A URL's user part is masked in a failure's `message` as well as its `args`, git's own words included: each URL
+  from just after `://` to the last `@` before the next `://` or the end, so a password holding an unencoded `/`,
+  `?` or `#` is never partly shown. Before, git's own error text could carry such a password, and so could the line
+  the library prints to stderr when it stops a stuck git; both are masked now. One limit: a password holding `://`
+  is masked only after its last `://`; write it encoded (`%3A%2F%2F`) to keep it whole.
+- Question 63's own reads run with the settings the other reads use (`GIT_OPTIONAL_LOCKS=0`,
+  `-c diff.autoRefreshIndex=false`).
+- No signature changes.
+
 ## 0.7.0 — 2026-12-09
 
 **Reads touch nothing and see stored objects; `VcsFailure` says which git failed and how.**

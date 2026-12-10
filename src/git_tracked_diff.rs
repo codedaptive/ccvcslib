@@ -43,8 +43,9 @@ const DIFF: [&str; 16] = [
 /// clean). The base is the checked-out revision (`rev-parse -q --verify HEAD^{commit}`); when that exits 1 (`-q`
 /// prints nothing: HEAD is unborn) it is the empty tree, asked of git (`hash-object -t tree --stdin` given no input,
 /// so it is right for SHA-1 and SHA-256 repositories alike and needs no `/dev/null`). Any other rev-parse failure is
-/// Failed with git's words and its exit status, args and signal carried, "not a git repository" included: a folder that is no
-/// repository must not pass for one with no commit and be diffed against the empty tree. At most three git calls,
+/// Failed with git's words (masked by `VcsFailure::new`) and its exit status, args and signal carried, "not a git
+/// repository" included: a folder that is no repository must not pass for one with no commit and be diffed against
+/// the empty tree. At most three git calls,
 /// each bounded, each with `GIT_READ_CONFIG` before its subcommand (the diff's before `pins` and `DIFF`, so it writes
 /// no refreshed index) and each with `env` as its per-run variables.
 pub(crate) fn git_tracked_diff(

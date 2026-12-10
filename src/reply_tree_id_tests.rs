@@ -14,7 +14,12 @@ fn reply_tree_id_answers_one_full_id_line() {
         (GitReply::Ok(sha256.as_bytes().to_vec()), Ok(Revision(sha256.into()))),
         (GitReply::Ok(b"abc\n".to_vec()), failed("write-tree answered no tree id: \"abc\"", None)),
         (
-            GitReply::Exit { status: Some(128), stderr: "fatal: git-write-tree: error building trees\n".into(), args: Vec::new(), signal: None },
+            GitReply::Exit {
+                status: Some(128),
+                stderr: "fatal: git-write-tree: error building trees\n".into(),
+                args: Vec::new(),
+                signal: None,
+            },
             failed("fatal: git-write-tree: error building trees", Some(128)),
         ),
     ] {

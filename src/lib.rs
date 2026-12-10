@@ -261,6 +261,8 @@ mod release_tags_reply;
 mod reply_bytes;
 mod reply_error;
 mod masked_args;
+mod bounded_stop_notice;
+mod masked_urls;
 mod exit_signal;
 mod run_failure;
 mod reply_line;
@@ -788,7 +790,11 @@ mod read_file_kind_settings_tests;
 #[cfg(test)]
 mod reply_error_tests;
 #[cfg(test)]
+mod bounded_stop_notice_tests;
+#[cfg(test)]
 mod masked_args_tests;
+#[cfg(test)]
+mod masked_urls_tests;
 #[cfg(all(test, unix))]
 mod exit_signal_tests;
 #[cfg(all(test, unix))]

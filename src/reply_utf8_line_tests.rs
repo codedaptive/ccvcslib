@@ -30,7 +30,9 @@ fn outside_a_repository_is_not_a_working_copy() {
     assert_eq!(
         reply_utf8_line(GitReply::Exit {
             status: Some(128),
-            stderr: "fatal: not a git repository (or any of the parent directories): .git\n".to_string(), args: Vec::new(), signal: None,
+            stderr: "fatal: not a git repository (or any of the parent directories): .git\n".to_string(),
+            args: Vec::new(),
+            signal: None,
         }),
         Err(VcsError::NotAWorkingCopy)
     );
@@ -39,7 +41,12 @@ fn outside_a_repository_is_not_a_working_copy() {
 #[test]
 fn another_exit_is_failed_with_stderr_trimmed() {
     assert_eq!(
-        reply_utf8_line(GitReply::Exit { status: Some(1), stderr: "boom\n".to_string(), args: Vec::new(), signal: None }),
+        reply_utf8_line(GitReply::Exit {
+            status: Some(1),
+            stderr: "boom\n".to_string(),
+            args: Vec::new(),
+            signal: None,
+        }),
         Err(VcsError::Failed(VcsFailure::new("boom", Some(1))))
     );
 }

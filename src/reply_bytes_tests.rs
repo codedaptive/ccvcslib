@@ -13,7 +13,12 @@ fn a_success_is_its_bytes_untouched() {
 fn failures_use_error_mapping() {
     assert_eq!(reply_bytes(GitReply::Unavailable), Err(VcsError::Unavailable));
     assert_eq!(
-        reply_bytes(GitReply::Exit { status: Some(128), stderr: "Not a git repository".into(), args: Vec::new(), signal: None }),
+        reply_bytes(GitReply::Exit {
+            status: Some(128),
+            stderr: "Not a git repository".into(),
+            args: Vec::new(),
+            signal: None,
+        }),
         Err(VcsError::NotAWorkingCopy)
     );
     assert_eq!(

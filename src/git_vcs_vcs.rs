@@ -116,8 +116,8 @@ use super::TrackedEntry;
 use super::TreeEntry;
 use super::TreeWithPathsOutcome;
 use super::{
-    ChangedPath, Changes, ChangesSince, CheckedOut, CommitDetails, GitVcs, HookedCommit, OwnRepository, RefValue, Revision,
-    SeriesRange, SiblingWorkingCopy, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles,
+    ChangedPath, Changes, ChangesSince, CheckedOut, CommitDetails, GitVcs, HookedCommit, OwnRepository, RefValue,
+    Revision, SeriesRange, SiblingWorkingCopy, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles,
 };
 use std::path::{Path, PathBuf};
 
@@ -344,7 +344,8 @@ impl Vcs for GitVcs {
         git_partial_paths(self.policy, dir)
     }
 
-    /// `git_commit_details`: what one commit stores, read from the object itself, and from git's own log for its persons and for a re-encoded message.
+    /// `git_commit_details`: what one commit stores, read from the object itself, and from git's own log for its
+    /// persons and for a re-encoded message.
     fn commit_details(&self, dir: &Path, commit: &Revision) -> Result<CommitDetails, VcsError> {
         git_commit_details(self.policy, dir, commit)
     }
@@ -514,7 +515,8 @@ impl Vcs for GitVcs {
         git_fetch_ref(self.policy, dir, remote, remote_ref, local_ref)
     }
 
-    /// `git_push_refs`: one `push --porcelain` with a lease per push but `FastForwardOnly`; the network write, no time limit.
+    /// `git_push_refs`: one `push --porcelain` with a lease per push but `FastForwardOnly`; the network write, no time
+    /// limit.
     fn push_refs(
         &self,
         dir: &Path,
