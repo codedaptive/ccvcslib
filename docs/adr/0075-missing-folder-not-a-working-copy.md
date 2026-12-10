@@ -31,3 +31,5 @@
 - `GitVcs::release_tags` answers `NotAWorkingCopy` for a missing folder, as every git started in `dir` does. Outside a
   repository it stays `Failed`, as built: its reply reads a remote query's failure as a failure.
 - All three were already built this way (lib npsxszll); the spec text is written to match.
+- Kong #1683 (3), through Ccvcslib-Orc #1686: "The answer" said NotAWorkingCopy is what git gives outside any
+  repository, which `release_tags` contradicts. The sentence now names it as the one exception.

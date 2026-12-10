@@ -787,9 +787,10 @@ A question added later goes in `Vcs` and in the one capability its kind names.
 
 The whole suite (`cargo test --offline`, unit and integration) and the lint run on macOS, at the landing gate. A tag
 waits only on that. Windows and Linux are supported by design and not run: no Unix-only call goes in without its
-Windows form, and the rules above that name a system hold as written. No GitHub Actions run and no gammaAI run is made
-or waited on. The README names the tags that passed GitHub Actions on `macos-latest`, `windows-latest` and
-`ubuntu-latest` at the tag, and says later tags were not run on Windows or Linux. A test that cannot hold on a system
+Windows form, and the rules above that name a system hold as written. For milestone 17 (v0.7.2, creator #1648) the whole suite
+was also run, and passed, on Linux (WSL2 Ubuntu) and native Windows at the release commit (at lib df4a857: native Windows (NT 10.0.26300.0, git 2.56.1.windows.1) 666 passed, 0 failed; WSL2 Ubuntu 24.04.5 (git 2.56.1) 769 passed, 0 failed, 1 ignored; Nagatha #1750, records m17-df4a857-windows.log and m17-df4a857-linux.log); the README
+says so and cites the record. Whether every later tag waits on those two runs is Bob's to decide; until he does, a
+tag waits only on macOS, and the README names the last tag run on all three systems. A test that cannot hold on a system
 (a `\` in a file name on Windows, a link where links are off) is written for the systems it holds on, with the reason
 in the test.
 
@@ -1247,9 +1248,10 @@ the same answer as no git on `PATH`. A newcomer who mistypes a path is told git 
 newcomer docs (creator #1648) is to fix the code where it does not do what a newcomer needs, never to soften the doc.
 
 - **The answer.** Where a question would start git in `dir`, and `dir` does not exist or is not a folder (a file, a
-  link to nothing), it answers `VcsError::NotAWorkingCopy` and starts no git. It is the answer git already gives,
-  through the same variant, for a folder that exists outside any repository: in both cases there is no working copy
-  at `dir`. `Unavailable` keeps section 25's two cases: git could not be started for any other reason (no git on an
+  link to nothing), it answers `VcsError::NotAWorkingCopy` and starts no git. It is the variant the questions
+  already answer for a folder that exists outside any repository (git's "not a git repository"): in both cases
+  there is no working copy at `dir`. `GitVcs::release_tags` is the one exception outside a repository, where it
+  stays `Failed` (below). `Unavailable` keeps section 25's two cases: git could not be started for any other reason (no git on an
   absolute `PATH` entry, a folder git may not enter), and the crate's own stop at its stuck or total limit.
 - **Which questions.** Every question that runs git in `dir`, reads and writes alike, question 22
   (`make_repository`, whose `dir` must exist) and question 71 (`system_version`) included. Questions 48 and 60 do not
@@ -1273,4 +1275,6 @@ newcomer docs (creator #1648) is to fix the code where it does not do what a new
 Tests (ZITs): `working_copy_root`, `system_version`, a write (`stage_all`) and `make_repository`, each given a path
 that does not exist and each given a path to a file, answer `NotAWorkingCopy`. The same calls in an empty folder
 outside any repository answer as they do now, `NotAWorkingCopy` for those that need a repository. A call with no git
-on `PATH` still answers `Unavailable`.
+on `PATH` still answers `Unavailable`. `GitVcs::release_tags` given a missing folder answers `NotAWorkingCopy` and
+makes no folder; outside any repository it answers `Failed` with exit status 128 and the message `128: fatal:
+'origin' does not appear to be a git repository` (tests/vcs/git_vcs_release_tags.rs).
