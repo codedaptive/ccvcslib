@@ -29,6 +29,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 14 | v0.6.12 (Bob 2026-12-09, creator #1360, for Jin): the topmost folders a folder's own `.gitignore` files keep out, nested repositories included (89), no git run (22) | this file |
 | 15 | v0.6.13 (Bob 2026-12-09, creator #1433, for Orc-Wuji): every git that writes an index is never taken as stuck (rule 7) (23) | this file |
 | 16 | v0.7.0 (Bob 2026-12-09, creator #1470): rules 6 and 9 cover questions 1 to 30; the git 2.46.0 floor checked by a run (24); a failure names git's args and the signal that ended it (25, creator #1478) | this file |
+| 17 | v0.7.2 (Bob 2026-12-10, creator #1648, milestone 17): a `dir` that does not exist answers `NotAWorkingCopy`, not `Unavailable` (26) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -99,7 +100,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    for a call with a deadline or a cancel handle, with its group, as section 11 stops it; for a call with neither,
    git itself, killed. Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many
    bytes it reads is the caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
-8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. Repository-wide questions answer
+8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. A `dir` that does not exist, or is
+   not a folder, answers `NotAWorkingCopy` and starts no git (section 26). Repository-wide questions answer
    for the repository `dir` is in, from any of its working copies. The exception is questions 48 and 60, which read
    no configuration: they run `git interpret-trailers` in an empty temporary folder, removed on every return, with
    `GIT_CEILING_DIRECTORIES` set to that folder's parent (so no repository is found), `GIT_CONFIG_NOSYSTEM=1` and
@@ -1236,3 +1238,39 @@ on its input) answers `Failed` with `signal: Some(9)`, `exit_status: None` and i
 stuck limit still answers `Unavailable`. A refused request (an id that is not hex) has empty args. A remote URL with
 `user:secret@` shows `***@` in args and nowhere `secret`. A git exiting 128 has `exit_status: Some(128)`, its args, and
 `signal: None`. ZUT: `VcsFailure::new` gives empty args and no signal. `Display` names the signal when set.
+
+## 26. A folder that does not exist is not a working copy (v0.7.2; Bob, 2026-12-10, creator #1648)
+
+Found by the Backporter writing the newcomer docs (#1660), through Ccvcslib-Orc (#1662). Before v0.7.2, a `dir`
+that does not exist cannot be the folder git starts in, so the start fails and the question answers `Unavailable`:
+the same answer as no git on `PATH`. A newcomer who mistypes a path is told git is missing. Bob's rule for the
+newcomer docs (creator #1648) is to fix the code where it does not do what a newcomer needs, never to soften the doc.
+
+- **The answer.** Where a question would start git in `dir`, and `dir` does not exist or is not a folder (a file, a
+  link to nothing), it answers `VcsError::NotAWorkingCopy` and starts no git. It is the answer git already gives,
+  through the same variant, for a folder that exists outside any repository: in both cases there is no working copy
+  at `dir`. `Unavailable` keeps section 25's two cases: git could not be started for any other reason (no git on an
+  absolute `PATH` entry, a folder git may not enter), and the crate's own stop at its stuck or total limit.
+- **Which questions.** Every question that runs git in `dir`, reads and writes alike, question 22
+  (`make_repository`, whose `dir` must exist) and question 71 (`system_version`) included. Questions 48 and 60 do not
+  use `dir` (rule 8) and are unchanged. Questions that read files and run no git in `dir` keep the answers their own
+  entries give; where one of them falls back to a git run (question 79), the fallback follows this section.
+- **When.** The check is made where git would start, so the checks a question makes before it (a refused argument,
+  a call already stopped, section 11) answer as they do now. A folder removed between the check and git's start may
+  still answer `Unavailable`; nothing more is promised. Settled while building (Coord-lib #1669, Ccvcslib-Orc
+  #1671):
+  - With no git on `PATH` and a missing folder together, the folder check comes first: `NotAWorkingCopy`.
+  - `can_replay` (question 56's probe) answers about the git program, not about `dir`. A kept answer starts no git,
+    so it is given whatever `dir` is. Before a kept answer exists, it looks for git first: no git is `Unavailable`,
+    and a missing folder then answers `NotAWorkingCopy`.
+  - `GitVcs::release_tags`, a method of `GitVcs` and not on `Vcs`, follows this section: a missing folder answers
+    `NotAWorkingCopy`. A folder outside any repository stays `Failed` with git's exit code and first line, since a
+    query of `origin` there is a failed remote query.
+- **No signature changes.** `VcsError` keeps its four variants. The doc line of `NotAWorkingCopy` says it also means a
+  folder that does not exist. A caller that read `Unavailable` as "no git" now reads it more truly; a caller that took
+  a missing folder's `Unavailable` as "no working copy" now gets `NotAWorkingCopy`, which it already handles.
+
+Tests (ZITs): `working_copy_root`, `system_version`, a write (`stage_all`) and `make_repository`, each given a path
+that does not exist and each given a path to a file, answer `NotAWorkingCopy`. The same calls in an empty folder
+outside any repository answer as they do now, `NotAWorkingCopy` for those that need a repository. A call with no git
+on `PATH` still answers `Unavailable`.

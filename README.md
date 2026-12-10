@@ -1,227 +1,452 @@
-# ccvcslib
+<img src="docs/assets/ccvcslib-hero.png" alt="Code Chi VCS: one library for every tool that talks to git. The foundation under the Code Chi tools." width="100%">
 
-The Code Chi VCS library: one Rust library through which every Code Chi tool asks its questions of version control
-and makes its low-level changes to it. Git is the only system behind it today.
+<div align="center">
 
-- The questions are the trait `Vcs`, named for what a tool asks (the files tracked at a revision, a file's bytes at a
-  revision, the root of the working copy), not after git commands. `GitVcs` answers each one.
-- Public functions take and return plain values: paths, strings, revision ids, lists.
-- It works the same on macOS, Linux and Windows.
-- It runs git and nothing else. No public function runs an arbitrary git command.
+# Code Chi VCS library (ccvcslib)
 
-## Using it
+### Ask git a question from Rust and get a value back, not text to parse.
 
-Add it from crates.io:
+[Install](#install) · [First success](#first-success-in-five-minutes) · [When it fails](#when-it-fails) · [Quick start](#quick-start) · [git and ccvcslib side by side](#git-and-ccvcslib-side-by-side) ·
+[Features](#features-in-depth) · [The questions](#the-questions) · [Documentation](#documentation) ·
+[Contributing](#contributing)
 
-    cargo add ccvcslib
+</div>
 
-Or pin a tag in your `Cargo.toml`. A tagged version never changes.
+A tool that works on a repository has to ask git things: which files are tracked, what changed since a commit, what
+a file held last week. The usual way is to start `git` yourself and read what it prints. That works until a file
+name has a space in it, a branch is named `-n`, git waits for a password nobody will type, or the user's shell has
+`GIT_DIR` set and your tool reads the wrong repository. Every tool that talks to git meets these one at a time, and
+each fixes them in its own copy of the code.
 
-    ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.1" }
+The Code Chi VCS library (`ccvcslib`) holds those fixes once. It is for anyone writing a Rust tool that reads or
+changes a git repository: a linter, a code indexer, a test runner, a harness for coding agents. Your tool asks
+**questions, not git commands**. The questions are the methods of one trait, `Vcs`, each named for what a tool wants
+to know: `files`, `dirty_paths`, `changed_between`, `file_at_revision`. `GitVcs` answers them by running git. Your
+code holds paths, revision ids and enums, and never sees a command line or a line of git's output.
 
-The writes need git 2.46.0 or later; ask `system_version` once and check `meets_write_floor` before the first write.
-The floor is tested on a real git 2.46.0 build (built from the kernel.org tarball, checksum verified; 2026-12-09):
-`GIT_ADVICE=0` keeps git's hints off stderr there, and question 62's `read-tree --no-sparse-checkout` works there.
-Both checks passed (spec section 24).
-At most `min(CPUs, 8)` git processes started by the library run at once for each user (`docs/spec/SPEC-wuji-questions.md`, section 6).
+**It works with the git you already have.** ccvcslib runs the `git` program installed on the machine and links no
+git library. The repository stays an ordinary git repository, and every other git tool keeps working on it.
 
-### Capabilities
+[![release](https://img.shields.io/github/v/tag/codedaptive/ccvcslib?label=release&color=success)](https://github.com/codedaptive/ccvcslib/tags)
+![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)
+![license](https://img.shields.io/badge/license-MIT-success)
 
-`Vcs` is the union of five capability traits: `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes` and
-`VcsHooks`. Every `Vcs` (so `GitVcs`) is each of them. A caller that needs one capability bounds on it
-(`fn f(vcs: &impl VcsReads)`). Every capability method defaults to `Unavailable`, so a test double implements only
-that trait and only the methods its test calls. Do not import `Vcs` and a capability trait together where you call a
-method on a concrete `GitVcs`: rustc cannot tell which trait's method you mean (E0034).
+## Where the ideas come from
 
-### Deadlines and cancellation
+ccvcslib is a Rust crate, and little in it is new:
 
-`GitVcs::under(CallControl)` gives a call a deadline, a cancel handle, or both. A stopped call answers
-`VcsError::Stopped { stop, locks_left }`: the git it ran is ended with its whole process group (a job object on
-Windows), and every lock it leaves in your repository is named in `locks_left`; the library removes none. A caller
-that matches `VcsError` exhaustively needs an arm for it. The process cap holds for every call (section 6).
+- **Git's own plumbing.** Git has commands and output formats made for programs rather than people: fields
+  separated by NUL bytes, status codes that do not change between versions. The library uses those and nothing
+  else.
+- **Compare-and-swap on refs.** Git can move a ref only if it still holds an expected value. `move_refs` always
+  asks it to.
+- **An interface apart from the system behind it.** The questions say nothing that is particular to git, so another
+  version-control system could answer the same trait. Git is the only one that does.
 
-### Changed in 0.7.1
+## What it takes off your hands
 
-- A URL's user part is masked in a failure's `message` as well as its `args`, git's own words included: each URL
-  from just after `://` to the last `@` before the next `://` or the end, so a password holding an unencoded `/`,
-  `?` or `#` is never partly shown (spec section 25). Before, git's own error text could carry such a password,
-  and so could the line the library prints to stderr when it stops a stuck git; both are masked now. One limit: a
-  password holding `://` is masked only after its last `://`; write it encoded (`%3A%2F%2F`) to keep it whole.
-- Question 63's own reads run with rule 6's settings (`GIT_OPTIONAL_LOCKS=0`, `-c diff.autoRefreshIndex=false`).
-  No signature changes.
+Each of these removes something that goes wrong when a tool runs git by hand.
 
-### Changed in 0.7.0
+- **Parsing git's output.** `changed_between` answers a list of paths, each `Added`, `Changed` or `Deleted`. You
+  match on an enum. You never split a line of `git diff` on tabs.
+- **File names that break parsers.** Paths are read from git separated by NUL bytes, so a space or a line break in
+  a file name is one path, not two.
+- **Guessing what an error meant.** Every question answers with a `Result`, and the error is one of four things:
+  the folder is not in a working copy, git could not be run, git ran and failed (with git's message and exit
+  code), or you stopped the call with a deadline or a cancel handle. You never search error text for "not a git repository".
+- **Names that git reads as options.** A revision or path beginning with `-` could be taken by git as a flag. Such
+  a name either gets "nothing there" without git being run, or is passed so that git can only read it as a name.
+- **A git that hangs.** A read stops after 10 seconds without progress, or 60 seconds in all, and answers
+  `Unavailable`. Git's terminal password prompt is turned off, so nothing waits on a terminal that is not there.
+  Any call, a network one included, can also run under a deadline and a cancel handle you choose
+  (`GitVcs::under(CallControl)`). A call that is stopped ends git with its whole process group and answers
+  `VcsError::Stopped`, which names every lock file the stopped git left in your repository; the library removes none.
+- **The wrong git, or the wrong repository.** The library runs the `git` found on absolute `PATH` entries only, so a
+  program named `git` inside the repository being read is never run. Variables such as `GIT_DIR` that would point
+  git somewhere else are removed before each call.
+- **Two writers overwriting each other.** A ref moves only if it still has the value you expected. If it does not,
+  nothing moves and you are told which ref was stale.
+- **Commit hooks that run when you did not ask.** Staging and committing turn every git hook off. One commit,
+  `commit_with_hooks`, runs the repository's pre-commit and commit-msg hooks, and only those, and commits what the
+  pre-commit hook staged, as git does.
+- **Too many git processes at once.** However many tools and threads ask, at most `min(CPUs, 8)` git processes
+  started by the library run at a time for each user.
 
-- Questions 1 to 30 read what is stored, never what a replace ref or a graft shows (spec section 1, rule 9), as
-  questions 31 on already did; question 51 and question 74's hook runs keep plain git's view. Answers change only in
-  a repository with a `refs/replace/` ref or a graft file: those that read a commit's tree, parents or a blob through
-  HEAD or a given revision (spec section 24).
-- Every read among questions 1 to 30 touches nothing: `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`
-  (spec section 1, rule 6).
-- `VcsFailure` says which git failed and how (spec section 25). It gains `args` (git's arguments as run, a URL's
-  user part masked; empty when no git ran) and `signal` (the signal that ended git; always `None` on Windows). A git
-  ended by a signal the library did not send answers `Failed` as before, now with its signal and no exit status.
-  Breaking: `VcsFailure` is `#[non_exhaustive]`. Build one with `VcsFailure::new(message, exit_status)`, not a
-  struct literal, and a pattern that names its fields ends with `..`.
+## Getting started
 
-### Changed in 0.6.13
+### Install
 
-- Question 57's `git add` (as `files_as_tree` runs it) is never stopped as stuck: like `read-tree` and
-  `write-tree`, it often shows no progress for several seconds on a busy machine while it writes the index. Only the
-  total limit applies to it. Every git the crate runs that writes an index is now bounded this way or runs with no
-  time limit (spec section 1, rule 7; section 23).
+You need Rust 1.89 or later and `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
+writes need git 2.46.0 or later.
 
-### New in 0.6.12
+```sh
+cargo add ccvcslib
+```
 
-- `folder_ignored_folders(dir)` (question 89, on `VcsReads`): the topmost folders under `dir` that `dir`'s own
-  `.gitignore` files keep out, read and matched as `folder_ignored_files` (83) does, with no git and no `.git`
-  needed. A kept-out folder is listed and not entered. A sub-folder holding `.git` (a nested checkout) is judged as a
-  folder and never entered. `.git` and `.jj` are skipped, and a link is never followed or listed. A folder whose files
-  alone are kept out is not listed; question 83 gives those files. Questions 83, `is_ignored` and `ignored_folders`
-  are unchanged (spec section 22). Additive; no signature changed.
+That adds `ccvcslib = "0.7.1"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
-### New in 0.6.11
+```toml
+[dependencies]
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.1" }
+```
 
-- `uncommitted_diff_as_stored(dir)` (question 88, on `VcsReads`): `uncommitted_diff` (21)'s diff, except that
-  `core.fileMode` is not pinned, so the value git uses in `dir` decides, and that it reads objects as stored (spec
-  section 1, rule 9), where question 21 kept git's view through replace refs and grafts. In a repository with
-  `core.fileMode` off, a changed exec bit is no change, as `git add` would store it. Ask it with a submodule's or nested
-  repository's own folder for that repository's diff. Question 21 is unchanged (spec section 21). Additive; no
-  signature changed.
+To remove it, run `cargo remove ccvcslib`.
 
-### New in 0.6.10
+**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each
+tag is cut after the whole test suite and the lint pass on macOS; the suite is not run on Windows or Linux, so tags
+after v0.6.1 were not run there. Up to v0.6.1, each tag also passed the suite on all three systems on GitHub Actions
+([run 47156439335](https://github.com/codedaptive/ccvcslib/actions/runs/47156439335) for v0.6.1). A few tests do not
+run on Windows because Windows cannot hold what they make, such as a file name with a `*` or `\` in it; each says why
+in the test.
 
-- `file_kind_settings(dir)` (question 87, on `VcsReads`): the effective `core.fileMode` and `core.symlinks` for the
-  repository at `dir`, as `FileKindSettings { file_mode, symlinks }`, from every config file git reads (global,
-  system and includes too), with git's defaults when unset (`file_mode` true; `symlinks` true, false on
-  Windows). A submodule's or nested repository's folder answers for that repository; ask `uncommitted_diff` (21) with
-  the same folder for its diff. One bounded `git config` read (spec section 20). New public type:
-  `FileKindSettings`. Additive; no signature changed.
+### First success in five minutes
 
-### Changed in 0.6.9
+Make a project, add the library, and put this in `src/main.rs`. It asks one question: which revision is checked out.
 
-- `move_refs` (52) and `put_on_branch` (53) run their git with no time limit: a silent, slow
-  `reference-transaction` hook is never taken as stuck, so the call no longer kills git mid-transaction and leaves a
-  `.lock` behind. Only the caller's deadline or cancel handle stops them (`GitVcs::under`); a stop names any lock left
-  in `locks_left` (spec section 19). No signature changed.
+```rust
+use ccvcslib::{GitVcs, Vcs, VcsError};
+use std::path::PathBuf;
 
-### New in 0.6.8
+fn main() -> Result<(), VcsError> {
+    let dir = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
+    let head = GitVcs::default().revision(&dir)?;
+    println!("{} is at {}", dir.display(), head.0);
+    Ok(())
+}
+```
 
-- `head_watch_paths(dir)` (question 86, on `VcsReads`): the files to watch so that any move of HEAD changes one of
-  them: HEAD, the loose file of the branch it names (or the nearest folder above it that exists, for an unborn or
-  packed-only branch) and packed-refs; HEAD alone when detached; in a linked worktree, its own HEAD and the common
-  dir's ref files; in a reftable repository, `reftable/tables.list` (its own, plus the common dir's for a linked
-  worktree). It reads files only and runs no git. A changed path does not always mean HEAD moved, and the paths can
-  change: read HEAD again and ask again after any change (spec section 18). Additive; no signature changed.
+```sh
+cargo new first && cd first
+cargo add ccvcslib
+# put the program above in src/main.rs
+cargo run -- /path/to/any/git/repository
+```
 
-### Changed in 0.6.7
+The same program is `examples/first_question.rs` in this repository. In a clone, run it on the clone itself:
 
-- `.github/workflows/release.yml`: a `v*` tag without a qualifier publishes that version to crates.io
-  (`cargo add ccvcslib`); the workflow runs no tests. No code changed.
+```sh
+git clone https://github.com/codedaptive/ccvcslib.git
+cd ccvcslib
+cargo run --example first_question -- .
+```
 
-### Changed in 0.6.6
+It prints the folder and the full 40-character id of the commit checked out there, then exits 0:
 
-- `sparse_off` (85): a call stopped while filling a copy with no index now leaves no index behind, so the repeat
-  finishes writing every file (in 0.6.5 a repeat could answer `Ok` with files still unwritten). Its `rev-parse` and
-  whole-copy check run bounded, as spec section 5 rule 3 says. No signature changed.
+```text
+. is at b71aa34ac00f4278f4dcd94023984e2e1b64b447
+```
 
-### Changed in 0.6.5
+(Your id will differ from this one, which is the commit the library's own tree was at when this was run.)
 
-- A bounded `read-tree`, `update-index` or `write-tree` is never stopped as stuck; only its total
-  limit applies, so a busy machine no longer fails a squash at 10 s. Reads keep the stuck limit (spec section 1,
-  rule 7).
-- New `VcsWorkingCopies` question `sparse_off` (85): makes a working copy whole, as `git sparse-checkout disable`
-  does, keeping local edits, deleted files and untracked files; a copy already whole is unchanged, a copy with no
-  index yet is filled whole, and a call after a stopped run finishes it. No time limit. A call stopped while
-  turning sparse checkout off names `index.lock`, `config.lock` and `config.worktree.lock`; one stopped while filling
-  a copy with no index (through a private index) names none, and the repeat finishes the fill.
-- `fill_working_copy` (65) now leaves the index's stat data fresh, so no tracked file shows as changed to
-  `git status` or `git diff-files` without a refresh.
-- `folder_ignored_files` (83) skips any entry named `.jj`, file or folder, at any depth, whatever the `.gitignore`
-  rules say; that is the one place its answer differs from git's `ls-files -o -i`.
+### When it fails
 
-### Changed in 0.6.4
+Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
+it as `Error: <the error>` and exits 1. The first three below are from real runs of the program above:
 
-- Two new `VcsReads` questions (spec section 16), additive, so no signature changes, and neither runs git:
-  `folder_ignored_files` (question 83), the files under a folder that the folder's own `.gitignore` files keep out,
-  with no `.git` needed and no parent repository's rules, `info/exclude` or `core.excludesFile` applied;
-  `sparse_leaves_out` (84), whether a working copy's sparse patterns leave a path out, answered per path from
-  `info/sparse-checkout` in cone and no-cone mode alike. Both match by git's ignore-pattern rules (gitignore(5)).
-  A type that implements `VcsReads` itself gets them as `Unavailable`.
+| You see | It means | Do this |
+|---|---|---|
+| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry | Install git, or check that `git --version` works in the shell that runs the program. |
+| `Error: NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling. Run it on a folder that holds a repository, or run `git init` there. |
+| `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
 
-### Changed in 0.6.3
+`VcsError::Stopped` is the fourth. You see it only if you gave the call a deadline or a cancel handle
+(`GitVcs::under(CallControl)`) and it ran out or was cancelled. Read the repository's state before you ask again,
+because git may have written before it stopped.
 
-- Four new `VcsReads` questions (spec section 15), additive, so no signature changes: `is_sparse` (question 79),
-  whether a working copy leaves any tracked path out of its working tree, read from the index file with no git run
-  where it can be; `tracks_path` (80), whether the index tracks a path or anything under it as a folder, in one
-  literal pathspec read; `ignore_rule_files_by_role` (81), the ignore-rule files in reading order as
-  `IgnoreRuleFile`s with their roles (`IgnoreRole::WorkingCopyExclude`, `RepositoryExclude`, `ExcludesFile`;
-  `ignore_rule_files` is unchanged), naming the common repository's
-  `info/exclude` that git applies in a linked worktree; `worktree_link` (82), what a working copy's own `.git` entry
-  says (`WorktreeLink::Absent`, `Folder`, `Linked { admin, common }` or `Unknown`), from files only, so it answers
-  for a half-removed worktree where git fails. A type that implements `VcsReads` itself gets them as `Unavailable`. New public types:
-  `IgnoreRuleFile`, `IgnoreRole`, `WorktreeLink`.
+**Git too old.** The library has no error for it, and the reads have no version floor. Only the writes need git 2.46.0.
+Before the first write, ask `system_version` and read `meets_write_floor`:
 
-### Changed in 0.6.2
+```rust
+let version = vcs.system_version(dir)?;
+if !version.meets_write_floor {
+    println!("git {} is older than the writes need", version.found);
+}
+```
 
-- A git call given up on for being stuck or for running past its total limit (spec 1.7) is now stopped the way a
-  stopped call is: a call with a deadline or cancel handle ends git with its whole process group, so no child git
-  started is left running, except that a git started under a hook (it inherits `CCVCSLIB_GIT_SLOT`) has no group of
-  its own, so its own stop ends that git alone, never its parent's group; a call with neither kills git itself, as
-  before. No signature changes.
+### Why try it
 
-### Changed in 0.6.1
+`cargo test` on v0.7.1 runs 432 unit tests and 322 integration tests, 754 in all, and all pass. The integration tests
+run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-10 with git 2.56.0 on macOS,
+`test result: ok. 432 passed` and `test result: ok. 322 passed; 1 ignored`; the ignored one is a helper that the
+process-cap tests start in a child process. Run it yourself and read the same lines.
 
-- `set_index` (question 61), and the private index of `commit_with_hooks` (question 74), no longer run
-  `sparse-checkout reapply`: in a partial copy they mark skip-worktree only the entries outside the cone whose file is
-  absent from disk, and never write or remove a file. A file added outside the cone with `add --sparse` stays on disk.
-  `set_index` works from any folder of the copy. No signature changes.
+### Quick start
 
-### Changed in 0.6.0
+Five questions say where a tool is and what it is looking at:
 
-- Breaking: `push_refs_atomic` (on `Vcs` and `VcsRemotes`) takes a fourth argument, `label: Option<&OperationLabel>`,
-  as `push_refs` does. Pass `None` for the 0.5.0 behaviour; an implementor adds the parameter.
-- `files_as_tree` in a partial (cone) copy: an entry of `base` outside the cone that is absent from disk keeps
-  `base`'s value, a file on disk outside the cone is taken like any other, and the reply is never `Failed` for a path
-  outside the cone (question 57).
+| | Question | What it answers |
+|---|---|---|
+| 1 | `working_copy_root(dir)` | The top of the working copy `dir` is in |
+| 2 | `revision(dir)` | The revision checked out there |
+| 3 | `files(dir)` | The tracked files and the untracked files |
+| 4 | `dirty_paths(dir)` | The paths that differ from the last commit |
+| 5 | `system_version(dir)` | Which git was found, and whether it is new enough for the writes |
 
-### New questions in 0.5.0
+In a program:
 
-- `index_entries(dir)` (question 75): every entry of the index, in index order, with its path, kind, object id and
-  stage. The kind is the mode git recorded in the index, never the mode on disk.
-- `push_refs_atomic(dir, remote, pushes)` (question 69a): question 69's push, all or none (`git push --atomic`).
-  0.6.0 adds 69's optional operation label as a fourth argument (above).
-  When any push is refused, the remote keeps what it held. A remote that cannot push atomically is `Failed`, and
-  nothing is pushed ref by ref.
-- `write_blob(dir, bytes)` (question 76): stores the bytes exactly as given, with no filter or line-ending
-  conversion, and answers the blob's id.
-- `tree_of_entries(dir, entries)` (question 77): writes the tree holding exactly the given entries and answers its
-  id, on a temporary index; the repository's own index is untouched.
-- `commit_signature(dir, commit)` (question 78): the verdict git gives a commit's signature under the repository's
-  own settings, with the signer and key when git prints them. A signature git cannot check is `CannotCheck`, never
-  `Unsigned`.
+```rust
+use ccvcslib::{GitVcs, Vcs, VcsError};
+use std::path::Path;
 
-Also changed: the exclude pathspec is written so Windows git reads it (question 57); a read in a partial clone does
-not fetch from the network on git 2.44 or later (older git may still fetch); `commit_with_hooks` commits what the pre-commit hook staged (question 74).
+fn main() -> Result<(), VcsError> {
+    let vcs = GitVcs::default();
+    let dir = Path::new(".");
 
-## Building and testing
+    let root = vcs.working_copy_root(dir)?;
+    let head = vcs.revision(dir)?;
+    println!("working copy {} at {}", root.display(), head.0);
 
-    cargo test
+    let files = vcs.files(dir)?;
+    println!("{} tracked, {} untracked", files.tracked.len(), files.untracked.len());
+    for path in vcs.dirty_paths(dir)? {
+        println!("changed: {path}");
+    }
 
-The tests that run git make a throwaway repository in a temporary folder and remove it. `tensile.toml` declares the
-same three groups as checks for `ccjin run`; `tao.toml` is the rule file for `cctao check`.
+    let version = vcs.system_version(dir)?;
+    if !version.meets_write_floor {
+        println!("git {} is older than the writes need", version.found);
+    }
+    Ok(())
+}
+```
 
-Each tag is cut after the whole suite and the lint pass on macOS. Windows and Linux are supported by design: no
-Unix-only call without its Windows form. The suite is not run there, so tags after v0.6.1 were not run on Windows or
-Linux. From v0.5.0 to v0.6.1, each tag also passed the suite on macOS, Windows and Linux on GitHub Actions, in the run at its commit:
-v0.6.1 (<https://github.com/codedaptive/ccvcslib/actions/runs/47156439335>),
-v0.6.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47108068721>),
-v0.5.0 (<https://github.com/codedaptive/ccvcslib/actions/runs/47070043380>).
+`GitVcs::default()` makes the thing that answers; it is small and cheap to copy, so make one wherever you need it.
+Every question takes the folder to ask about first, and that folder does not have to be the top of the working
+copy. Ask `system_version` once, before the first write.
 
-The ssh signing tests need `ssh-keygen`; on a system without it they return early.
+The same program is in this repository. Clone it and run the program inside any git working copy:
 
-Some test rows do not run on Windows, each with its reason in the test: file names Windows cannot hold (a `*`, `?`,
-`:` or `\`, a name ending in a space, a newline); the check that a process reads as runnable or waiting, since the
-Windows reading carries CPU time only; and rows that start `sleep` or `true`, which Windows does not have. Windows has
-its own rows instead where its behaviour differs, such as the lock names git
-takes there.
+```bash
+git clone https://github.com/codedaptive/ccvcslib.git
+cd ccvcslib
+cargo run --example quick_start
+```
+
+### git and ccvcslib side by side
+
+| You want to | With git, run and parse | With ccvcslib, ask |
+|---|---|---|
+| Find the top of the working copy | `git rev-parse --show-toplevel` | `working_copy_root` |
+| Know what is checked out | `git rev-parse HEAD` | `revision` |
+| Turn a name a user typed into a revision | `git rev-parse --verify <name>` | `resolve_revision` |
+| List the files | `git ls-files`, then `git ls-files --others --exclude-standard` | `files` |
+| See what is not committed | `git status --porcelain` | `dirty_paths`, `working_copy_changes` |
+| See what changed between two commits | `git diff --name-status <a> <b>` | `changed_between` |
+| Read a file as it was | `git show <rev>:<path>` | `file_at_revision`, `file_bytes_at_revision` |
+| List everything a commit holds | `git ls-tree -r <rev>` | `files_at_revision` |
+| Ask whether a path is ignored | `git check-ignore <path>` | `is_ignored` |
+| Find where two histories meet | `git merge-base <a> <b>` | `merge_base` |
+| Ask whether one commit holds another | `git merge-base --is-ancestor <a> <b>`, and read the exit code | `is_ancestor` |
+| List the commits on a branch since a base | `git rev-list <base>..<tip>` | `commits_between` |
+| Read a commit's author and message | `git cat-file commit <rev>` | `commit_details` |
+| List the worktrees | `git worktree list --porcelain` | `sibling_working_copies` |
+| List branches or tags | `git for-each-ref <prefix>` | `refs_under` |
+| Move a branch, only if nobody else has | `git update-ref <ref> <new> <old>` | `move_refs` |
+| See what a remote has | `git ls-remote <remote>` | `remote_refs` |
+| Fetch and push | `git fetch`, `git push`, and read the refusals | `fetch_ref`, `push_refs` |
+| Make a commit without touching the folder | `git commit-tree`, `git merge-tree` | `commit_tree`, `merge_trees` |
+| Check git is new enough | `git --version`, and compare the numbers | `system_version` |
+
+### Help
+
+Every question is documented where it is declared, in [`src/vcs.rs`](src/vcs.rs): what it takes, what it answers and
+what it refuses. To read the same text as API pages:
+
+```bash
+cargo doc --open
+```
+
+## Features in depth
+
+Each picture below is the output of a program in [`examples/`](examples), run in a small repository with two
+commits.
+
+### Answers you can match on
+
+`what_changed` asks which paths differ between two revisions, who made the later commit, and how long one file was
+at each. Nothing in it reads git's text.
+
+```rust
+for change in vcs.changed_between(dir, &from, &to)? {
+    match change.kind {
+        ChangeKind::Added => println!("  added    {}", change.path),
+        ChangeKind::Changed => println!("  changed  {}", change.path),
+        ChangeKind::Deleted => println!("  deleted  {}", change.path),
+        ChangeKind::Renamed { from } => println!("  renamed  {from} -> {}", change.path),
+    }
+}
+```
+
+<img src="docs/assets/term-what-changed.svg" alt="The what_changed example: one commit's subject and author, five paths marked changed, deleted or added, and the line count of README.md at each revision." width="720">
+
+`changed_between` reports a moved file as a delete and an add, as above. `changes` is the question that follows
+renames.
+
+```bash
+cargo run --example what_changed -- HEAD~1 HEAD
+```
+
+### A plain answer when there is none
+
+`refusals` asks five things that have no ordinary answer: a folder outside any working copy, a revision and a path
+that begin with `-`, a commit id that is too short, and the version of git. Each comes back as a value your code can
+act on. The two names that begin with `-` never reach git as options.
+
+```rust
+match vcs.working_copy_root(&outside) {
+    Err(VcsError::NotAWorkingCopy) => println!("{}: not a working copy", outside.display()),
+    Ok(root) => println!("{}: in the working copy {}", outside.display(), root.display()),
+    Err(other) => return Err(other),
+}
+```
+
+<img src="docs/assets/term-refusals.svg" alt="The refusals example: /tmp is not a working copy, a revision and a path beginning with a dash get no answer, a short commit id is refused as not a revision id, and git 2.56.0 is new enough for the writes." width="720">
+
+```bash
+cargo run --example refusals -- /tmp
+```
+
+### Writes that cannot overwrite someone else's
+
+`guarded_move` makes a ref, saying it must not exist yet. A second writer who believes the same thing is now wrong:
+nothing moves, and the answer names the stale ref. Several refs can move in one call, and then all move or none
+does.
+
+```rust
+let make = [RefMove { name: NAME.to_string(), expected: Expected::MustNotExist, new: Some(head.clone()) }];
+match vcs.move_refs(dir, &make, None)? {
+    MoveRefsOutcome::Moved => println!("moved"),
+    MoveRefsOutcome::Stale { name } => println!("nothing moved, {name} was not as expected"),
+}
+```
+
+<img src="docs/assets/term-guarded-move.svg" alt="The guarded_move example: the first writer's move succeeds, the second writer's does not and is told refs/demo/pointer was not as expected, and the ref is then removed by naming the value it holds." width="809">
+
+```bash
+cargo run --example guarded_move
+```
+
+## The questions
+
+ccvcslib is a library, so it has no commands of its own. Its surface is the methods of `Vcs`. These are the main
+groups; [`src/vcs.rs`](src/vcs.rs) documents every one.
+
+`Vcs` is the union of five smaller traits: `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes` and `VcsHooks`.
+Every `Vcs` (so `GitVcs`) is each of them. Code that needs only one kind of question bounds on that trait
+(`fn f(vcs: &impl VcsReads)`), and a test double implements just that trait: every method defaults to `Unavailable`.
+Where you call a method on a concrete `GitVcs`, import `Vcs` or a capability trait, not both: rustc cannot tell which
+trait's method you mean (E0034).
+
+| Group | Some of the questions |
+|---|---|
+| Where am I | `working_copy_root`, `own_repository`, `shared_store`, `sibling_working_copies`, `checked_out` |
+| Revisions | `revision`, `resolve_revision`, `merge_base`, `is_ancestor`, `commits_between`, `commit_details` |
+| Files | `files`, `files_at_revision`, `file_at_revision`, `file_bytes_at_revision`, `tracked_entries` |
+| Changes | `dirty_paths`, `changed_between`, `changes`, `uncommitted_paths`, `uncommitted_diff`, `added_lines` |
+| Ignore rules | `is_ignored`, `ignored_folders`, `ignore_rule_files` |
+| Refs and remotes | `ref_value`, `refs_under`, `remote_refs`, `move_refs`, `fetch_ref`, `push_refs`, `push_refs_atomic` |
+| Commits and trees | `stage_all`, `commit_index`, `commit_with_hooks`, `commit_tree`, `merge_trees`, `replay_onto` |
+| The index and objects | `index_entries`, `write_blob`, `tree_of_entries`, `commit_signature` |
+| Working copies | `make_working_copy_at`, `set_index`, `move_working_copy`, `choose_paths`, `remove_working_copy` |
+| The system | `system_version`, `can_replay`, `pack_store` |
+
+Things to know before you call them:
+
+- **Check the version before the first write.** Ask `system_version` once and read `meets_write_floor`.
+- **Reads are bounded; long work is not, unless you bound it.** Copies, writes and network calls take as long as
+  they need; give one a deadline with `GitVcs::under(CallControl)` to stop it sooner.
+- **Revisions are full ids.** Most questions take the id a revision has, not a name. `resolve_revision` turns a
+  name into one.
+
+## What ccvcslib is not
+
+- **Not an implementation of git.** It needs the `git` program on the machine and runs it for every answer.
+- **Not a way to run any git command.** No public function runs a git command of the caller's choosing. A
+  question the library does not have is a question to add.
+- **Not a workflow.** It never decides how a team uses version control. Which branch to land on, when to rebase
+  and what may be pushed are the caller's decisions.
+- **Not a sandbox.** Git reads the repository's config and the user's config as usual. See
+  [`SECURITY.md`](SECURITY.md) for what the design guarantees and what it does not.
+
+## How it fits Code Chi
+
+Code Chi is a family of small tools for people and coding agents, each with one job. Each one that needs version
+control asks through this library.
+
+| Tool | Program | Its job |
+|---|---|---|
+| Code Chi Dan | `ccdan` | Turns a repository into a working team of coding agents, and connects the other tools |
+| Code Chi Ting | `ccting` | Reads the code into an index and answers questions about it |
+| [Code Chi Tao](https://github.com/codedaptive/tao) | `cctao` | Checks code against the rules a repository has chosen |
+| [Code Chi Jin](https://github.com/codedaptive/jin) | `ccjin` | Runs a repository's tests and builds and keeps a receipt of each run |
+| [Code Chi Wuji](https://github.com/codedaptive/wuji) | `ccwuji` | Writes the version-control history: folders, saves, joins, landings, the guard |
+| Code Chi Xiu | `ccxiu` | Changes source code by name |
+| **Code Chi VCS library** | `ccvcslib` | **The one Rust library through which Code Chi tools read and write version control** |
+
+You do not need the rest of the family to use ccvcslib. It is an ordinary Rust crate with one dependency.
+
+## Related work
+
+- **[git2](https://github.com/rust-lang/git2-rs)** binds libgit2, an implementation of git in C. It gives a
+  program git's objects, refs and index to work with directly, with no git program on the machine.
+- **[gitoxide](https://github.com/GitoxideLabs/gitoxide)** is an implementation of git in Rust, with the same
+  reach.
+- **Running `git` yourself** with `std::process::Command` is where most tools start.
+
+git2 and gitoxide are git, as a library. ccvcslib is smaller in aim: it runs the git that is installed and offers
+the questions a tool asks, with the parsing, the limits and the safety rules written once and tested against real
+git.
+
+## What is in this repository
+
+| Path | What |
+|---|---|
+| `src/` | The crate: one public symbol per file, its unit tests in a `*_tests.rs` sibling |
+| `tests/` | Integration tests that run real git in temporary repositories |
+| `examples/` | `first_question.rs`, `quick_start.rs`, `what_changed.rs`, `refusals.rs`, `guarded_move.rs`: the programs shown above |
+| `docs/` | [`docs/README.md`](docs/README.md), the documentation index; the third-party licences; this page's pictures |
+| `scripts/check-public.sh` | A release check: no private names, paths or secrets in the tree |
+
+To run the tests:
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+The tests that run git make a throwaway repository in a temporary folder and remove it. The ssh signing tests need
+`ssh-keygen`; on a system without it they return early. On Windows the rows that need what Windows cannot hold (a
+file name with a `*`, `?`, `:` or `\`, a name ending in a space) are left out, each with its reason in the test, and
+Windows has its own rows where its behaviour differs.
+
+## Documentation
+
+- [`docs/README.md`](docs/README.md): where each topic is documented.
+- [`AI_START_HERE.md`](AI_START_HERE.md) and [`llms.txt`](llms.txt): for AI readers.
+- [`CHANGELOG.md`](CHANGELOG.md): what each version brings.
+
+## Security
+
+A tool trusts ccvcslib to run the real git, to pass names and paths to git as data, and to answer about the
+repository it was asked about. [`SECURITY.md`](SECURITY.md) says what the design guarantees, what it does not
+defend against, and how to report a vulnerability privately.
+
+## Contributing
+
+Fresh clone to a passing build:
+
+```sh
+git clone https://github.com/codedaptive/ccvcslib.git
+cd ccvcslib
+cargo build
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+`cargo test` needs `git` on your `PATH` and takes under a minute. To send a change, fork the repository, make your
+change on a branch with its tests, run the three commands above, and open a pull request. For a large change, open an
+issue first. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the house rules.
+
+## License
+
+MIT; see [`LICENSE`](LICENSE).
