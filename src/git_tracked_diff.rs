@@ -64,7 +64,9 @@ pub(crate) fn git_tracked_diff(
         GitReply::Exit { status, stderr, args, signal } => {
             return Err(VcsError::Failed(VcsFailure { args, signal, ..VcsFailure::new(stderr.trim(), status) }))
         }
-        other @ (GitReply::Failed(_) | GitReply::Unavailable) => return Err(reply_error(other)),
+        other @ (GitReply::Failed(_) | GitReply::NotAWorkingCopy | GitReply::Unavailable) => {
+            return Err(reply_error(other))
+        }
     };
     let args = [GIT_READ_CONFIG.as_slice(), pins, &DIFF, &[base.as_str()]].concat();
     reply_bytes(git_run_with_input(dir, &args, policy, env, None, GitLimit::Bounded))

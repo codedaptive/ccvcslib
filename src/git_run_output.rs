@@ -18,8 +18,9 @@ use std::process::{Output, Stdio};
 /// None; otherwise `input` is written to it on a thread of its own and the pipe closed after it, a write error ignored
 /// (git's exit decides the answer). Stdout and stderr are each read on a thread, so a chatty git cannot fill either
 /// pipe and stall while this thread waits for its exit. `limit` sets `git_wait`'s wait. Git's exit status, stdout and
-/// stderr whatever the exit; Unavailable when `git_spawn` answers None (no git, git cannot be spawned, or the call is
-/// stopped before git starts); otherwise `git_run_child`'s error: Failed when git's wait failed and git was stopped,
+/// stderr whatever the exit; `git_spawn`'s error when it answers one (NotAWorkingCopy when `cwd` does not exist or is
+/// not a folder; Unavailable when there is no git, git cannot be spawned, or the call is stopped before git starts);
+/// otherwise `git_run_child`'s error: Failed when git's wait failed and git was stopped,
 /// Unavailable when a pipe cannot be read, the call is stopped while git runs or while the readers are joined, a
 /// bounded wait gives up, or a reader thread fails.
 pub(crate) fn git_run_output<S: AsRef<OsStr>>(
@@ -31,6 +32,6 @@ pub(crate) fn git_run_output<S: AsRef<OsStr>>(
     limit: GitLimit,
 ) -> Result<Output, VcsError> {
     let stdin = if input.is_some() { Stdio::piped() } else { Stdio::null() };
-    let (child, slot) = git_spawn(cwd, args, policy, env, stdin).ok_or(VcsError::Unavailable)?;
+    let (child, slot) = git_spawn(cwd, args, policy, env, stdin)?;
     git_run_child(child, slot, cwd, args, input, limit)
 }

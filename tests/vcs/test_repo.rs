@@ -1,7 +1,7 @@
 //! Test-only fixtures for the integration tests: a temporary directory removed on drop (the crate's own
 //! src/test_temp_dir.rs, included by path) and real git repositories inside it. Real
 //! `git` because the answers under test are defined by what git answers. Several small helpers in one test-only file
-//! on purpose (the charter's line-count clause leaves out test files and test-support fixtures, R-10; test fixtures
+//! on purpose (the charter's line-count clause leaves out test files and test-support fixtures; test fixtures
 //! stay together).
 
 use std::path::{Path, PathBuf};

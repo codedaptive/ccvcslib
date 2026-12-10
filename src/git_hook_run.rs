@@ -26,7 +26,8 @@ const HOOK_RUN_SETS: [(&str, &str); 2] = [("GIT_TERMINAL_PROMPT", "0"), ("GIT_ED
 /// this run holds an in-process place, one place of their own process), so they never wait on it. Under a call with a
 /// deadline or a handle, in a process that inherited no slot token, the run gets a group of its own (`GitGroup`) that
 /// the hook and the hook's own gits stay in, and a stop ends the whole group (`git_stop`). Git's exit status, stdout
-/// and stderr whatever the exit; Unavailable when `git_spawn_sets` answers None; otherwise `git_run_child`'s error
+/// and stderr whatever the exit; `git_spawn_sets`' error when it answers one (NotAWorkingCopy for a `dir` that does not
+/// exist or is not a folder, else Unavailable); otherwise `git_run_child`'s error
 /// (Unavailable among others when the call is stopped, Failed when git's wait failed and git was stopped).
 pub(crate) fn git_hook_run(
     policy: GitEnvPolicy,
@@ -34,7 +35,6 @@ pub(crate) fn git_hook_run(
     args: &[&str],
     env: &[(&str, Option<&str>)],
 ) -> Result<Output, VcsError> {
-    let (child, slot) =
-        git_spawn_sets(dir, args, policy, &HOOK_RUN_SETS, env, Stdio::null()).ok_or(VcsError::Unavailable)?;
+    let (child, slot) = git_spawn_sets(dir, args, policy, &HOOK_RUN_SETS, env, Stdio::null())?;
     git_run_child(child, slot, dir, args, None, GitLimit::Unlimited)
 }

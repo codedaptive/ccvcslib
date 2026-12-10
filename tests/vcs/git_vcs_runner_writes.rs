@@ -9,6 +9,9 @@ use crate::test_repo::{git, init_repo, TempDir};
 #[test]
 fn make_repository_initializes_the_existing_folder() {
     let tmp = TempDir::new("make-repository");
+    for ancestor in tmp.path.ancestors() {
+        assert!(!ancestor.join(".git").exists(), "repository ancestor: {}", ancestor.display());
+    }
     assert_eq!(GitVcs::default().make_repository(&tmp.path), Ok(()));
     assert_eq!(git_out(&tmp.path, &["rev-parse", "--git-dir"]), ".git");
 }

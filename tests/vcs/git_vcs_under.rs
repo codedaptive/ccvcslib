@@ -19,7 +19,13 @@ fn stopped_before_make_repository_runs_nothing() {
     ] {
         let tmp = TempDir::new("under-before");
         let answer = GitVcs::default().under(control).make_repository(&tmp.path);
-        assert!(matches!(answer, Err(VcsError::Stopped { stop, ref locks_left }) if stop == expected && locks_left.is_empty()), "{name}: {answer:?}");
+        assert!(
+            matches!(
+                answer,
+                Err(VcsError::Stopped { stop, ref locks_left }) if stop == expected && locks_left.is_empty()
+            ),
+            "{name}: {answer:?}"
+        );
         assert!(!tmp.join(".git").exists(), "{name}: git initialized a repository");
     }
 }
@@ -40,7 +46,9 @@ const DEADLINES: [Duration; 4] =
 #[cfg(unix)]
 fn wait_for_pid(path: &std::path::Path, until: Instant, mut ended: impl FnMut() -> bool) -> Option<libc::pid_t> {
     loop {
-        if let Some(pid) = std::fs::read_to_string(path).ok().and_then(|text| text.trim().parse().ok()) { return Some(pid); }
+        if let Some(pid) = std::fs::read_to_string(path).ok().and_then(|text| text.trim().parse().ok()) {
+            return Some(pid);
+        }
         if ended() || Instant::now() >= until { return None; }
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -138,7 +146,10 @@ fn deadline_stops_remote_refs() {
         let Ok(answer) = answered.recv_timeout(deadline + GRACE + Duration::from_secs(120)) else {
             panic!("{deadline:?}: remote_refs did not stop at its deadline");
         };
-        assert!(matches!(answer, Err(VcsError::Stopped { stop: Stop::DeadlinePassed, .. })), "{deadline:?}: {answer:?}");
+        assert!(
+            matches!(answer, Err(VcsError::Stopped { stop: Stop::DeadlinePassed, .. })),
+            "{deadline:?}: {answer:?}"
+        );
         if started.exists() { return; }
     }
     panic!("at every deadline the stop came before ls-remote ran the upload-pack");
@@ -159,7 +170,9 @@ fn deadline_stops_commit_child_and_frees_slots() {
         let mut children = Children(vec![spawn_child(&tmp, &repo, "deadline-commit")]);
         let child = &mut children.0[0];
         // The child ends by itself once its deadline stops the call, so this bound only catches a hung child.
-        let pid = wait_for_pid(&pidfile, Instant::now() + Duration::from_secs(120), || child.try_wait().unwrap().is_some());
+        let pid = wait_for_pid(&pidfile, Instant::now() + Duration::from_secs(120), || {
+            child.try_wait().unwrap().is_some()
+        });
         // The call began before its hook wrote the pid, so the stop comes at most `deadline` after the pid was read.
         let stop = Instant::now() + deadline;
         let running = pid.filter(|&pid| alive(pid));

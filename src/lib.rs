@@ -157,6 +157,7 @@ mod try_slot_file;
 mod try_take_place;
 mod git_spawn;
 mod git_spawn_sets;
+mod not_a_folder;
 mod git_run_unlimited;
 mod git_run_with_input;
 mod git_limit;
@@ -789,6 +790,8 @@ mod parse_worktree_list_tests;
 mod read_file_kind_settings_tests;
 #[cfg(test)]
 mod reply_error_tests;
+#[cfg(test)]
+mod not_a_folder_tests;
 #[cfg(test)]
 mod bounded_stop_notice_tests;
 #[cfg(test)]

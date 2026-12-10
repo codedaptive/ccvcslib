@@ -1,8 +1,7 @@
 use crate::{GitVcs, Revision, Vcs, VcsError};
 use std::path::Path;
 
-/// On a folder that does not exist a git run would be Unavailable or another error, so exactly this Failed means
-/// git never ran.
+/// On a folder that does not exist a git run would be NotAWorkingCopy, so exactly this Failed means git never ran.
 #[test]
 fn working_tree_diff_refuses_a_non_id_base_before_git_runs() {
     let absent = Path::new("/nonexistent-vcs-working-tree-diff");

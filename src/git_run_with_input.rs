@@ -1,5 +1,5 @@
-//! `git_run_with_input`: `git_run_output`, a crate run over `git_spawn`, read as a `GitReply`, with per-run variables, input
-//! and limit given.
+//! `git_run_with_input`: `git_run_output`, a crate run over `git_spawn`, read as a `GitReply`, with per-run variables,
+//! input and limit given.
 //!
 //! No sibling unit tests: it runs git, which a unit test may not; its ZITs are `git_run`'s in `src/git_run_tests.rs`
 //! and the readers' over it in `tests/vcs/`.
@@ -16,8 +16,8 @@ use std::path::Path;
 /// `git_run_output` read as a `GitReply`: its stdout on exit 0; on any other exit its exit code, stderr (as lossy
 /// UTF-8), `args` (`masked_args`) and the signal that ended it (`exit_signal`), dropping stdout; Failed with
 /// `git_run_output`'s failure (which names the args, `git_wait`) when git's wait failed (git was stopped and its exit
-/// is unknown), and
-/// Unavailable for any other error. The environment, input and wait are `git_run_output`'s.
+/// is unknown), NotAWorkingCopy when `cwd` does not exist or is not a folder, and Unavailable for any other error.
+/// The environment, input and wait are `git_run_output`'s.
 pub(crate) fn git_run_with_input<S: AsRef<OsStr>>(
     cwd: &Path,
     args: &[S],
@@ -30,9 +30,10 @@ pub(crate) fn git_run_with_input<S: AsRef<OsStr>>(
         Ok(output) => output,
         Err(VcsError::Unavailable) => return GitReply::Unavailable,
         Err(VcsError::Failed(failure)) => return GitReply::Failed(failure),
-        // `git_run_output` answers neither: a stop reaches it as Unavailable, and `GitVcsUnder::run` answers Stopped
-        // from the call scope; NotAWorkingCopy comes only from reading an exit.
-        Err(VcsError::Stopped { .. } | VcsError::NotAWorkingCopy) => return GitReply::Unavailable,
+        Err(VcsError::NotAWorkingCopy) => return GitReply::NotAWorkingCopy,
+        // `git_run_output` never answers Stopped: a stop reaches it as Unavailable, and `GitVcsUnder::run` answers
+        // Stopped from the call scope.
+        Err(VcsError::Stopped { .. }) => return GitReply::Unavailable,
     };
     if output.status.success() {
         return GitReply::Ok(output.stdout);

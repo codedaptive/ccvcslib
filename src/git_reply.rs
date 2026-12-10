@@ -3,7 +3,7 @@
 use super::VcsFailure;
 
 /// The outcome of `git_run_with_input` (and `git_run` over it): git's raw stdout on exit 0, its exit, stderr, args and
-/// signal otherwise, a failure when git ran but its exit is unknown, or no answer at all.
+/// signal otherwise, a failure when git ran but its exit is unknown, no folder to start git in, or no answer at all.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum GitReply {
     /// Exit 0: stdout as git wrote it, untrimmed.
@@ -15,6 +15,8 @@ pub(crate) enum GitReply {
     /// Git ran but the system did not report its exit, so git was stopped (`stop_failed_wait`); the failure carries no
     /// exit status, and the run's args.
     Failed(VcsFailure),
+    /// The folder git would start in does not exist or is not a folder (`not_a_folder`); no git was started.
+    NotAWorkingCopy,
     /// Git could not be started, its output could not be read, the call was stopped (`CallScope`), or (bounded calls
     /// only) `wait_bounded` gave up on it.
     Unavailable,

@@ -2,6 +2,20 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.7.2 — 2026-12-10
+
+**A folder that does not exist answers `NotAWorkingCopy`, and the suite passes on macOS, Linux and Windows.**
+
+What changes:
+
+- A folder that does not exist, or a path that is not a folder, answers `VcsError::NotAWorkingCopy` and starts no
+  git, in every question that runs git in it. Before, it answered `Unavailable`, the same as no git on `PATH`.
+  `release_tags` still answers `Failed` in a folder outside any repository.
+- The whole test suite passes on macOS, on Ubuntu 24.04 (WSL2) and on native Windows; the README names the counts.
+- The README, `AI_START_HERE.md` and `llms.txt` give one path for a newcomer: get it, a first program
+  (`examples/first_question.rs`, whose answers the suite checks), what each error means, the test receipt and how to contribute.
+- No signature changes.
+
 ## 0.7.1 — 2026-12-09
 
 **A URL's password is never shown in a failure's message or in the stop notice.**

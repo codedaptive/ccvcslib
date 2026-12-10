@@ -1,7 +1,8 @@
 # ccvcslib: start here (for AI readers)
 
 One path, the same as in [`README.md`](README.md): get it, first success, what to do when it fails, why try it, how to
-contribute. Every command below was run on v0.7.1.
+contribute. Every command below was run on v0.7.1, and the program's answers are checked on v0.7.2 by the test
+suite.
 
 ## Install
 
@@ -12,21 +13,20 @@ writes need git 2.46.0 or later.
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "0.7.1"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+That adds `ccvcslib = "0.7.2"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.1" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.2" }
 ```
 
 To remove it, run `cargo remove ccvcslib`.
 
-**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each
-tag is cut after the whole test suite and the lint pass on macOS; the suite is not run on Windows or Linux, so tags
-after v0.6.1 were not run there. Up to v0.6.1, each tag also passed the suite on all three systems on GitHub Actions
-([run 47156439335](https://github.com/codedaptive/ccvcslib/actions/runs/47156439335) for v0.6.1). A few tests do not
-run on Windows because Windows cannot hold what they make, such as a file name with a `*` or `\` in it; each says why
-in the test.
+**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form.
+v0.7.2's whole test suite passes on all three: on macOS 27.3 with git 2.56.0 and on Ubuntu 24.04 (WSL2) with git
+2.56.1, 769 tests (432 unit, 337 integration); on native Windows with Git for Windows 2.56.1, 666 tests (393 unit, 273
+integration). Windows runs fewer because some tests make what Windows cannot hold, such as a file name with a `*` or
+`\` in it; each says why in the test. Each tag is cut after the whole suite and the lint pass on macOS.
 
 ## First success in five minutes
 
@@ -70,12 +70,13 @@ It prints the folder and the full 40-character id of the commit checked out ther
 ## When it fails
 
 Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
-it as `Error: <the error>` and exits 1. The first three below are from real runs of the program above:
+it as `Error: <the error>` and exits 1. The first three below are what the program above answers on v0.7.2;
+`tests/vcs/first_question_example.rs` checks the second and third against real git:
 
 | You see | It means | Do this |
 |---|---|---|
-| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry, or the folder you named does not exist | Install git, or check that `git --version` works in the shell that runs the program. Check the folder's spelling. |
-| `Error: NotAWorkingCopy` | The folder exists but is not inside a git working copy | Run it on a folder that holds a repository, or run `git init` there. |
+| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry | Install git, or check that `git --version` works in the shell that runs the program. |
+| `Error: NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling. Run it on a folder that holds a repository, or run `git init` there. |
 | `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
 
 `VcsError::Stopped` is the fourth. You see it only if you gave the call a deadline or a cancel handle
@@ -94,10 +95,12 @@ if !version.meets_write_floor {
 
 ## Why try it
 
-`cargo test` on v0.7.1 runs 432 unit tests and 322 integration tests, 754 in all, and all pass. The integration tests
+`cargo test` on v0.7.2 runs 432 unit tests and 337 integration tests, 769 in all, and all pass. The integration tests
 run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-10 with git 2.56.0 on macOS,
-`test result: ok. 432 passed` and `test result: ok. 322 passed; 1 ignored`; the ignored one is a helper that the
-process-cap tests start in a child process. Run it yourself and read the same lines.
+`test result: ok. 432 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
+`test result: ok. 336 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
+process. The same 769 pass on Ubuntu, and 666 on native Windows (see Platforms). Run it yourself and read the same
+lines.
 
 ## Contributing
 

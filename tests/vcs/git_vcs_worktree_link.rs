@@ -9,7 +9,9 @@ fn worktree_link_answers_own_entry() {
     let repo = init_repo(&tmp.join("repo"));
     let linked = tmp.join("linked");
     add_worktree(&repo, &linked);
-    let common = repo.join(".git").canonicalize().unwrap();
+    // Not canonicalized: the answer is git's text joined to `dir` (spec question 82), and on Windows canonicalize
+    // adds a `\\?\` the answer never has; `TempDir` is already canonical.
+    let common = repo.join(".git");
     let admin = common.join("worktrees/linked");
     let absent = tmp.join("absent");
     std::fs::create_dir(&absent).unwrap();

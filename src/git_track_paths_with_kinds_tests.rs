@@ -4,7 +4,7 @@ use std::path::Path;
 /// Paths with their kinds, and the Failed message expected (None for Ok).
 type Row<'a> = (&'a [(&'a str, RevisionEntryKind)], Option<&'a str>);
 
-/// On a folder that does not exist a git run would be Unavailable, so Ok or Failed here means git never ran.
+/// On a folder that does not exist a git run would be NotAWorkingCopy, so Ok or Failed here means git never ran.
 #[test]
 fn track_paths_with_kinds_answers_before_git_runs() {
     use RevisionEntryKind::{ExecutableFile, File, Folder, Link};

@@ -12,9 +12,9 @@ use super::{GitEnvPolicy, VcsError};
 use std::path::Path;
 
 /// `git -c core.hooksPath=<an empty path> init -q` run in `dir`, which must exist. No hook runs (`GIT_NO_HOOKS`), a
-/// global reference-transaction hook included. A git failure is Failed with git's words; git that cannot start
-/// (or a `dir` it cannot run in) is Unavailable. A write, so it runs with no time limit (`git_run_unlimited`).
-/// Answers what callers ask git when they make the repository of a sealed copy and of a nested
+/// global reference-transaction hook included. A git failure is Failed with git's words; a `dir` that does not exist
+/// or is not a folder is NotAWorkingCopy; git that cannot start is Unavailable. A write, so it runs with no time limit
+/// (`git_run_unlimited`). Answers what callers ask git when they make the repository of a sealed copy and of a nested
 /// repository's copy.
 /// Lock paths: for an armed call on a `dir` that is already a repository (it holds `.git`), whose config init
 /// rewrites, the config's (`git_run_lock_paths`), named by `locks_left_after`; otherwise none and no more git. A

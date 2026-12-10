@@ -6,7 +6,7 @@ use std::path::Path;
 
 #[test]
 fn git_files_as_tree_refuses_before_any_run() {
-    // A folder that does not exist: a git run there would answer Unavailable, not these.
+    // A folder that does not exist: a git run there would answer NotAWorkingCopy, not these.
     let dir = Path::new("/nonexistent/ccvcslib");
     let id = Revision("1".repeat(40));
     let short = Revision("abc1234".into());

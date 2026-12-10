@@ -62,8 +62,15 @@ fn a_failed_reply_preserves_the_failure_without_an_exit_code() {
 }
 
 #[test]
-fn unit_a_unavailable_is_preserved() {
-    assert_eq!(reply_error(GitReply::Unavailable), VcsError::Unavailable);
+fn unit_a_unavailable_and_not_a_working_copy_are_preserved() {
+    let rows = [
+        (GitReply::Unavailable, VcsError::Unavailable),
+        (GitReply::NotAWorkingCopy, VcsError::NotAWorkingCopy),
+    ];
+    for (reply, expected) in rows {
+        let row = format!("{reply:?} -> {expected:?}");
+        assert_eq!(reply_error(reply), expected, "{row}");
+    }
 }
 
 #[test]

@@ -78,12 +78,6 @@ fn git_run_output_keeps_stdout_on_a_failed_exit() {
     assert!(stdout.contains("changed.txt"), "{stdout}");
 }
 
-#[test]
-fn a_missing_working_directory_is_unavailable() {
-    let tmp = TempDir::new("grun-nodir");
-    assert_eq!(git_run(&tmp.join("absent"), &["--version"], GitEnvPolicy::Lifecycle), GitReply::Unavailable);
-}
-
 /// Set by `inherited_git_variables_are_removed_in_a_child_process` for the child it spawns: the repository the
 /// child asks git about.
 const CHILD_REPO: &str = "CCVCSLIB_GIT_RUN_CHILD_REPO";
