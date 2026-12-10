@@ -21,7 +21,7 @@ fn ssh_keygen_on_path() -> bool {
 }
 
 fn generate_key(path: &Path, comment: &str) {
-    // No stdin: a prompt fails the assertion below instead of waiting.
+    // Stdin is closed: status() would otherwise inherit the stdin of the test, so ssh-keygen cannot wait on it.
     let status = Command::new("ssh-keygen")
         .args(["-q", "-t", "ed25519", "-N", "", "-C", comment, "-f"])
         .arg(path).stdin(Stdio::null()).status().unwrap();

@@ -78,6 +78,9 @@ fn child_without_git_answers_unavailable() {
     }
     let tmp = TempDir::new("missing-folder-no-git");
     assert_eq!(GitVcs::default().working_copy_root(&tmp.path), Err(VcsError::Unavailable));
+    let missing = tmp.join("missing");
+    assert_eq!(GitVcs::default().working_copy_root(&missing), Err(VcsError::NotAWorkingCopy));
+    assert!(!missing.exists(), "path was created: {}", missing.display());
 }
 
 #[test]
