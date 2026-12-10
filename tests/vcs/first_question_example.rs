@@ -1,6 +1,8 @@
-//! The published example's revision call and the README's errors table, checked against real git.
+//! `GitVcs::revision` against real git: a full id for a commit, NotAWorkingCopy outside a working copy or for a
+//! missing folder, and Failed 128 in a repository with no commit.
 
 use ccvcslib::{GitVcs, Vcs, VcsError, VcsFailure};
+use crate::git_fixture::git_out;
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[test]
@@ -8,7 +10,8 @@ fn revision_in_a_repository_with_a_commit_is_a_full_id() {
     let tmp = TempDir::new("first-question-commit");
     let dir = init_repo(&tmp.join("repo"));
     let rev = GitVcs::default().revision(&dir).expect("revision");
-    assert!(rev.0.len() == 40 && rev.0.chars().all(|c| c.is_ascii_hexdigit()), "{rev:?}");
+    assert!(rev.0.len() == 40 && rev.0.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)), "{rev:?}");
+    assert_eq!(rev.0, git_out(&dir, &["rev-parse", "HEAD"]));
 }
 
 #[test]

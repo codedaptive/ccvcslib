@@ -8,7 +8,7 @@
 //! files and folder ignored folders, worktree links, HEAD watch paths, file kind settings and stored-mode diffs are covered.
 //! Stored history, untouched indexes and the git 2.46.0 floor are exercised with real repositories.
 //! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
-//! The published example's call and the README's errors table run in first_question_example.
+//! `revision`'s answers in and outside a working copy and for a missing folder run in first_question_example.
 //! Missing paths and paths that are not folders are covered in git_vcs_missing_folder.
 
 mod first_question_example;

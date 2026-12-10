@@ -1,5 +1,5 @@
-//! `GitVcs::release_tags` against a local bare remote (no network): the listing of `origin`'s tags, the failure
-//! when there is no `origin`, and `git_run` draining a git that writes far more stderr than a pipe holds.
+//! `GitVcs::release_tags` against a local bare remote (no network), a missing folder and outside a repository:
+//! tag listings and failures, and `git_run` draining a git that writes far more stderr than a pipe holds.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -41,6 +41,28 @@ fn release_tags_without_an_origin_is_failed_with_gits_status_and_first_line() {
     let Err(VcsError::Failed(failure)) = result else { panic!("not git's failure: {result:?}") };
     assert_eq!(failure.message, "128: fatal: 'origin' does not appear to be a git repository");
     assert_eq!(failure.exit_status, Some(128));
+}
+
+#[test]
+fn release_tags_of_a_missing_folder_is_not_a_working_copy() {
+    let tmp = TempDir::new("vcs-tags-missing");
+    let dir = tmp.join("missing");
+    assert!(!dir.exists());
+    assert_eq!(GitVcs::default().release_tags(&dir), Err(VcsError::NotAWorkingCopy));
+    assert!(!dir.exists());
+}
+
+#[test]
+fn release_tags_outside_a_repository_is_gits_remote_failure() {
+    let tmp = TempDir::new("vcs-tags-outside");
+    let dir = &tmp.path;
+    for ancestor in dir.ancestors() {
+        assert!(!ancestor.join(".git").exists(), "repository ancestor: {}", ancestor.display());
+    }
+    let result = GitVcs::default().release_tags(dir);
+    let Err(VcsError::Failed(failure)) = result else { panic!("not git's failure: {result:?}") };
+    assert_eq!(failure.exit_status, Some(128));
+    assert_eq!(failure.message, "128: fatal: 'origin' does not appear to be a git repository");
 }
 
 #[test]

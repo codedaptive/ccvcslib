@@ -21,8 +21,15 @@ fn successful_output_decodes_invalid_utf8_lossily() {
 }
 
 #[test]
-fn unavailable_reply_is_unavailable() {
-    assert_eq!(release_tags_reply(GitReply::Unavailable), Err(VcsError::Unavailable));
+fn unavailable_and_not_a_working_copy_are_reply_errors() {
+    let rows = [
+        (GitReply::Unavailable, VcsError::Unavailable),
+        (GitReply::NotAWorkingCopy, VcsError::NotAWorkingCopy),
+    ];
+    for (reply, expected) in rows {
+        let row = format!("{reply:?} -> {expected:?}");
+        assert_eq!(release_tags_reply(reply), Err(expected), "{row}");
+    }
 }
 
 #[test]

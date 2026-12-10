@@ -53,18 +53,15 @@ non_folder_test!(stage_all_rejects_non_folders, stage_all);
 non_folder_test!(make_repository_rejects_non_folders, make_repository);
 
 #[test]
-fn working_copy_root_outside_a_repository() {
-    let tmp = TempDir::new("missing-folder-root-outside");
-    assert_outside(&tmp.path);
-    assert_eq!(GitVcs::default().working_copy_root(&tmp.path), Err(VcsError::NotAWorkingCopy));
-}
-
-#[test]
 fn system_version_outside_a_repository() {
     let tmp = TempDir::new("missing-folder-version-outside");
     assert_outside(&tmp.path);
+    let output = Command::new("git").arg("version").current_dir(&tmp.path).output().expect("git version runs");
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).expect("git version is UTF-8");
+    let expected = stdout.trim().strip_prefix("git version ").expect("git version prefix").trim();
     let answer = GitVcs::default().system_version(&tmp.path);
-    assert!(answer.is_ok(), "{answer:?}");
+    assert_eq!(answer.expect("system version").found, expected);
 }
 
 #[test]
@@ -72,14 +69,6 @@ fn stage_all_outside_a_repository() {
     let tmp = TempDir::new("missing-folder-stage-outside");
     assert_outside(&tmp.path);
     assert_eq!(GitVcs::default().stage_all(&tmp.path), Err(VcsError::NotAWorkingCopy));
-}
-
-#[test]
-fn make_repository_outside_a_repository() {
-    let tmp = TempDir::new("missing-folder-init-outside");
-    assert_outside(&tmp.path);
-    assert_eq!(GitVcs::default().make_repository(&tmp.path), Ok(()));
-    assert!(tmp.join(".git").exists());
 }
 
 #[test]

@@ -44,7 +44,7 @@ fn folder_ignored_files_matches_git() {
         ("inside-starstar", &[(".gitignore", "a/**/x\n"), ("a/x", ""), ("a/b/c/x", "")], &["a/b/c/x", "a/x"]),
         ("reinclude", &[(".gitignore", "*.log\n!keep.log\n"), ("drop.log", ""), ("keep.log", "")], &["drop.log"]),
         ("excluded-parent", &[(".gitignore", "out/\n!out/keep\n"), ("out/keep", ""), ("out/drop", "")], &["out/drop", "out/keep"]),
-        ("escaped", &[(".gitignore", "\\#name\nspace\\ \n"), ("#name", ""), ("space ", ""), ("space", "")], &["#name", "space "]),
+        ("escaped", &[(".gitignore", "\\#name\n"), ("#name", ""), ("name", "")], &["#name"]),
         ("nested-rules", &[(".gitignore", "*.log\n"), ("sub/.gitignore", "!keep.log\n"), ("sub/keep.log", ""), ("sub/drop.log", "")], &["sub/drop.log"]),
         ("jj", &[(".gitignore", "*.tmp\n"), ("x.tmp", ""), (".jj/.gitignore", "/*.tmp\n"), (".jj/state", ""), (".jj/deep/file", ""), (".jj/y.tmp", "")], &["x.tmp"]),
         ("jj-file", &[(".gitignore", "*\n"), (".jj", ""), ("a", "")], &[".gitignore", "a"]),
@@ -55,7 +55,12 @@ fn folder_ignored_files_matches_git() {
         ("outer-rules", &[(".gitignore", "*.tmp\n"), ("inside.tmp", ""), ("outer-only.log", "")], &["inside.tmp"]),
         ("tracked", &[(".gitignore", "*.tmp\n"), ("tracked.tmp", "")], &["tracked.tmp"]),
     ];
-    for (label, files, expected) in cases {
+    // Unix only (spec section 13): Windows drops a file name's trailing space, so "space " cannot exist there.
+    #[cfg(unix)]
+    let unix_only: &[Case] = &[("escaped-space", &[(".gitignore", "space\\ \n"), ("space ", ""), ("space", "")], &["space "])];
+    #[cfg(not(unix))]
+    let unix_only: &[Case] = &[];
+    for (label, files, expected) in cases.iter().chain(unix_only) {
         let parent = tmp.join(label);
         std::fs::create_dir(&parent).unwrap();
         let dir = if *label == "outer-rules" {

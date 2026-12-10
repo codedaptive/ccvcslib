@@ -13,7 +13,9 @@ fn ignore_rule_files_by_role_answers_in_reading_order() {
     git(&repo, &["config", "core.excludesFile", excludes.to_str().unwrap()]);
     let linked = tmp.join("linked");
     add_worktree(&repo, &linked);
-    let common = repo.join(".git").canonicalize().unwrap();
+    // Not canonicalized: the paths are git's text joined to `dir` (spec question 81), and on Windows canonicalize adds
+    // a `\\?\` the answer never has; `TempDir` is already canonical.
+    let common = repo.join(".git");
     let admin = common.join("worktrees/linked");
     let repository_exclude = common.join("info/exclude");
     std::fs::write(&repository_exclude, "common-ignored\n").unwrap();

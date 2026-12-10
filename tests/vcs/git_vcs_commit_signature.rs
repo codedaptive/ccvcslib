@@ -12,10 +12,19 @@ use crate::test_repo::{git, init_repo, TempDir};
 #[derive(Clone, Copy)]
 enum Case { Unsigned, Unknown, AnnotatedTag, SignedTag, Tree, Allowed, NoSigners, NotAllowed, Tampered }
 
+/// Whether a `PATH` entry holds `ssh-keygen` (`ssh-keygen.exe` on Windows). Looked up rather than run: Windows
+/// OpenSSH's `ssh-keygen` does not exit on a usage probe such as `-?`.
+fn ssh_keygen_on_path() -> bool {
+    let name = if cfg!(windows) { "ssh-keygen.exe" } else { "ssh-keygen" };
+    std::env::var_os("PATH")
+        .is_some_and(|paths| std::env::split_paths(&paths).any(|entry| entry.join(name).is_file()))
+}
+
 fn generate_key(path: &Path, comment: &str) {
+    // No stdin: a prompt fails the assertion below instead of waiting.
     let status = Command::new("ssh-keygen")
         .args(["-q", "-t", "ed25519", "-N", "", "-C", comment, "-f"])
-        .arg(path).status().unwrap();
+        .arg(path).stdin(Stdio::null()).status().unwrap();
     assert!(status.success(), "ssh-keygen failed");
 }
 
@@ -46,10 +55,7 @@ fn signature_case(case: Case) {
     }
 
     // SSH signing cannot hold on systems without ssh-keygen (spec section 13).
-    if let Err(error) = Command::new("ssh-keygen").arg("-?").output() {
-        if error.kind() == std::io::ErrorKind::NotFound { return; }
-        panic!("ssh-keygen could not be started: {error}");
-    }
+    if !ssh_keygen_on_path() { return; }
     let key = tmp.join("signing-key");
     let public = tmp.join("signing-key.pub");
     generate_key(&key, "signing");
