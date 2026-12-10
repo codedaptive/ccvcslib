@@ -1225,7 +1225,8 @@ when it printed every record before the signal: a killed push is not known to be
   between the two when the message is not empty.
   `message` is masked by the same rule as `args`: each URL in it, git's own words included, has its user part
   replaced by `***`, since git (RFC 3986) ends the user part at the first `/`, `?` or `#` and so prints the rest of
-  such a password in its errors. No secret reaches a failure in any field.
+  such a password in its errors. No secret reaches a failure in any field, except as the one limit above allows
+  (a password holding `://`).
 - **Paths in args.** The args hold the repository's paths, ref names, commit messages and pathspecs as given. They
   are a caller's data, given back to the caller. They are never sent anywhere by the crate; whether they are logged is
   the caller's decision.
