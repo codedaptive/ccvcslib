@@ -237,12 +237,28 @@ mod writer_limits {
             assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
             String::from_utf8(output.stdout).unwrap().trim().to_owned()
         };
-        git(&["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "base"]);
+        git(&[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "base",
+        ]);
         let base = Revision(git(&["rev-parse", "HEAD"]));
         let tree = Revision(git(&["rev-parse", "HEAD^{tree}"]));
         let fifo = dir.join(".git/hold-config");
         assert!(Command::new("mkfifo").arg(&fifo).status().unwrap().success());
-        writeln!(OpenOptions::new().append(true).open(dir.join(".git/config")).unwrap(), "\n[include]\n\tpath = hold-config").unwrap();
+        writeln!(
+            OpenOptions::new().append(true).open(dir.join(".git/config")).unwrap(),
+            "\n[include]\n\tpath = hold-config"
+        )
+        .unwrap();
 
         let (stop, receiver) = mpsc::channel();
         let opened = Arc::new(AtomicBool::new(false));
@@ -285,29 +301,61 @@ mod writer_limits {
             let dir = TempDir::new("files-as-tree-writer-limit");
             stop_test_repo(&dir.path);
             let git = |args: &[&str]| {
-                let output = Command::new("git").args(args).current_dir(&dir.path).stdin(Stdio::null()).output().unwrap_or_else(|e| panic!("{name}: {e:?}"));
+                let output = Command::new("git")
+                    .args(args)
+                    .current_dir(&dir.path)
+                    .stdin(Stdio::null())
+                    .output()
+                    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
                 assert!(output.status.success(), "{name}: git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
                 String::from_utf8(output.stdout).unwrap_or_else(|e| panic!("{name}: {e:?}")).trim().to_owned()
             };
-            git(&["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "base"]);
+            git(&[
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "base",
+            ]);
             let base = Revision(git(&["rev-parse", "HEAD"]));
             let record = dir.join(".git/filter-index");
-            let quoted = record.to_str().unwrap_or_else(|| panic!("{name}: record path is not UTF-8")).replace('\'', "'\\''");
-            git(&["config", "filter.hold.clean", &format!("printf '%s' \"$GIT_INDEX_FILE\" > '{quoted}'; sleep {sleep}; cat")]);
-            std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n").unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let quoted = record
+                .to_str()
+                .unwrap_or_else(|| panic!("{name}: record path is not UTF-8"))
+                .replace('\'', "'\\''");
+            git(&[
+                "config",
+                "filter.hold.clean",
+                &format!("printf '%s' \"$GIT_INDEX_FILE\" > '{quoted}'; sleep {sleep}; cat"),
+            ]);
+            std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n")
+                .unwrap_or_else(|e| panic!("{name}: {e:?}"));
             std::fs::write(dir.join("a.txt"), "known content\n").unwrap_or_else(|e| panic!("{name}: {e:?}"));
 
             let _reset = ResetBounds;
             SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(cap)))));
             let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
-            let index = std::fs::read_to_string(&record).unwrap_or_else(|_| panic!("{name}: filter did not record the index"));
+            let index = std::fs::read_to_string(&record)
+                .unwrap_or_else(|_| panic!("{name}: filter did not record the index"));
             if completes {
                 let tree = result.unwrap_or_else(|error| panic!("{name}: expected tree, got {error:?}"));
                 assert_eq!(git(&["ls-tree", "-r", "--name-only", &tree.0]), ".gitattributes\na.txt", "{name}");
-                assert_eq!(git(&["rev-parse", &format!("{}:a.txt", tree.0)]), git(&["hash-object", "--no-filters", "a.txt"]), "{name}");
+                assert_eq!(
+                    git(&["rev-parse", &format!("{}:a.txt", tree.0)]),
+                    git(&["hash-object", "--no-filters", "a.txt"]),
+                    "{name}"
+                );
             } else {
                 assert_eq!(result, Err(VcsError::Unavailable), "{name}");
-                let folder = std::path::Path::new(&index).parent().unwrap_or_else(|| panic!("{name}: recorded index path has no parent folder"));
+                let folder = std::path::Path::new(&index)
+                    .parent()
+                    .unwrap_or_else(|| panic!("{name}: recorded index path has no parent folder"));
                 assert!(!folder.exists(), "{name}: private index folder (and any .lock in it) remains");
             }
         }
@@ -318,7 +366,14 @@ mod writer_limits {
         let (dir, _, _, feeder) = blocked_repo();
         let _reset = ResetBounds;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
-        let result = git_run_with_input(&dir.path, &["rev-parse", "HEAD"], GitEnvPolicy::Lifecycle, &[], None, GitLimit::Bounded);
+        let result = git_run_with_input(
+            &dir.path,
+            &["rev-parse", "HEAD"],
+            GitEnvPolicy::Lifecycle,
+            &[],
+            None,
+            GitLimit::Bounded,
+        );
         assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
         assert_eq!(result, GitReply::Unavailable);
     }
