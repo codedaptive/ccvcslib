@@ -17,6 +17,8 @@ refs) or make low-level changes, and should not carry its own git command lines 
 
 ## Documentation
 
+- Start here (get it, first success, errors, why, contributing): AI_START_HERE.md
+- First program: examples/first_question.rs (`cargo run --example first_question -- <folder>`)
 - Human documentation index: docs/README.md
 - Quick start program: examples/quick_start.rs
 - Security policy: SECURITY.md

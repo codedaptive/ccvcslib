@@ -6,7 +6,7 @@
 
 ### Ask git a question from Rust and get a value back, not text to parse.
 
-[Install](#install) · [Quick start](#quick-start) · [git and ccvcslib side by side](#git-and-ccvcslib-side-by-side) ·
+[Install](#install) · [First success](#first-success-in-five-minutes) · [When it fails](#when-it-fails) · [Quick start](#quick-start) · [git and ccvcslib side by side](#git-and-ccvcslib-side-by-side) ·
 [Features](#features-in-depth) · [The questions](#the-questions) · [Documentation](#documentation) ·
 [Contributing](#contributing)
 
@@ -76,20 +76,21 @@ Each of these removes something that goes wrong when a tool runs git by hand.
 
 ### Install
 
-You need Rust 1.89 or later, and `git` on an absolute `PATH` entry. The writes need git 2.46.0 or later.
-
-Add it from crates.io:
+You need Rust 1.89 or later and `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
+writes need git 2.46.0 or later.
 
 ```sh
 cargo add ccvcslib
 ```
 
-Or pin a tag in your `Cargo.toml`. A tagged version never changes.
+That adds `ccvcslib = "0.7.1"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
 ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.1" }
 ```
+
+To remove it, run `cargo remove ccvcslib`.
 
 **Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form. Each
 tag is cut after the whole test suite and the lint pass on macOS; the suite is not run on Windows or Linux, so tags
@@ -97,6 +98,77 @@ after v0.6.1 were not run there. Up to v0.6.1, each tag also passed the suite on
 ([run 47156439335](https://github.com/codedaptive/ccvcslib/actions/runs/47156439335) for v0.6.1). A few tests do not
 run on Windows because Windows cannot hold what they make, such as a file name with a `*` or `\` in it; each says why
 in the test.
+
+### First success in five minutes
+
+Make a project, add the library, and put this in `src/main.rs`. It asks one question: which revision is checked out.
+
+```rust
+use ccvcslib::{GitVcs, Vcs, VcsError};
+use std::path::PathBuf;
+
+fn main() -> Result<(), VcsError> {
+    let dir = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".into()));
+    let head = GitVcs::default().revision(&dir)?;
+    println!("{} is at {}", dir.display(), head.0);
+    Ok(())
+}
+```
+
+```sh
+cargo new first && cd first
+cargo add ccvcslib
+# put the program above in src/main.rs
+cargo run -- /path/to/any/git/repository
+```
+
+The same program is `examples/first_question.rs` in this repository. In a clone, run it on the clone itself:
+
+```sh
+git clone https://github.com/codedaptive/ccvcslib.git
+cd ccvcslib
+cargo run --example first_question -- .
+```
+
+It prints the folder and the full 40-character id of the commit checked out there, then exits 0:
+
+```text
+. is at b71aa34ac00f4278f4dcd94023984e2e1b64b447
+```
+
+(Your id will differ from this one, which is the commit the library's own tree was at when this was run.)
+
+### When it fails
+
+Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
+it as `Error: <the error>` and exits 1. The first three below are from real runs of the program above:
+
+| You see | It means | Do this |
+|---|---|---|
+| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry, or the folder you named does not exist | Install git, or check that `git --version` works in the shell that runs the program. Check the folder's spelling. |
+| `Error: NotAWorkingCopy` | The folder exists but is not inside a git working copy | Run it on a folder that holds a repository, or run `git init` there. |
+| `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
+
+`VcsError::Stopped` is the fourth. You see it only if you gave the call a deadline or a cancel handle
+(`GitVcs::under(CallControl)`) and it ran out or was cancelled. Read the repository's state before you ask again,
+because git may have written before it stopped.
+
+**Git too old.** The library has no error for it, and the reads have no version floor. Only the writes need git 2.46.0.
+Before the first write, ask `system_version` and read `meets_write_floor`:
+
+```rust
+let version = vcs.system_version(dir)?;
+if !version.meets_write_floor {
+    println!("git {} is older than the writes need", version.found);
+}
+```
+
+### Why try it
+
+`cargo test` on v0.7.1 runs 432 unit tests and 322 integration tests, 754 in all, and all pass. The integration tests
+run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-10 with git 2.56.0 on macOS,
+`test result: ok. 432 passed` and `test result: ok. 322 passed; 1 ignored`; the ignored one is a helper that the
+process-cap tests start in a child process. Run it yourself and read the same lines.
 
 ### Quick start
 
@@ -331,7 +403,7 @@ git.
 |---|---|
 | `src/` | The crate: one public symbol per file, its unit tests in a `*_tests.rs` sibling |
 | `tests/` | Integration tests that run real git in temporary repositories |
-| `examples/` | `quick_start.rs`, `what_changed.rs`, `refusals.rs`, `guarded_move.rs`: the programs shown above |
+| `examples/` | `first_question.rs`, `quick_start.rs`, `what_changed.rs`, `refusals.rs`, `guarded_move.rs`: the programs shown above |
 | `docs/` | [`docs/README.md`](docs/README.md), the documentation index; the third-party licences; this page's pictures |
 | `scripts/check-public.sh` | A release check: no private names, paths or secrets in the tree |
 
@@ -350,7 +422,7 @@ Windows has its own rows where its behaviour differs.
 ## Documentation
 
 - [`docs/README.md`](docs/README.md): where each topic is documented.
-- [`llms.txt`](llms.txt): for AI readers.
+- [`AI_START_HERE.md`](AI_START_HERE.md) and [`llms.txt`](llms.txt): for AI readers.
 - [`CHANGELOG.md`](CHANGELOG.md): what each version brings.
 
 ## Security
@@ -361,7 +433,19 @@ defend against, and how to report a vulnerability privately.
 
 ## Contributing
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to file an issue or send a pull request.
+Fresh clone to a passing build:
+
+```sh
+git clone https://github.com/codedaptive/ccvcslib.git
+cd ccvcslib
+cargo build
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+`cargo test` needs `git` on your `PATH` and takes under a minute. To send a change, fork the repository, make your
+change on a branch with its tests, run the three commands above, and open a pull request. For a large change, open an
+issue first. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the house rules.
 
 ## License
 
