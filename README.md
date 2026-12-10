@@ -141,7 +141,7 @@ It prints the folder and the full 40-character id of the commit checked out ther
 
 Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
 it as `Error: <the error>` and exits 1. The first three below are what the program above answers on v0.7.2;
-`tests/vcs/first_question_example.rs` checks each one against real git:
+`tests/vcs/first_question_example.rs` checks the second and third against real git:
 
 | You see | It means | Do this |
 |---|---|---|
