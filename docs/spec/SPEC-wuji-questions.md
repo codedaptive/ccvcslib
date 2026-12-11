@@ -30,6 +30,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 15 | v0.6.13 (Bob 2026-12-09, creator #1433, for Orc-Wuji): every git that writes an index is never taken as stuck (rule 7) (23) | this file |
 | 16 | v0.7.0 (Bob 2026-12-09, creator #1470): rules 6 and 9 cover questions 1 to 30; the git 2.46.0 floor checked by a run (24); a failure names git's args and the signal that ended it (25, creator #1478) | this file |
 | 17 | v0.7.2 (Bob 2026-12-10, creator #1648, milestone 17): a `dir` that does not exist answers `NotAWorkingCopy`, not `Unavailable` (26) | this file |
+| 18 | v0.7.3 (Bob 2026-12-11, creator #13922, for Wuji 0.9.5): commits signed as git's configuration says (90, 91) (27); a configuration key's value with its scope and file (92) (28); a git that cannot be started answers `Failed` with the cause, after two more tries (29, creator #1874) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -86,7 +87,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    that writes an index, wherever it runs (a private index included, as questions 57, 59 and 74 use), runs either so
    or with no time limit, never plain bounded. By name: `read-tree`, `update-index`, `write-tree`, and (v0.6.13)
    `add`, `commit`, `checkout-index`, `restore`, `checkout` and `sparse-checkout set` and `add`. A git the crate comes
-   to run that writes an index follows this rule without a new entry. A write of a working copy that runs with no
+   to run that writes an index follows this rule without a new entry. So does (v0.7.3) the signing `commit-tree` of
+   questions 90 and 91 (section 27): its signer may wait on an agent, a pinentry or a key's touch. A write of a working copy that runs with no
    time limit today (section 5, rule 3) keeps it; this rule never adds a limit.
    Their work is disk work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar
    #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load; Orc-Wuji, v0.6.13: question 57's
@@ -98,7 +100,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    ref's `.lock` and half a publish behind. Only a caller's deadline or cancel handle (section 11) stops it.
    A git given up on at either limit is stopped as a failed wait is (section 6, item 1), before its slot is freed:
    for a call with a deadline or a cancel handle, with its group, as section 11 stops it; for a call with neither,
-   git itself, killed. Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many
+   git itself, killed, except the signing run of questions 90 and 91, which is stopped with its own group, its
+   signer included, for a call with neither too (section 27). Question 14, `stored_contents`, runs with no time limit (`GitLimit::Unlimited`): how many
    bytes it reads is the caller's (Jin reads a commit's covered blobs, some 324 MB, in one run).
 8. **Where it runs.** Every question takes `dir: &Path` first and runs git in it. A `dir` that does not exist, or is
    not a folder, answers `NotAWorkingCopy` and starts no git (section 26). Repository-wide questions answer
@@ -322,7 +325,8 @@ Every write follows section 1, and also:
   Option<Person>) -> Revision`** (W3). The new commit; parents in order; no hook, no ref moved. `Person` is question
   39's: a date passed back exactly as read keeps the id. An absent person is git's configured identity; author
   and committer are each given or absent on their own. A name or email holding `<`, `>`, a line break or a NUL is
-  `Failed` before git runs. Commit signing is always off, since signing starts a program other than git. gitio
+  `Failed` before git runs. Commit signing is always off (`--no-gpg-sign`); question 90 is the same commit signed
+  when git's configuration says so (section 27). gitio
   `git_commit_tree.rs`, `commit_tree_request.rs`, `person.rs`.
 - **55. `merge_trees(dir, ours: &Revision, theirs: &Revision, base: Option<Revision>, attributes_from: &Revision) ->
   MergeOutcome`** (W5). `Clean { tree }` or `Conflicted { tree, paths }`. Merge attributes are read from
@@ -638,7 +642,8 @@ commit includes what a pre-commit hook stages, as git does.
      sends a hook's stdout to its stderr, so both arrive there in the order the hook wrote them. Nothing is committed,
      and after a refusing pre-commit, commit-msg does not run. A hook run that ends with no exit code is `Failed`.
   6. **The commit:** otherwise `write-tree` writes the private index as the hooks left it (bounded), and
-     `commit-tree` as question 54 (bounded, signing off, no hook) makes the commit of that tree and `parents` with the
+     `commit-tree` as question 54 (bounded, signing off, no hook; question 91 is the form that signs, section 27)
+     makes the commit of that tree and `parents` with the
      hooked message, `author` and `committer`, and the answer is `Committed`. With no hook staging anything, that
      tree is `tree`. A private index the hook left unmerged, or `write-tree` failing, is `Failed` with git's message,
      and nothing is committed.
@@ -708,9 +713,11 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   with every process it started (its hooks and theirs): each git of a call with a deadline or a cancel handle runs in
   a group of its own (on macOS and Linux its own process group; on Windows a job object), and the stop goes to the
   whole group. A git started under a hook (it inherits the slot token, section 6) stays in its parent's group, so the
-  parent's stop reaches it; it has no group of its own, so its own call's stop, give-up (section 1, rule 7) or failed
+  parent's stop reaches it, except the signing run of questions 90 and 91, which starts a session of its own even
+  under a hook and so is stopped only by its own limit (section 27, step 6); it has no group of its own, so its own call's stop, give-up (section 1, rule 7) or failed
   wait (section 6, item 1) stops that git alone, never its parent's group. A git of a call with neither can never be
-  stopped and starts as it always has. On macOS and Linux the group is sent `SIGTERM` first, so git removes its own
+  stopped and starts as it always has, except the signing run of questions 90 and 91, which always starts in a group
+  of its own and is stopped with it at its limit (section 27). On macOS and Linux the group is sent `SIGTERM` first, so git removes its own
   lock files (`index.lock`, a ref's `.lock`) as it does on that signal, and is killed if any of it still runs one
   second later; on Windows the job is ended. The call then stops reading the git's output and answers; a reader left
   waiting on a pipe that a process outside the group still holds is left to end on its own and never delays the
@@ -768,18 +775,20 @@ trait into scope together where it calls a method on a concrete `GitVcs`: both n
 
 The split, by question:
 - **`VcsRemotes`:** `remote_refs`, `remote_push_urls` (49), `fetch_ref` (68), `push_refs` (69), `push_refs_atomic` (69a).
-- **`VcsHooks`:** `hooks_folder` (47), `commit_with_hooks` (74).
+- **`VcsHooks`:** `hooks_folder` (47), `commit_with_hooks` (74), `commit_with_hooks_signed_if_configured` (91).
 - **`VcsWorkingCopies`:** making and changing working copies: `make_working_copy_at` (19), `make_repository` (22),
   `copy_repository_at` (25), `set_index` (61), `move_working_copy` (62), `write_paths_from` (63),
   `make_empty_working_copy` (64), `fill_working_copy` (65), `choose_paths`, `add_paths` (66), `remove_working_copy`
   (67), `sparse_off` (85).
 - **`VcsWrites`:** objects, refs and the index: `record_nested_repository` (23), `track_paths_with_kinds` (24),
   `stage_all` (29), `commit_index` (30), `move_refs` (52), `put_on_branch` (53), `commit_tree` (54), `merge_trees`
-  (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77).
+  (55), `replay_onto` (56), `files_as_tree` (57), `index_as_tree` (58), `tree_with_paths` (59), `pack_store` (70), `write_blob` (76), `tree_of_entries` (77),
+  `commit_tree_signed_if_configured` (90).
 - **`VcsReads`:** every other method: questions 1 to 18, 20, 21, 27, 28, 31 to 46, 48, 50, 51, `can_replay` (56),
   `message_with_trailers` (60), `system_version` (71), `index_entries` (75), `commit_signature` (78), `is_sparse`
   (79), `tracks_path` (80), `ignore_rule_files_by_role` (81), `worktree_link` (82), `folder_ignored_files` (83),
-  `sparse_leaves_out` (84), `head_watch_paths` (86), `file_kind_settings` (87), `uncommitted_diff_as_stored` (88) and `folder_ignored_folders` (89).
+  `sparse_leaves_out` (84), `head_watch_paths` (86), `file_kind_settings` (87), `uncommitted_diff_as_stored` (88), `folder_ignored_folders` (89)
+  and `config_origin` (92).
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
@@ -1204,15 +1213,20 @@ adds both. A git ended by an outside signal answers `Failed` in every question, 
 when it printed every record before the signal: a killed push is not known to be complete.
 
 - **Which error.** A git that started and was ended by a signal the crate did not send answers `Failed`, as before,
-  now with `signal: Some(n)` and `exit_status: None`. `Unavailable` keeps two cases only: git could not be started, and the
+  now with `signal: Some(n)` and `exit_status: None`. `Unavailable` keeps two cases only: no git found on an absolute
+  `PATH` entry (since v0.7.3; a git found that the system will not start is `Failed`, section 29), and the
   crate's own stop at its stuck or total limit (section 1, rule 7). A stop for a caller's deadline or cancel handle
-  stays `Stopped` (section 11). The crate tells its own signals apart from an outside one by whether it sent one to
+  stays `Stopped` (section 11). A git that started but whose output cannot be read (a read of its stdout or stderr
+  fails, or the thread reading it fails or panics) answers `Failed` (since v0.7.3), with the read error's words
+  naming the stream, git's args, and `os_error: None`: `os_error` is set only when git could not be started
+  (section 29). The crate tells its own signals apart from an outside one by whether it sent one to
   that git.
 - **`VcsFailure`** becomes `#[non_exhaustive]`, with these public fields, each readable:
   - `message: String` and `exit_status: Option<i32>`, as now;
   - `args: Vec<String>`: the arguments git ran with after the program name, in order, exactly as the crate passed
     them, its own `-c` settings included. They are empty where no git ran (a request the crate refused before running
-    anything, or an answer it could not use from a run it does not name). An argument that holds a URL with a user
+    anything, or an answer it could not use from a run it does not name), except a start that failed, which carries
+    the arguments it tried (section 29). An argument that holds a URL with a user
     part (`scheme://user[:password]@host...`) has that part replaced by `***` (`scheme://***@host...`). Each URL
     in the argument is masked on its own: the part masked runs from just after a `://` to the last `@` before the
     next `://` or the argument's end, so two URLs in one argument get two masks and neither host is lost, and a password holding an unencoded `/`, `?`
@@ -1222,8 +1236,11 @@ when it printed every record before the signal: a killed push is not known to be
     url.<a>.insteadOf=<b>` gives); such a password is kept whole when written encoded (`%3A%2F%2F`). No
     environment value and no input given to git on stdin is ever included;
   - `signal: Option<i32>`: on macOS and Linux, the signal number that ended git when a signal did and the crate did
-    not send it; always `None` on Windows, where a killed process has an exit code (kept in `exit_status`).
-  `VcsFailure::new(message, exit_status)` builds one with no args and no signal, for callers and tests that make one.
+    not send it; always `None` on Windows, where a killed process has an exit code (kept in `exit_status`);
+  - `os_error: Option<i32>` (v0.7.3): the OS error number when git could not be started, `None` otherwise
+    (section 29).
+  `VcsFailure::new(message, exit_status)` builds one with no args, no signal and no `os_error`, for callers and tests
+  that make one.
   Its `Display` gives the message, then, when a signal is set, `git <args> was stopped by signal <n>`, with `; `
   between the two when the message is not empty.
   `message` is masked by the same rule as `args`: each URL in it, git's own words included, has its user part
@@ -1251,15 +1268,16 @@ newcomer docs (creator #1648) is to fix the code where it does not do what a new
   link to nothing), it answers `VcsError::NotAWorkingCopy` and starts no git. It is the variant the questions
   already answer for a folder that exists outside any repository (git's "not a git repository"): in both cases
   there is no working copy at `dir`. `GitVcs::release_tags` is the one exception outside a repository, where it
-  stays `Failed` (below). `Unavailable` keeps section 25's two cases: git could not be started for any other reason (no git on an
-  absolute `PATH` entry, a folder git may not enter), and the crate's own stop at its stuck or total limit.
+  stays `Failed` (below). `Unavailable` keeps section 25's two cases: no git on an absolute `PATH` entry, and the
+  crate's own stop at its stuck or total limit. A folder git may not enter is a start that fails, `Failed` since
+  v0.7.3 (section 29).
 - **Which questions.** Every question that runs git in `dir`, reads and writes alike, question 22
   (`make_repository`, whose `dir` must exist) and question 71 (`system_version`) included. Questions 48 and 60 do not
   use `dir` (rule 8) and are unchanged. Questions that read files and run no git in `dir` keep the answers their own
   entries give; where one of them falls back to a git run (question 79), the fallback follows this section.
 - **When.** The check is made where git would start, so the checks a question makes before it (a refused argument,
-  a call already stopped, section 11) answer as they do now. A folder removed between the check and git's start may
-  still answer `Unavailable`; nothing more is promised. Settled while building (Coord-lib #1669, Ccvcslib-Orc
+  a call already stopped, section 11) answer as they do now. A folder removed between the check and git's start makes
+  the start fail, `Failed` with `os_error` set (section 29); nothing more is promised. Settled while building (Coord-lib #1669, Ccvcslib-Orc
   #1671):
   - With no git on `PATH` and a missing folder together, the folder check comes first: `NotAWorkingCopy`.
   - `can_replay` (question 56's probe) answers about the git program, not about `dir`. A kept answer starts no git,
@@ -1278,3 +1296,231 @@ outside any repository answer as they do now, `NotAWorkingCopy` for those that n
 on `PATH` still answers `Unavailable`. `GitVcs::release_tags` given a missing folder answers `NotAWorkingCopy` and
 makes no folder; outside any repository it answers `Failed` with exit status 128 and the message `128: fatal:
 'origin' does not appear to be a git repository` (tests/vcs/git_vcs_release_tags.rs).
+
+## 27. Commits signed as git's configuration says (v0.7.3; Bob, 2026-12-11, creator #13922)
+
+Asked by Orc-Wuji (#1853, corrected #1857), through Ccvcslib-Orc (#1854, #1856, #1858). In Bob's blind reviews of
+the public READMEs, outside reviewers named Wuji's unsigned commits a blocker; Bob's round 3 (creator #13922) makes
+signing required for Wuji 0.9.5. Questions 54 and 74 never sign (`--no-gpg-sign`), and `git commit-tree` does not
+read `commit.gpgSign` at all: checked on 2.56, with it true, a plain `commit-tree` wrote a commit with no `gpgsig`
+header. Two new questions make the same commits and sign them exactly when `git commit` would. Git runs the signer
+as part of making the signed commit asked for; the crate never names, finds or runs a signer itself, so it runs no
+program but git. The charter's line on programs (`docs/CHARTER.md`, "What it does not do") names only the
+system's own hooks as part of the operation asked for; the signer git runs for a signed commit is held the same
+way here, and whether the charter names it is Bob's to decide. Questions 54 and 74 are unchanged.
+
+- **90. `commit_tree_signed_if_configured(dir, tree: &Revision, parents: &[Revision], message: &str, author:
+  Option<Person>, committer: Option<Person>) -> SignedCommitOutcome`** (`VcsWrites`). Question 54's commit of the
+  same arguments, signed when git's configuration says commits are signed. `SignedCommitOutcome` is
+  `Committed { commit: Revision, signed: bool }` or `SigningFailed { output: String }`.
+  1. **Before anything runs:** question 54's refusals.
+  2. **Whether to sign.** One bounded read in `dir`: `git config -z --type=bool --get commit.gpgsign`, run as
+     question 87's read is (section 20: every configuration file git reads there, includes and the worktree config,
+     with the inherited `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT` removed), so it reads what the `commit-tree`
+     that follows reads. Exit 1 (not set) is false; otherwise the record, `true` or `false`, decides. A value git
+     cannot read as a boolean is git's exit 128 (checked on 2.56: `fatal: bad boolean config value 'maybe' for
+     'commit.gpgsign'`): `Failed` with git's words, and nothing is written.
+  3. **Not signing:** question 54 as it is, answered `Committed { commit, signed: false }`. Its failures are question
+     54's.
+  4. **Signing:** first question 54 as it is, so every refusal and every failure of git's own checks (a tree or a
+     parent with no object, git's identity not set) answers exactly as question 54's does. That commit is left
+     unreferenced: objects only, and git's gc removes it. Then the same `commit-tree`, with the same arguments,
+     persons and message, with `-S` in place of `--no-gpg-sign`. A bare `-S` makes git take `user.signingKey` (else
+     the committer's identity), `gpg.format` and that format's program as `git commit` does; the crate passes no key
+     and no program. Success is `Committed { commit, signed: true }`, with the signed commit's id. A failing exit is
+     `SigningFailed { output }`: git's stderr from that run as text, any bytes that are not UTF-8 replaced, which
+     holds the signer's own words. Checked on 2.56:
+     - an ssh key that needs a passphrase: exit 1, `error: Enter passphrase for "<key>": Load key "<key>": incorrect
+       passphrase supplied to decrypt private key?`;
+     - `gpg.format` openpgp with no gpg installed: exit 1, `error: cannot run gpg: No such file or directory` and
+       `error: gpg failed to sign the data:`;
+     - `gpg.format=ssh` with no key set: exit 128, `fatal: either user.signingkey or gpg.ssh.defaultKeyCommand needs
+       to be configured`.
+
+     Question 54's run has just passed git's checks on the same input, so a failure here is the signer's. The one
+     other cause git reports the same way, failing to write the object (a full disk), is also answered
+     `SigningFailed`, with git's words saying so. A git ended by a signal the crate did not send is `Failed`
+     (section 25), a stop for a caller's deadline or cancel handle is `Stopped` (section 11), and a stop at the
+     limit is `Unavailable` (rule 7).
+  5. **No prompt.** The signing run never waits on a person at a terminal. On macOS and Linux it starts in a new
+     session (`setsid`), whether or not the call has a deadline or a cancel handle, so neither it nor its signer has
+     a controlling terminal, and neither can open `/dev/tty`. A session leader leads its own process group, so for a
+     call with a deadline or a cancel handle the new session takes the place of section 11's new process group (a
+     process that already leads a group cannot start a session), and section 11 stops that group, the signer
+     included. Its stdin is the message. It runs without
+     `GPG_TTY`, with `SSH_ASKPASS_REQUIRE=never` (ssh starts no askpass program) and with `GIT_TERMINAL_PROMPT=0`.
+     A key that needs a passphrase typed then fails at once. Checked on 2.56 under a pseudo-terminal: without the
+     new session, ssh-keygen prompted on the terminal and waited, even with stdin closed; with it, exit 1 at once. A
+     key that an agent already holds (`SSH_AUTH_SOCK`, or gpg-agent with the passphrase cached) signs with no
+     prompt, as it does for `git commit` (checked: a passphrase key added to ssh-agent signed, verdict `G`). What
+     gpg-agent shows on its own (a graphical pinentry), and a hardware key waiting for a touch, are the user's own
+     setup: the run waits for them up to the total limit. On Windows there is no controlling terminal to drop: the
+     signing run starts with no console window (`CREATE_NO_WINDOW`, set with std's `creation_flags` under
+     `cfg(windows)`), so a prompt can be neither seen nor answered, and a signer that waits for one is stopped at the
+     total limit. The flag is the signing run's only: no other git the crate runs gets it. Not run on Windows
+     (section 13).
+  6. **Limits and the cap.** Step 2's read is bounded (rule 7). Question 54's run is bounded, as question 54's is.
+     The signing run is bounded and never taken as stuck (`GitLimit::BoundedWrite`, rule 7): a signer waiting on an
+     agent, a pinentry or a touch shows neither a running thread nor cpu growth, so only the total limit (60 s)
+     applies. At that limit the whole group is stopped, the signer included, for a call with neither a deadline nor
+     a cancel handle too: on macOS and Linux the session's process group as section 11 stops a group (`SIGTERM`,
+     then killed one second later); on Windows the signing run is in a job object of its own whatever the call,
+     and the job is ended. The answer is `Unavailable` (rule 7). This is the one exception to rule 7's "git itself,
+     killed" and to section 11's unarmed git that "starts as it always has": a signer left running after the
+     answer would keep its prompt open, or its key busy, with nobody waiting for it.
+     - **Under a hook.** Asked from inside a hook (an inherited slot token, section 6), the signing run still starts
+       a session of its own (step 5), so it leaves the parent git's group and the parent's stop does not reach it;
+       only its own total limit stops it. This is the one exception to section 11's rule that a git under a hook
+       stays in its parent's group: keeping it there would give the signer the hook's terminal. Its other runs
+       (step 2's read, question 54's run) stay in the parent's group as section 11 says.
+     - **A pipe held after git exits.** A signer that keeps git's stdout or stderr open after git itself has exited
+       does not hold the answer past the total limit: the readers of those pipes are bounded by the same limit,
+       and when it passes the session's group (or the job) is stopped and the answer is `Unavailable`, for a call
+       with neither a deadline nor a cancel handle too. Section 11's "a reader left waiting on a pipe ... is left to
+       end on its own" does not apply to the signing run.
+     Every run takes a slot (section 6).
+  - **Floor.** `commit-tree -S`, and ssh signing (git 2.34), are older than the write floor (2.46.0, section 7).
+- **91. `commit_with_hooks_signed_if_configured(dir, tree: &Revision, parents: &[Revision], message: &str, author:
+  Option<Person>, committer: Option<Person>) -> SignedHookedCommit`** (`VcsHooks`). Question 74 in every step and
+  every rule, except two. Question 90's step 2 (whether to sign) runs after question 74's step 1 and before the
+  private index is set, so a value git cannot read fails before any hook runs. And step 6's `commit-tree` is question
+  90's steps 3 and 4. `SignedHookedCommit` is `Committed { commit: Revision, message: String, signed: bool }`,
+  `Refused { hook: CommitHook, exit: i32, output: String }` (question 74's), or `SigningFailed { output: String }`
+  (question 90's). After a refusal no signing run starts. After `SigningFailed` no signed commit exists; the unsigned
+  commit question 54's run wrote is left unreferenced, as in question 90, and the hooks have run.
+- **Question 30 is unchanged.** `commit_index`, Tao's baseline commit, keeps `-c commit.gpgsign=false`. Wuji does not
+  call it: Orc-Wuji's ask (#1853) cited its `git_commit_index.rs:64` for question 74, whose commit is question 54's
+  `commit-tree` (section 9, step 6), and Wuji's code calls questions 54 and 74 only.
+
+Tests (ZITs). The ssh signing rows run where `ssh-keygen` is on `PATH`, as question 78's do:
+- `commit.gpgSign` not set: `Committed { signed: false }`, with the id question 54 gives for the same arguments
+  (both persons dated) and no `gpgsig` header.
+- Set true locally, with `gpg.format=ssh` and a key with no passphrase: `signed: true`, and question 78 with an
+  allowed-signers file answers `Good` with that key.
+- True only in a global file (`GIT_CONFIG_GLOBAL`): signed. A local `false` over a global `true`: not signed. `yes`,
+  a boolean git reads: signed.
+- `commit.gpgSign=maybe`: `Failed` with git's words, and no commit object written.
+- A tree with no object, with signing on: `Failed` as question 54 answers it, not `SigningFailed`.
+- `gpg.format=ssh` with neither `user.signingKey` nor `gpg.ssh.defaultKeyCommand`: `SigningFailed`, its output naming
+  `user.signingkey`.
+- A key with a passphrase, on macOS and Linux, asked from a child test process that holds a pseudo-terminal as its
+  controlling terminal, so a signer could prompt there: `SigningFailed` with ssh-keygen's words. A run that waited on
+  the terminal would instead be stopped at the total limit and answer `Unavailable`.
+- Question 91: hooks pass with signing on gives a signed commit of the tree pre-commit left and the message
+  commit-msg left. A refusing pre-commit with signing on gives `Refused`, and no signing run starts. A signer that
+  fails gives `SigningFailed`. `commit.gpgSign=maybe` gives `Failed`, with no hook run.
+
+## 28. A configuration key's value, with its scope and file (v0.7.3; Bob, 2026-12-11, creator #13922)
+
+Asked by Orc-Wuji (#1782, #1785), through Ccvcslib-Orc (#1792). Bob's round 3 (creator #13922) makes Wuji's shared
+`core.hooksPath` refusal required for 0.9.5. Wuji's guard (its ADR 0086) refuses to install its hooks into a
+`core.hooksPath` set at any scope but local or worktree, since hooks there would run in every repository that shares
+the folder. Its refusal names the scope and the file, so the user fixes the setting in the right place. Question 47
+(`hooks_folder`) answers where the hooks are, not where the setting came from.
+
+- **92. `config_origin(dir, key: &str) -> Option<ConfigSetting>`** (`VcsReads`). The value git uses for `key` in
+  `dir`, with the scope and the file it came from. `ConfigSetting { value: String, scope: ConfigScope, origin:
+  PathBuf }`; `ConfigScope` is `System`, `Global`, `Local` or `Worktree`. `None` when no file sets `key`.
+  - **The run.** One bounded read in `dir`: `git config --show-scope --show-origin -z --get <key>`, and a second
+    only when the origin it prints is relative (below). The first reads what any
+    git the crate runs there reads (section 20: every file, includes and the worktree config, with
+    `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT` removed). It runs without the crate's own `-c
+    diff.autoRefreshIndex=false` (section 1, rule 6): `git config` reads no index, so the setting protects nothing
+    there, and with it a question for that key would answer the crate's own setting. The rest of rules 6, 7 and 9
+    apply.
+  - **Refused before git runs:** a `key` that starts with `-`, or holds a NUL or a line break (LF or CR), is
+    `Failed("not a config key")`.
+  - **The answer.** Exit 0 prints one record: the scope, a NUL, the origin, a NUL, the value, a NUL.
+    - Where `key` is set more than once, git prints the last, which is the one git uses (checked on 2.56).
+    - An included file is named itself, and takes the scope of the file that includes it (checked: an
+      `include.path` in the repository's config gave `local` and the included file).
+    - `value` is the value as written, an empty value as `""`, a line break kept; it is not read as a boolean, a path
+      or anything else.
+    - `origin` is the path after git's `file:`, always absolute. Where git prints it relative, it is joined to the
+      folder git worked in: the top of `dir`'s working copy when `dir` is inside a working tree (git printed
+      `.git/config` from a subfolder), else `dir` (git printed `config` at the top of a bare repository and inside a
+      `.git` folder, and for a relative `GIT_CONFIG_GLOBAL` or `GIT_CONFIG_SYSTEM`). That top comes from a second
+      bounded read in `dir`, run only for a relative origin: `git rev-parse --show-toplevel`, under the same rules
+      as the first, without the crate's own `-c` too. Its line is the top. Two of its exits mean there is no working
+      tree, and the origin is joined to `dir` made absolute: exit 128 with `fatal: this operation must be run in a
+      work tree` (checked on 2.56, inside a `.git` folder and at the top of a bare repository), and exit 128 with
+      `fatal: not a git repository` (a `dir` in no repository, where only a relative `GIT_CONFIG_GLOBAL` or
+      `GIT_CONFIG_SYSTEM` prints a relative origin). Any other failure of it is `Failed` with git's words. Checked
+      on 2.56 that the joined path is the file git read: with `GIT_CONFIG_GLOBAL=g.cfg`, asked from a subfolder of a
+      working copy, git read the top's `g.cfg`, not the subfolder's; outside any repository, `dir`'s. Git printed the absolute path for the repository's config read from a linked worktree or from
+      a folder inside a bare repository, and for the system and global files.
+  - **Not set, and failures.** Exit 1 with nothing on stderr is `None`. Exit 1 with stderr (git refused the key:
+    checked, `error: key does not contain a section: nodot`), and every other failing exit, is `Failed` with git's
+    words. Git before 2.26 has no `--show-scope`; its refusal is `Failed` with git's words, since reads keep no floor
+    (section 1, rule 6). A record the crate cannot read is `Failed` naming the record: not three fields, an origin
+    that is not `file:`, a scope other than the four, or a value or path that is not UTF-8. With no `-c` and no
+    `GIT_CONFIG_PARAMETERS`, git prints no `command` scope and no `command line:` origin.
+  - A `dir` outside any repository answers from the system and global files, `Ok`, as question 87 does. A `dir` that
+    does not exist is `NotAWorkingCopy` (section 26).
+
+Tests (ZITs):
+- Not set: `None`.
+- Set only in a global file (`GIT_CONFIG_GLOBAL`): `Global`, that file.
+- Set locally and globally, asked from a subfolder: `Local`, the repository's config as an absolute path.
+- An empty value: `""`. Set twice locally: the second value.
+- Through an `include.path` in the repository's config: `Local`, the included file.
+- In a linked worktree with `extensions.worktreeConfig` on and a value in its `config.worktree`: `Worktree`, that
+  file. The repository's own config read from a linked worktree: `Local`, the common config.
+- A bare repository, asked at its top: `Local`, its `config` as an absolute path. Asked inside the `.git` folder of a
+  working copy: `Local`, that `config` as an absolute path.
+- A system file through `GIT_CONFIG_SYSTEM`: `System`, that file.
+- A relative `GIT_CONFIG_GLOBAL`, asked in a folder outside any repository: `Global`, joined to that folder. Asked
+  from a subfolder of a working copy: `Global`, joined to the top.
+- A value holding a line break: whole.
+- A key with no section: `Failed` with git's words. A key starting with `-`: `Failed("not a config key")`, with no
+  git run.
+
+## 29. A git that cannot be started says why, after two more tries (v0.7.3; Bob, 2026-12-11, creator #1874)
+
+Asked by Orc-Wuji (#1860; creator #13894, Dan #30681), through Ccvcslib-Orc (#1861); creator, for Bob (#1874):
+"a spawn that fails is Failed(VcsFailure) with the step, git path and errno text; Unavailable stays for no git
+found; plus the two back-off retries on EAGAIN/EMFILE/ENFILE. No 0.8.0." Under load (load 88, launchd's soft
+open-files limit of 256), Wuji's need and join got a bare `Unavailable`. Before v0.7.3 the crate answers `Unavailable`
+both when no git is found and when the system refuses to start a git it found (too many open files, too many
+processes, a folder git may not enter), and keeps no cause, so a caller cannot tell a missing git from a machine out
+of file handles.
+
+- **Which error.** Where the crate starts git, three outcomes are now told apart:
+  - **No git** on an absolute `PATH` entry (`git_program`): `Unavailable`, as before. With section 1, rule 7's stop at
+    the stuck or total limit, these are `Unavailable`'s only two cases.
+  - **A call already stopped** (its deadline passed, its handle cancelled) before or while waiting for a slot:
+    `Stopped`, as section 11 already answers it.
+  - **The start fails** (the system's call to start the process, or to make its pipes, returns an error): `Failed`
+    with a `VcsFailure` whose `message` is `git could not be started: <program> in <dir>: <error>` (the program's
+    path, the folder git was to start in, and the error as the OS words it, with its number, as Rust gives it:
+    `Too many open files (os error 24)`), with ` (tried N times)` added when more than one start was made, `N`
+    being the real count (a retry ended by an error that is not retried makes 2). The error named is the last
+    start's. Its `args` are the
+    arguments the crate tried to start git with, masked as section 25 masks them; `exit_status` and `signal` are
+    `None`; and the new field `os_error` holds the error's number.
+- **`VcsFailure` gains `os_error: Option<i32>`:** the OS error number when git could not be started (`errno` on every
+  system but Windows, the system error code on Windows), `None` in every other failure. `VcsFailure` is `#[non_exhaustive]`
+  (section 25), so the field is added with no signature change. `VcsFailure::new` sets it to `None`. `Display` is
+  unchanged: the message already holds the error's words.
+- **Two more tries.** On every system but Windows (macOS, Linux and the other Unix systems), a start that fails with `EAGAIN` (the process limit, or no memory to fork),
+  `EMFILE` (this process's open-file limit) or `ENFILE` (the system's) is tried again after 100 ms, and once more
+  after a further 400 ms. Each of these clears when other processes end or close files. Any other error is answered at
+  once. Every git the crate starts goes through this one place: questions, hook runs and the signing run of section
+  27 alike. The run keeps its slot while it waits, so the cap (section 6) still holds. A call's deadline and cancel
+  handle are checked before each try: a stopped call starts no further try and answers `Stopped`. After the third
+  failure, or after a retry that fails with an error not retried, the answer is `Failed` as above. Windows retries nothing; its start errors are answered at once.
+- **A folder git may not enter** (a folder with no execute permission for the user) is a start that fails, `EACCES`,
+  and so is now `Failed`, not `Unavailable` (section 26 named it under `Unavailable`).
+- **No signature changes.** `VcsError` keeps its four variants. A caller that read `Unavailable` as "no git" now reads
+  it truly. A caller that took a start failure's `Unavailable` as "try later" now gets `Failed` with `os_error` set,
+  which says which.
+
+Tests: a ZUT for which errors are tried again and the waits between tries (`EAGAIN`, `EMFILE` and `ENFILE` twice;
+`EACCES`, `ENOENT` and any other never; none on Windows), and for the count in the message (none for one start, 2
+for a retry ended by `EACCES`, 3 for three). ZITs, on macOS and Linux:
+- A child test process with its open-file limit (`RLIMIT_NOFILE`) lowered so that no pipe can be made asks a read:
+  `Failed`, `os_error` `EMFILE`, a message starting `git could not be started:` and ending `(tried 3 times)`, the
+  read's args, `exit_status` `None`.
+- A folder with its permissions removed (skipped when run as root, who may enter it): `Failed`, `os_error` `EACCES`,
+  no `(tried 3 times)`.
+- With no git on `PATH`: still `Unavailable`.
