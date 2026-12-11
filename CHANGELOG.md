@@ -2,6 +2,29 @@
 
 Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
 
+## 0.7.3 — 2026-12-11
+
+**Commits signed as git's configuration says, a setting's scope and file, and why git could not be started.**
+
+What changes:
+
+- `commit_tree_signed_if_configured` (`VcsWrites`) and `commit_with_hooks_signed_if_configured` (`VcsHooks`): the
+  commits of `commit_tree` and `commit_with_hooks`, signed when `commit.gpgSign` is true, with the key, format and
+  program `git commit` would use. Signing never waits on a prompt: the signing git runs with no terminal, and a key
+  that needs a passphrase typed fails at once. The answer says whether the commit was signed (`Committed { signed,
+  .. }`); a failed signing answers `SigningFailed { output }` with git's words, and no signed commit exists. A
+  signer that keeps git's output open after git exits is stopped at the same 60 s limit, and the answer is
+  `Unavailable`. The existing `commit_tree` and `commit_with_hooks` are unchanged and never sign.
+- `config_origin(dir, key)` (`VcsReads`): the value git uses for a key, with its scope (system, global, local or
+  worktree) and the absolute path of the file that set it; `None` when no file sets it.
+- A git that is found but will not start answers `Failed`, its message starting `git could not be started:`, with
+  the system's error number in the new `VcsFailure::os_error`. On every system but Windows, `EAGAIN`, `EMFILE` and
+  `ENFILE` are tried twice more first (after 100 ms, then 400 ms). A folder git may not enter answers `Failed` too.
+  A git whose output cannot be read, or whose reader thread fails, answers `Failed`, its message naming the stream
+  and the read error. `Unavailable` now means only that no git was found or that the library's own time limit
+  stopped git. Before, all of these answered `Unavailable`.
+- No signature changes: three new methods, and a new field on `VcsFailure`, which is `#[non_exhaustive]`.
+
 ## 0.7.2 — 2026-12-10
 
 **A folder that does not exist answers `NotAWorkingCopy`, and the suite passes on macOS, Linux and Windows.**
