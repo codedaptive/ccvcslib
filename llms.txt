@@ -36,4 +36,5 @@ The suite: https://code-chi.ai
 - Code Chi Xiu (ccxiu): makes global deterministic code changes; https://github.com/codedaptive/xiu
 - Code Chi Dan (ccdan): runs a standing team of agents; https://github.com/codedaptive/dan
 - Code Chi VCS library (ccvcslib): answers every tool's version-control questions (this repository)
-- MOOT (mootx01): the memory layer for coding agents; https://github.com/codedaptive/mootx01-ce
+
+Works with MOOT: https://github.com/codedaptive/mootx01-ce

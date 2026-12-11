@@ -22,11 +22,7 @@ ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.3" }
 
 To remove it, run `cargo remove ccvcslib`.
 
-**Platforms.** ccvcslib is written for macOS, Linux and Windows: no Unix-only call is without its Windows form.
-v0.7.2's whole test suite passes on all three: on macOS 27.3 with git 2.56.0 and on Ubuntu 24.04 (WSL2) with git
-2.56.1, 769 tests (432 unit, 337 integration); on native Windows with Git for Windows 2.56.1, 666 tests (393 unit, 273
-integration). Windows runs fewer because some tests make what Windows cannot hold, such as a file name with a `*` or
-`\` in it; each says why in the test. Each tag is cut after the whole suite and the lint pass on macOS.
+**Platforms.** macOS | Linux | Windows.
 
 ## First success in five minutes
 
@@ -97,10 +93,10 @@ if !version.meets_write_floor {
 ## Why try it
 
 `cargo test` on v0.7.3 runs 448 unit tests and 355 integration tests, 803 in all, and all pass. The integration tests
-run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 with git 2.56.0 on macOS,
+run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 printed
 `test result: ok. 448 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
 `test result: ok. 354 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
-process. On v0.7.2, 769 passed on Ubuntu and 666 on native Windows (see Platforms). Run it yourself and read the same
+process. Run it yourself and read the same
 lines.
 
 ## Contributing
