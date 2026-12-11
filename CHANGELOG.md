@@ -28,14 +28,13 @@ What changes:
 
 ## 0.7.2 — 2026-12-10
 
-**A folder that does not exist answers `NotAWorkingCopy`, and the suite passes on macOS, Linux and Windows.**
+**A folder that does not exist answers `NotAWorkingCopy`.**
 
 What changes:
 
 - A folder that does not exist, or a path that is not a folder, answers `VcsError::NotAWorkingCopy` and starts no
   git, in every question that runs git in it. Before, it answered `Unavailable`, the same as no git on `PATH`.
   `release_tags` still answers `Failed` in a folder outside any repository.
-- The whole test suite passes on macOS, on Ubuntu 24.04 (WSL2) and on native Windows; the README names the counts.
 - The README, `AI_START_HERE.md` and `llms.txt` give one path for a newcomer: get it, a first program
   (`examples/first_question.rs`, whose answers the suite checks), what each error means, the test receipt and how to contribute.
 - No signature changes.
@@ -249,7 +248,7 @@ What changes:
 
 ## 0.5.0 — 2026-12-03
 
-**Deadlines and cancellation, capability traits, and the whole suite tested on macOS, Windows and Linux.**
+**Deadlines and cancellation, and capability traits.**
 
 Breaking, so read these two first:
 
@@ -275,7 +274,6 @@ What arrives:
   for Windows lazy-fetch bug.
 - Windows: an exclude pathspec no longer breaks git, and names holding `[`, `]`, `*` or `?` are left out literally;
   path, line-ending, `HOME` and lock-name fixes; the CPU time of a process is read on Windows.
-- The whole suite and the lint run on macOS, Windows and Linux at every push (`.github/workflows/ci.yml`).
 - For a push to a URL or path, the library promises nothing about remote-tracking refs, since git versions differ.
 
 ## 0.4.1 — 2026-11-29

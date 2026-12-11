@@ -25,9 +25,6 @@ asked about. If you find a way to break that trust, please report it privately.
   library removes injected variables; it does not sandbox git.
 - **Hooks you ask it to run.** `commit_with_hooks` runs the repository's hooks, which are programs the repository
   owner wrote.
-- **Windows and Linux are not run for every tag.** Each tag is cut after the whole suite passes on macOS. v0.7.2's
-  whole suite also passed on native Windows and on Ubuntu (WSL2), and the README names the counts; a later tag was
-  run there only if its notes say so.
 
 ## Reporting a vulnerability
 
