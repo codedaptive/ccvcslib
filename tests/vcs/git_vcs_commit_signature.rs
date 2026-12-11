@@ -66,7 +66,7 @@ fn signature_case(case: Case) {
     git(&repo, &["config", "user.signingkey", key.to_str().unwrap()]);
     let status = Command::new("git").current_dir(&repo).env("SSH_AUTH_SOCK", "")
         .args(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-S", "-m", "original"])
-        .status().unwrap();
+        .stdin(Stdio::null()).status().unwrap();
     assert!(status.success(), "signed commit failed");
     let mut id = git_out(&repo, &["rev-parse", "HEAD"]);
 
@@ -83,7 +83,7 @@ fn signature_case(case: Case) {
     if matches!(case, Case::SignedTag) {
         let status = Command::new("git").current_dir(&repo).env("SSH_AUTH_SOCK", "")
             .args(["-c", "user.name=t", "-c", "user.email=t@t", "tag", "-s", "-m", "t", "t2"])
-            .status().unwrap();
+            .stdin(Stdio::null()).status().unwrap();
         assert!(status.success(), "signed tag failed");
         let id = Revision(git_out(&repo, &["rev-parse", "t2"]));
         assert_eq!(vcs.commit_signature(&repo, &id), Err(VcsError::Failed("not a commit".into())));

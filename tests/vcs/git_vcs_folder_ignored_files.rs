@@ -57,7 +57,7 @@ fn folder_ignored_files_matches_git() {
         ("tracked", &[(".gitignore", "*.tmp\n"), ("tracked.tmp", "")], &["tracked.tmp"]),
     ];
     // Unix only: an escaped space differs from a plain one only at a line's end, where it is kept, so such a pattern
-    // matches only names ending in a space, and Windows drops a file name's trailing space (spec section 13).
+    // matches only names ending in a space, and Windows drops a file name's trailing space.
     #[cfg(unix)]
     let unix_only: &[Case] = &[("escaped-space", &[(".gitignore", "space\\ \n"), ("space ", ""), ("space", "")], &["space "])];
     #[cfg(not(unix))]

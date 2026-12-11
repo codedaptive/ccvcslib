@@ -72,7 +72,7 @@ fn stage_all_outside_a_repository() {
 }
 
 #[test]
-fn child_without_git_answers_unavailable() {
+fn child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy() {
     if std::env::var_os("CCVCSLIB_TEST_NO_GIT_CHILD").is_none() {
         return;
     }
@@ -86,7 +86,11 @@ fn child_without_git_answers_unavailable() {
 #[test]
 fn no_git_on_path_answers_unavailable() {
     let out = Command::new(std::env::current_exe().expect("test binary"))
-        .args(["--exact", "git_vcs_missing_folder::child_without_git_answers_unavailable", "--nocapture"])
+        .args([
+            "--exact",
+            "git_vcs_missing_folder::child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy",
+            "--nocapture",
+        ])
         .env("PATH", "")
         .env("CCVCSLIB_TEST_NO_GIT_CHILD", "1")
         .output()
