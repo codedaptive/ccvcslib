@@ -18,7 +18,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 3 | The git-process cap, the version floor, W20 (questions 71-73), W4 (74) | this file |
 | 4 | W4 made Wuji's way (74, Bob 2026-11-29), W7's excludes taken out while adding (57), R7 and R16 answering every commit and path git stores (39, 46) | this file |
 | 5 | W11 losing no work in a partial copy (62), W9 and W12 taking every path git stores (59, 63), W10 setting the index under local edits (61) | this file |
-| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), where the tests run (13, macOS only since creator #888), atomic push, blobs and trees from bytes, signatures (14) | this file |
+| 6 | Milestone 4 (Bob 2026-12-02, v0.5.0): q57's excludes without `\` (Windows), no lazy fetch on reads and no time limit on 14 (Jin), index entries (75, Jin), q74 commits what pre-commit stages, the cap always held (6), deadlines and cancellation (11), capability traits (12), the systems it runs on (13), atomic push, blobs and trees from bytes, signatures (14) | this file |
 | 7 | v0.6.3 (Bob 2026-12-07, for Tessera's Done 9): a sparse copy without a git run (79), whether the index tracks a path (80), ignore-rule files with their roles (81), a working copy's `.git` link read from files (82) (15) | this file |
 | 8 | v0.6.4 (Bob 2026-12-08, creator #986, for Jin's ccjin): the files a folder's own `.gitignore` files keep out (83), whether the sparse patterns leave a path out (84), no git run in either (16) | this file |
 | 9 | v0.6.5 (Bob 2026-12-08, creator #1032, for Mortar and Jin): index and file writers never taken as stuck (rule 7), a copy made whole (85), q65 leaves the index's stat data fresh, q83 skips `.jj` (17) | this file |
@@ -804,16 +804,13 @@ The split, by question:
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
-## 13. Where the tests run (Bob, 2026-12-03, creator #888)
+## 13. The systems it runs on (Bob, 2026-12-03, creator #888; Bob, 2026-12-11, creator #1959)
 
-The whole suite (`cargo test --offline`, unit and integration) and the lint run on macOS, at the landing gate. A tag
-waits only on that. Windows and Linux are supported by design and not run: no Unix-only call goes in without its
-Windows form, and the rules above that name a system hold as written. For milestone 17 (v0.7.2, creator #1648) the whole suite
-was also run, and passed, on Linux (WSL2 Ubuntu) and native Windows at the release commit (at lib df4a857: native Windows (NT 10.0.26300.0, git 2.56.1.windows.1) 666 passed, 0 failed; WSL2 Ubuntu 24.04.5 (git 2.56.1) 769 passed, 0 failed, 1 ignored; Nagatha #1750, records m17-df4a857-windows.log and m17-df4a857-linux.log); the README
-says so and cites the record. Whether every later tag waits on those two runs is Bob's to decide; until he does, a
-tag waits only on macOS, and the README names the last tag run on all three systems. A test that cannot hold on a system
-(a `\` in a file name on Windows, a link where links are off) is written for the systems it holds on, with the reason
-in the test.
+The crate runs on macOS, Linux and Windows. No Unix-only call goes in without its Windows form, and the rules above
+that name a system hold as written. A test that cannot hold on a system (a `\` in a file name on Windows, a link
+where links are off) is written for the systems it holds on, with the reason in the test. Which machines run the
+suite, and when, is the team's own testing (Bob, creator #1959: "Our testing protocol is nobody else's business")
+and is not set here.
 
 ## 14. All-or-none push, blobs and trees from bytes, signatures (milestone 4; creator #555, 2026-12-02)
 
@@ -1369,8 +1366,7 @@ way here, and whether the charter names it is Bob's to decide. Questions 54 and 
      setup: the run waits for them up to the total limit. On Windows there is no controlling terminal to drop: the
      signing run starts with no console window (`CREATE_NO_WINDOW`, set with std's `creation_flags` under
      `cfg(windows)`), so a prompt can be neither seen nor answered, and a signer that waits for one is stopped at the
-     total limit. The flag is the signing run's only: no other git the crate runs gets it. Not run on Windows
-     (section 13).
+     total limit. The flag is the signing run's only: no other git the crate runs gets it.
   6. **Limits and the cap.** Step 2's read is bounded (rule 7). Question 54's run is bounded, as question 54's is.
      The signing run is bounded and never taken as stuck (`GitLimit::BoundedWrite`, rule 7): a signer waiting on an
      agent, a pinentry or a touch shows neither a running thread nor cpu growth, so only the total limit (60 s)

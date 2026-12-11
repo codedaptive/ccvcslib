@@ -21,8 +21,8 @@ list() {
 scan() { list | tr '\n' '\0' | xargs -0 grep -nIE "$@" 2>/dev/null; }
 
 fail=0
-# README.md and llms.txt carry the Code Chi family table: they may name sibling projects, MOOT and the org. Everything else stays strict.
-hits=$( { scan -i "$NAMES" | grep -vE '^(README\.md|llms\.txt):'; scan -i "$BENCH" | grep -vi 'cargo'; } | sort -u)
+# README.md, llms.txt and AI_START_HERE.md carry the Code Chi family table and the MOOT line: they may name sibling projects, MOOT and the org. Everything else stays strict.
+hits=$( { scan -i "$NAMES" | grep -vE '^(README\.md|llms\.txt|AI_START_HERE\.md):'; scan -i "$BENCH" | grep -vi 'cargo'; } | sort -u)
 if [ -n "$hits" ]; then echo "private names or paths:"; echo "$hits" ; fail=1; fi
 org=$(scan -i "$ORG" | grep -vE '^(README\.md|llms\.txt|AI_START_HERE\.md|LICENSE|SECURITY\.md|Cargo\.toml):')
 if [ -n "$org" ]; then echo "org name outside README.md, llms.txt, AI_START_HERE.md, LICENSE, SECURITY.md and Cargo.toml:"; echo "$org" ; fail=1; fi
