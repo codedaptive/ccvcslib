@@ -22,7 +22,8 @@ use std::path::Path;
 /// index, so `set` writes nothing there; the read-tree fills the index from HEAD, marks the paths outside the cone
 /// skip-worktree and writes the cone's files. With an index, `set` writes the cone itself and keeps staged changes,
 /// which the read-tree would reset, so it never runs there. Up to three runs, and one more for an armed call's
-/// lock-path read first; git's refusal is Failed with its exit code and words, Unavailable when git cannot run.
+/// lock-path read first; git's refusal is Failed with its exit code and words, Unavailable when there is no git;
+/// Failed too when git cannot be started.
 /// Lock paths: dir's own index.lock (`git_run_lock_paths`), named by `locks_left_after` for the `sparse-checkout set`
 /// and `read-tree` runs (not the rev-parse read) when the call is stopped.
 pub(crate) fn git_choose_paths(policy: GitEnvPolicy, dir: &Path, paths: &[String]) -> Result<(), VcsError> {

@@ -19,10 +19,11 @@ use std::process::{Output, Stdio};
 /// (git's exit decides the answer). Stdout and stderr are each read on a thread, so a chatty git cannot fill either
 /// pipe and stall while this thread waits for its exit. `limit` sets `git_wait`'s wait. Git's exit status, stdout and
 /// stderr whatever the exit; `git_spawn`'s error when it answers one (NotAWorkingCopy when `cwd` does not exist or is
-/// not a folder; Unavailable when there is no git, git cannot be spawned, or the call is stopped before git starts);
-/// otherwise `git_run_child`'s error: Failed when git's wait failed and git was stopped,
-/// Unavailable when a pipe cannot be read, the call is stopped while git runs or while the readers are joined, a
-/// bounded wait gives up, or a reader thread fails.
+/// not a folder; Failed when git cannot be started; Unavailable when there is no git or the call is stopped before git
+/// starts; Stopped when the call stops before a try to start git (`start_retry` checks before each try));
+/// otherwise `git_run_child`'s error: Failed when git's wait failed and git was stopped, or when a pipe cannot be read
+/// or a reader thread fails or panics; Unavailable when the call is stopped while git runs or its readers are joined
+/// (which `GitVcsUnder::run` answers as Stopped) or a bounded wait or the signing run's joins give up.
 pub(crate) fn git_run_output<S: AsRef<OsStr>>(
     cwd: &Path,
     args: &[S],

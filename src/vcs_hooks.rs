@@ -4,7 +4,7 @@
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
 
-use super::{Vcs, Revision, HookedCommit, HooksFolder, VcsError, Person};
+use super::{Vcs, Revision, HookedCommit, HooksFolder, SignedHookedCommit, VcsError, Person};
 use std::path::Path;
 
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
@@ -41,6 +41,27 @@ pub trait VcsHooks {
     ) -> Result<HookedCommit, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 91. Question 74's commit of the same arguments, in every step and every rule, signed exactly as question 90
+    /// signs. Refused as question 54 is before anything runs; then the configuration read of question 90, before the
+    /// private index is set, so a configured value the system cannot read as a boolean is Failed with its words before
+    /// any hook runs. A hook's refusal is `Refused` as in question 74, and no signing run starts. Once the hooks pass,
+    /// the commit of the tree and message they left is question 90's: `Committed` with the new commit, its message as
+    /// commit-msg left it, byte for byte, and whether it was signed; a signer that fails is `SigningFailed` with its
+    /// words, no signed commit exists, the unsigned commit is left unreferenced and the hooks have run. The signing run
+    /// never waits on a person at a terminal and is never taken as stuck; at the total limit it is stopped with its
+    /// signer and the answer is Unavailable. A system that cannot answer keeps this default, Unavailable.
+    fn commit_with_hooks_signed_if_configured(
+        &self,
+        _dir: &Path,
+        _tree: &Revision,
+        _parents: &[Revision],
+        _message: &str,
+        _author: Option<Person>,
+        _committer: Option<Person>,
+    ) -> Result<SignedHookedCommit, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsHooks for T {
@@ -57,5 +78,16 @@ impl<T: Vcs + ?Sized> VcsHooks for T {
         committer: Option<Person>,
     ) -> Result<HookedCommit, VcsError> {
         Vcs::commit_with_hooks(self, dir, tree, parents, message, author, committer)
+    }
+    fn commit_with_hooks_signed_if_configured(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<SignedHookedCommit, VcsError> {
+        Vcs::commit_with_hooks_signed_if_configured(self, dir, tree, parents, message, author, committer)
     }
 }

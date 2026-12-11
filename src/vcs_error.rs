@@ -8,11 +8,11 @@ use std::path::PathBuf;
 pub enum VcsError {
     /// The folder is not inside a working copy, or does not exist or is not a folder.
     NotAWorkingCopy,
-    /// The version-control system could not be run, or was stopped by the crate's own time limit (stuck, or past its cap).
+    /// There is no version-control system to run, or the crate's own time limit (stuck, or past its cap) stopped it.
     Unavailable,
-    /// It ran and failed, or gave an answer that cannot be used: the failure carries the message that says why;
-    /// when git exited non-zero with a code, that code; the arguments git ran with; and, when a signal the crate did
-    /// not send ended git, that signal.
+    /// It ran and failed, could not be started, or gave an answer that cannot be used: the failure carries the message
+    /// that says why; when git exited non-zero with a code, that code; the arguments git ran with; when a signal the
+    /// crate did not send ended git, that signal; and when git could not be started, the OS error number.
     Failed(VcsFailure),
     /// The call passed its deadline or its handle was cancelled, so it stopped before it answered; a git it had
     /// started was stopped first. What git wrote before the stop stays; the caller reads the state again before going

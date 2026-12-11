@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 97 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 100 methods; the five capability
 //! traits each hold their part in their own file.
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
@@ -9,7 +9,7 @@ use super::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, TrackedEntry, 
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use super::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
 use super::{CommitSignature, Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion, TreeEntryAt};
-use super::{FileKindSettings, IgnoreRuleFile, WorktreeLink};
+use super::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 /// The questions of R-24.5 / S-98: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files
@@ -24,15 +24,18 @@ use std::path::{Path, PathBuf};
 /// `ignore_rule_files_by_role` and `worktree_link`; and the questions Jin asks, 83 and 84, and 85 with Mortar: `folder_ignored_files`,
 /// `sparse_leaves_out` and `sparse_off`; and the question Tessera asks for its watcher, 86, `head_watch_paths`; and the
 /// question Jin asks for file kinds, 87, `file_kind_settings`; and the question Jin asks for its key, 88,
-/// `uncommitted_diff_as_stored`; and the question Jin asks for ignored folders, 89, `folder_ignored_folders`.
+/// `uncommitted_diff_as_stored`; and the question Jin asks for ignored folders, 89, `folder_ignored_folders`; and the
+/// questions Wuji asks for signed commits, 90, `commit_tree_signed_if_configured`, and 91,
+/// `commit_with_hooks_signed_if_configured`; and the question Wuji asks for a setting's scope and file, 92,
+/// `config_origin`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
 /// callers keep their own walk-up and canonical step. A method's doc may name the callers that ask its question, and names
 /// the fork code it reproduces, where there is one (paths from the repository root; `fork :N` is 4fdda779 src/extraction/index.ts:N;
 /// `blast/diff.ts`, `orphans/index.ts` and `shared/git.ts` are under 4fdda779 src/extensions/queries/).
-/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index`, `files_as_tree`'s `add --sparse -A` and
-/// `write-tree` are never taken as stuck), except the copy and write calls of questions 19, 22, 23, 24, 25,
+/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index`, `files_as_tree`'s `add --sparse -A`,
+/// `write-tree` and 90's and 91's signing runs are never taken as stuck), except the copy and write calls of questions 19, 22, 23, 24, 25,
 /// 29 and 30, the reads of 27 and 28, question 14's read (how many bytes it reads is the caller's), the network read
 /// of 49's `remote_refs`, every run but an armed call's lock-path `rev-parse` read of the working-copy writes 61 to 67 and 85, the network writes 68, 69 and 69a and
 /// packing 70, which have no time limit (the top-level read inside 19 and 25, and 85's read of the index as 79
@@ -581,6 +584,28 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
+    /// 90. Question 54's commit of the same arguments, signed exactly when the system's configuration says commits
+    /// are signed (git's `commit.gpgsign`, read as `git commit` reads it). Refused as question 54 is before anything
+    /// runs; a configured value the system cannot read as a boolean is Failed with its words and nothing is written.
+    /// Not signing is question 54's commit, `Committed { signed: false }`. Signing makes question 54's commit first,
+    /// so its refusals and failures answer as question 54's do (that commit is left unreferenced), then the same
+    /// commit signed with the configured key, format and program (the crate names none), `Committed { signed: true }`
+    /// with the signed commit's id; a signer that fails is `SigningFailed` with its words. The signing run never waits
+    /// on a person at a terminal: a key that needs a passphrase typed fails at once, one an agent holds signs. It is
+    /// never taken as stuck; at the total limit it is stopped with its signer and the answer is Unavailable. A system
+    /// that cannot answer keeps this default, Unavailable.
+    fn commit_tree_signed_if_configured(
+        &self,
+        _dir: &Path,
+        _tree: &Revision,
+        _parents: &[Revision],
+        _message: &str,
+        _author: Option<Person>,
+        _committer: Option<Person>,
+    ) -> Result<SignedCommitOutcome, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
     /// 55. Merges `theirs` into `ours` and writes the merged tree, Clean or Conflicted naming each conflicted path
     /// (which may be absent from the tree); merge attributes are read from `attributes_from`, and without `base` the
     /// system's own merge base is used. Objects only: no ref moves and the working copy's index and files are
@@ -856,6 +881,27 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
+    /// 91. Question 74's commit of the same arguments, in every step and every rule, signed exactly as question 90
+    /// signs. Refused as question 54 is before anything runs; then the configuration read of question 90, before the
+    /// private index is set, so a configured value the system cannot read as a boolean is Failed with its words before
+    /// any hook runs. A hook's refusal is `Refused` as in question 74, and no signing run starts. Once the hooks pass,
+    /// the commit of the tree and message they left is question 90's: `Committed` with the new commit, its message as
+    /// commit-msg left it, byte for byte, and whether it was signed; a signer that fails is `SigningFailed` with its
+    /// words, no signed commit exists, the unsigned commit is left unreferenced and the hooks have run. The signing run
+    /// never waits on a person at a terminal and is never taken as stuck; at the total limit it is stopped with its
+    /// signer and the answer is Unavailable. A system that cannot answer keeps this default, Unavailable.
+    fn commit_with_hooks_signed_if_configured(
+        &self,
+        _dir: &Path,
+        _tree: &Revision,
+        _parents: &[Revision],
+        _message: &str,
+        _author: Option<Person>,
+        _committer: Option<Person>,
+    ) -> Result<SignedHookedCommit, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
     /// 75. Every entry of the index of `dir`'s working copy, whatever folder of it `dir` is, in the index's order, each
     /// as the system records it: its path relative to the top of the working copy, its kind from its mode, the id of
     /// the object it records and its stage (0 for a merged path, 1 to 3 for an unmerged path's base, ours and theirs),
@@ -1045,6 +1091,28 @@ pub trait Vcs {
     /// question 83, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers Stopped
     /// before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Jin.
     fn folder_ignored_folders(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 92. The value git uses for `key` in `dir`, with the scope and the file it came from; None when no file sets
+    /// `key`. One bounded read in `dir`, `git config --show-scope --show-origin -z --get <key>`, over the configuration
+    /// git reads there (system, global, the repository's, its worktree config where `extensions.worktreeConfig` is on,
+    /// and includes); config injected through `GIT_CONFIG_PARAMETERS` or `GIT_CONFIG_COUNT` is not read, as the crate
+    /// removes it from every git run, and the run gives no `-c diff.autoRefreshIndex=false`, so a question for that key
+    /// answers the repository's setting. A `key` that starts with `-` or holds a NUL or a line break is Failed("not a
+    /// config key") before git runs. Where `key` is set more than once, the last is answered, as git uses it; an
+    /// included file is named itself, with the scope of the file that includes it; the value is as written (an empty
+    /// value `""`, a line break kept), not read as a boolean or a path. The origin is always absolute: where git prints
+    /// it relative, it is joined to the top of `dir`'s working copy, found by one more bounded `rev-parse
+    /// --show-toplevel` (without the crate's `-c`). Its exit 128 saying "must be run in a work tree" (no working tree:
+    /// a bare repository's top, a `.git` folder) or "not a git repository" (`dir` in no repository) joins the origin
+    /// to `dir` made absolute; any other failure of it is Failed with git's words. Exit 1 with nothing on stderr is
+    /// None; exit 1 with stderr (a key git refuses) and every other failing exit are Failed with git's
+    /// words, and a record the crate cannot read is Failed naming it. A `dir` in no repository answers from the system
+    /// and global files, Ok; a `dir` that does not exist is NotAWorkingCopy. As every call (spec section 11), a call
+    /// given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers Stopped. A system that
+    /// cannot answer keeps this default, Unavailable. Answers Wuji.
+    fn config_origin(&self, _dir: &Path, _key: &str) -> Result<Option<ConfigSetting>, VcsError> {
         Err(VcsError::Unavailable)
     }
 }

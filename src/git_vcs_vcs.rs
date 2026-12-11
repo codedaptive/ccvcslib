@@ -27,10 +27,13 @@ use super::git_folder_ignored_files::git_folder_ignored_files;
 use super::git_folder_ignored_folders::git_folder_ignored_folders;
 use super::git_head_watch_paths::git_head_watch_paths;
 use super::git_file_kind_settings::git_file_kind_settings;
+use super::git_config_origin::git_config_origin;
 use super::git_sparse_leaves_out::git_sparse_leaves_out;
 use super::git_commit_index::git_commit_index;
 use super::git_commit_with_hooks::git_commit_with_hooks;
+use super::git_commit_with_hooks_signed_if_configured::git_commit_with_hooks_signed_if_configured;
 use super::git_commit_tree::git_commit_tree;
+use super::git_commit_tree_signed_if_configured::git_commit_tree_signed_if_configured;
 use super::git_commits_between::git_commits_between;
 use super::git_common_ancestor::git_common_ancestor;
 use super::git_copy_repository_at::git_copy_repository_at;
@@ -101,7 +104,7 @@ use super::git_working_copy_root::git_working_copy_root;
 use super::git_working_tree_diff::git_working_tree_diff;
 use super::AddedLines;
 use super::CommitSignature;
-use super::{FileKindSettings, IgnoreRuleFile, WorktreeLink};
+use super::{ConfigSetting, FileKindSettings, IgnoreRuleFile, WorktreeLink};
 use super::HooksFolder;
 use super::IndexEntry;
 use super::IndexTreeOutcome;
@@ -110,7 +113,7 @@ use super::RevisionEntry;
 use super::RevisionEntryKind;
 use super::Listing;
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove};
-use super::{MergeOutcome, ReplayOutcome};
+use super::{MergeOutcome, ReplayOutcome, SignedCommitOutcome, SignedHookedCommit};
 use super::{Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion};
 use super::TrackedEntry;
 use super::TreeEntry;
@@ -444,6 +447,21 @@ impl Vcs for GitVcs {
         git_commit_tree(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
     }
 
+    /// `git_commit_tree_signed_if_configured`: the bounded `commit.gpgsign` read, `commit_tree`'s run, and when
+    /// signing the signing run's `commit-tree -S`.
+    fn commit_tree_signed_if_configured(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<SignedCommitOutcome, VcsError> {
+        let (author, committer) = (author.as_ref(), committer.as_ref());
+        git_commit_tree_signed_if_configured(self.policy, dir, tree, parents, message, author, committer)
+    }
+
     /// `git_write_blob`: one bounded `hash-object -w --no-filters --stdin` run writing the blob object only.
     fn write_blob(&self, dir: &Path, bytes: &[u8]) -> Result<Revision, VcsError> {
         git_write_blob(self.policy, dir, bytes)
@@ -624,6 +642,21 @@ impl Vcs for GitVcs {
         git_commit_with_hooks(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
     }
 
+    /// `git_commit_with_hooks_signed_if_configured`: the bounded `commit.gpgsign` read, then `commit_with_hooks`' runs,
+    /// and when signing the signing run's `commit-tree -S` after its `commit-tree`.
+    fn commit_with_hooks_signed_if_configured(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<SignedHookedCommit, VcsError> {
+        let (author, committer) = (author.as_ref(), committer.as_ref());
+        git_commit_with_hooks_signed_if_configured(self.policy, dir, tree, parents, message, author, committer)
+    }
+
     /// `git_index_entries`: one bounded `ls-files -s -z --full-name -- :/`; answers Jin's runners.
     fn index_entries(&self, dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
         git_index_entries(self.policy, dir)
@@ -682,6 +715,12 @@ impl Vcs for GitVcs {
     /// defaults where unset; answers Jin.
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         git_file_kind_settings(self.policy, dir)
+    }
+
+    /// `git_config_origin`: one bounded `git config --show-scope --show-origin -z --get` for `key`, its origin made
+    /// absolute by one more bounded `rev-parse --show-toplevel` where git printed it relative; answers Wuji.
+    fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {
+        git_config_origin(self.policy, dir, key)
     }
 
     /// `git_uncommitted_diff_as_stored`: question 21's runs with `core.fileMode` as `dir`'s configuration sets it and

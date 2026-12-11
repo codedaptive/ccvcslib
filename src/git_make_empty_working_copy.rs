@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 /// `worktree add --no-checkout -b <short> -- <into> <revision>`, or `--detach` in place of `-b <short>`. The copy
 /// holds only its `.git` file and no index file, as git leaves it: its paths can be chosen (66) or filled (65)
 /// before any file is written. git's refusal (an existing branch is exit 255) is Failed with its exit code and words,
-/// Unavailable when git cannot run.
+/// Unavailable when there is no git; Failed too when git cannot be started.
 /// Lock paths: after the refusals, an armed call makes one lock read (`git_run_lock_paths`) naming `<common>/refs/heads/<short>.lock` with
 /// a branch, the new worktree's `<common>/worktrees/<name>/HEAD.lock` (`<name>` the final component of `into`) and
 /// `<common>/packed-refs.lock`, named by `locks_left_after` around the `worktree add` run. When git names the worktree

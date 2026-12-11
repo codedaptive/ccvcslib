@@ -12,6 +12,7 @@ fn run_failure_gives_a_failed_its_masked_args_and_signal_and_keeps_other_errors(
         exit_status: None,
         args: vec!["ls-remote".into(), "https://***@h/x".into()],
         signal: Some(9),
+        os_error: None,
     };
     let rows = [
         ("failed", VcsError::Failed(VcsFailure::new("boom", None)), VcsError::Failed(expected)),

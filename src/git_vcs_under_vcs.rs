@@ -8,7 +8,7 @@ use super::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnReposito
 use super::{RefPush, RefValue, ReplayOutcome, Revision, RevisionEntry, RevisionEntryKind, SeriesRange};
 use super::{SiblingWorkingCopy, SystemVersion, TrackedEntry, TreeEntry, TreeEntryAt, TreeWithPathsOutcome};
 use super::{GitVcsUnder, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles};
-use super::{FileKindSettings, IgnoreRuleFile, WorktreeLink};
+use super::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 impl Vcs for GitVcsUnder {
@@ -269,6 +269,18 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::commit_tree(vcs, dir, tree, parents, message, author, committer))
     }
 
+    fn commit_tree_signed_if_configured(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<SignedCommitOutcome, VcsError> {
+        self.run(|vcs| Vcs::commit_tree_signed_if_configured(vcs, dir, tree, parents, message, author, committer))
+    }
+
     fn write_blob(&self, dir: &Path, bytes: &[u8]) -> Result<Revision, VcsError> {
         self.run(|vcs| Vcs::write_blob(vcs, dir, bytes))
     }
@@ -416,6 +428,18 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::commit_with_hooks(vcs, dir, tree, parents, message, author, committer))
     }
 
+    fn commit_with_hooks_signed_if_configured(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<SignedHookedCommit, VcsError> {
+        self.run(|vcs| Vcs::commit_with_hooks_signed_if_configured(vcs, dir, tree, parents, message, author, committer))
+    }
+
     fn index_entries(&self, dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
         self.run(|vcs| Vcs::index_entries(vcs, dir))
     }
@@ -458,6 +482,10 @@ impl Vcs for GitVcsUnder {
 
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         self.run(|vcs| Vcs::file_kind_settings(vcs, dir))
+    }
+
+    fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {
+        self.run(|vcs| Vcs::config_origin(vcs, dir, key))
     }
 
     fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {

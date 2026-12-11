@@ -2,31 +2,14 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::Path;
 use std::process::{Command, Stdio};
 
 use ccvcslib::{CommitSignature, GitVcs, Revision, SignatureVerdict, Vcs, VcsError};
-use crate::git_fixture::git_out;
+use crate::git_fixture::{generate_key, git_out, ssh_keygen_on_path};
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[derive(Clone, Copy)]
 enum Case { Unsigned, Unknown, AnnotatedTag, SignedTag, Tree, Allowed, NoSigners, NotAllowed, Tampered }
-
-/// Whether a `PATH` entry holds `ssh-keygen` (`ssh-keygen.exe` on Windows). Looked up rather than run: Windows
-/// OpenSSH's `ssh-keygen` does not exit on a usage probe such as `-?`.
-fn ssh_keygen_on_path() -> bool {
-    let name = if cfg!(windows) { "ssh-keygen.exe" } else { "ssh-keygen" };
-    std::env::var_os("PATH")
-        .is_some_and(|paths| std::env::split_paths(&paths).any(|entry| entry.join(name).is_file()))
-}
-
-fn generate_key(path: &Path, comment: &str) {
-    // Stdin is closed: status() would otherwise inherit the stdin of the test, so ssh-keygen cannot wait on it.
-    let status = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-C", comment, "-f"])
-        .arg(path).stdin(Stdio::null()).status().unwrap();
-    assert!(status.success(), "ssh-keygen failed");
-}
 
 fn signature_case(case: Case) {
     let tmp = TempDir::new("commit-signature");

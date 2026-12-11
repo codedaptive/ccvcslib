@@ -11,7 +11,8 @@ use super::GitEnvPolicy;
 /// (`release_tags` one call, `hooks_dir` two) make the calls named. Each call runs the command of the call it reproduces
 /// (the fork's, where the fork has one) with that call's output handling; the one spawn, `git_spawn` (through `git_spawn_sets`, which takes the call's slot, `take_git_slot`), and the two
 /// runs over it, `git_run_output` and `git_run_counted` (the one `listing_size` runs), set the environment
-/// (`git_command`) and the wait (`git_wait`) under them all.
+/// (`git_command`) and the wait (`git_wait`) under them all; the signing run of questions 90 and 91,
+/// `git_run_signing`, starts through `git_spawn_sets` too, in a group of its own (section 27).
 /// Reads are bounded (10 s stuck, 60 s in all, `git_limit_bounds`), except `remote_refs`' network read, `stored_contents`' read and the build
 /// id's two (named last); the calls
 /// that copy or write a working copy (`make_working_copy_at`, `copy_repository_at`, `track_paths_with_kinds`,

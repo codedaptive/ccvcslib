@@ -5,11 +5,13 @@
 //! the git-process cap and the system's version.
 //! Every capability trait's methods are answered by GitVcs, not the trait default.
 //! Stored-object reads ignore replace refs; sparse indexes, patterns and sparse off, tracked paths, ignore roles, folder ignored
-//! files and folder ignored folders, worktree links, HEAD watch paths, file kind settings and stored-mode diffs are covered.
+//! files and folder ignored folders, worktree links, HEAD watch paths, file kind settings, config origins and stored-mode
+//! diffs are covered.
 //! Stored history, untouched indexes and the git 2.46.0 floor are exercised with real repositories.
 //! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
 //! `revision`'s answers in and outside a working copy and for a missing folder run in first_question_example.
-//! Missing paths and paths that are not folders are covered in git_vcs_missing_folder.
+//! Missing paths and paths that are not folders are covered in git_vcs_missing_folder; git start failures in
+//! git_vcs_start_failure.
 
 mod first_question_example;
 mod git_fixture;
@@ -19,6 +21,7 @@ mod git_vcs_changes;
 mod git_vcs_commit_reads;
 mod git_vcs_commit_signature;
 mod git_vcs_commit_writes;
+mod git_vcs_config_origin;
 mod git_vcs_failure_signal;
 mod git_vcs_file_at_revision;
 mod git_vcs_file_bytes;
@@ -42,9 +45,12 @@ mod git_vcs_remotes;
 mod git_vcs_revision_contents;
 mod git_vcs_runner_reads;
 mod git_vcs_runner_writes;
+mod git_vcs_signed_commits;
 mod git_vcs_skip_worktree;
 mod git_vcs_sparse_leaves_out;
 mod git_vcs_sparse_off;
+#[cfg(unix)]
+mod git_vcs_start_failure;
 mod git_vcs_stored_history;
 mod git_vcs_stored_objects;
 mod git_vcs_reads_leave_index;

@@ -15,7 +15,8 @@ use std::path::Path;
 /// Adds `paths` to the folders `dir`'s partial working copy holds and writes them. Before anything runs:
 /// `check_cone_paths`' refusal. Then one run in `dir` with no time limit, `GIT_ENV_STORED` and
 /// `GIT_LITERAL_PATHSPECS=1`: `sparse-checkout add -- <paths...>`; no paths adds nothing. On a copy that is not
-/// partial git refuses (exit 128), Failed with its exit code and words; Unavailable when git cannot run.
+/// partial git refuses (exit 128), Failed with its exit code and words; Unavailable when there is no git; Failed too
+/// when git cannot be started.
 /// Lock paths: dir's own index.lock (`git_run_lock_paths`), named by `locks_left_after` for the `sparse-checkout add`
 /// run when the call is stopped. An armed call reads the lock path before that run: one run more.
 pub(crate) fn git_add_paths(policy: GitEnvPolicy, dir: &Path, paths: &[String]) -> Result<(), VcsError> {

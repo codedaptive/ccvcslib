@@ -31,7 +31,8 @@ use std::path::Path;
 ///    either read failing, is write-tree's own Failed with its exit code and words.
 ///
 /// Only objects are written: no ref moves, and the real index and the files are untouched; the copy is removed on
-/// every return. Unavailable when git cannot run, Failed when its wait failed (git is then stopped).
+/// every return. Unavailable when there is no git, Failed when git cannot be started or its wait failed (git is then
+/// stopped).
 pub(crate) fn git_index_as_tree(policy: GitEnvPolicy, dir: &Path) -> Result<IndexTreeOutcome, VcsError> {
     let temp = TempIndex::seeded(policy, dir, &[])?;
     let env = [GIT_ENV_STORED.as_slice(), &temp.env()].concat();

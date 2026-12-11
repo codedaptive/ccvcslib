@@ -1,4 +1,5 @@
-//! `git_command`: the `git <args>` command `git_spawn_sets` starts for `git_spawn` and `git_hook_run`.
+//! `git_command`: the `git <args>` command `git_spawn_sets` starts for `git_spawn`, `git_hook_run` and
+//! `git_run_signing`.
 //!
 //! No sibling unit tests: what it builds is only seen by running git, which a unit test may not; its ZITs are the
 //! readers of the runs over `git_spawn`, `git_run`'s in `src/git_run_tests.rs`, the commits' in `tests/vcs/git_vcs_commit_writes.rs` and
@@ -11,7 +12,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// `git <args>` in `cwd`, stdin from `stdin`, stdout and stderr piped, with the inherited variables `git_env_removed`
-/// picks under `policy` removed, then the caller's `sets` pairs set (`git_spawn` passes `git_env_sets`', `git_hook_run` its `HOOK_RUN_SETS`), then this
+/// picks under `policy` removed, then the caller's `sets` pairs set (`git_spawn` and `git_run_signing` pass
+/// `git_env_sets`', `git_hook_run` its `HOOK_RUN_SETS`), then this
 /// run's own `env` applied in order: `(name, Some(value))` sets `name`, `(name, None)` removes it. Each step comes
 /// after the one before because a command keeps the last write per name: under Hook the removal takes every inherited
 /// `GIT_*` name, so a pair set before it would be erased, and `env` comes last so one run can fix or drop a name

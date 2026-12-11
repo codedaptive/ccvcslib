@@ -41,7 +41,7 @@ static SETUP: OnceLock<(GitSlotToken, Option<PathBuf>, usize)> = OnceLock::new()
 /// locked, before or during the wait: the cap must never be why a question gets no answer, and no git runs uncapped.
 /// The slot's `GitGroup` is the git's own only when no token was inherited and the call armed on this thread has a
 /// deadline or a handle (`CallScope::armed`): a hook's own questions stay in the parent git's group, so the parent's
-/// stop reaches them. None only when the call is stopped (`CallScope::check`) during the wait (`git_slot_wait`).
+/// stop reaches them. Its `session` is false here; `git_spawn_sets` sets it for the signing run. None only when the call is stopped (`CallScope::check`) during the wait (`git_slot_wait`).
 pub(crate) fn take_git_slot() -> Option<GitSlot> {
     let (token, folder, count) = SETUP.get_or_init(|| {
         let folder = git_slot_folder_usable();

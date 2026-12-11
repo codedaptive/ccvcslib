@@ -178,6 +178,7 @@ fn reads_answers() {
         worktree_link(),
         head_watch_paths(),
         file_kind_settings(),
+        config_origin("core.hooksPath"),
         uncommitted_diff_as_stored(),
     );
     assert_read_answers!(vcs, under, repo.join("src").as_path();
@@ -201,6 +202,7 @@ fn writes_answers() {
         move_refs(dir, &moves, None),
         put_on_branch(dir, "refs/heads/main", None),
         commit_tree(dir, &id, &[], "m", None, None),
+        commit_tree_signed_if_configured(dir, &id, &[], "m", None, None),
         merge_trees(dir, &id, &id, None, &id),
         replay_onto(dir, &id, "refs/heads/main", &id, &id),
         files_as_tree(dir, &id, &[]),
@@ -263,5 +265,6 @@ fn hooks_answer() {
     assert_answers!(vcs;
         hooks_folder(dir),
         commit_with_hooks(dir, &id, &[], "m", None, None),
+        commit_with_hooks_signed_if_configured(dir, &id, &[], "m", None, None),
     );
 }

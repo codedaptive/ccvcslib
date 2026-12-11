@@ -18,7 +18,8 @@ fn unit_a_status_128_not_a_repository_is_case_insensitive() {
 #[test]
 fn unit_a_other_exits_are_trimmed_failures_carrying_the_status() {
     let batch = vec!["cat-file".to_string(), "--batch".to_string()];
-    let killed = VcsFailure { message: "killed".into(), exit_status: None, args: batch.clone(), signal: Some(9) };
+    let killed =
+        VcsFailure { message: "killed".into(), exit_status: None, args: batch.clone(), signal: Some(9), os_error: None };
     let rows = [
         (
             Some(1),

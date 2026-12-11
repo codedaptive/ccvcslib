@@ -1,10 +1,52 @@
 //! Helpers for the `GitVcs` integration tests: what plain git prints, the oracle the answers are checked against,
 //! a commit of everything, and a snapshot of the index to check a read leaves it unchanged.
+//! The pty fixture uses unsafe libc calls to give the child a controlling terminal.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::test_repo::{git, init_repo};
+
+/// Whether PATH contains ssh-keygen; probing it can hang on Windows.
+pub fn ssh_keygen_on_path() -> bool {
+    let name = if cfg!(windows) { "ssh-keygen.exe" } else { "ssh-keygen" };
+    std::env::var_os("PATH")
+        .is_some_and(|paths| std::env::split_paths(&paths).any(|entry| entry.join(name).is_file()))
+}
+
+/// Generates a passphrase-free SSH signing key.
+pub fn generate_key(path: &Path, comment: &str) {
+    let status = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", comment, "-f"])
+        .arg(path).stdin(Stdio::null()).status().unwrap();
+    assert!(status.success(), "ssh-keygen failed");
+}
+
+/// Runs a child with a controlling pseudo-terminal, keeping the master open until it exits.
+#[cfg(unix)]
+#[allow(dead_code)]
+pub fn output_with_controlling_terminal(command: &mut Command) -> std::process::Output {
+    use std::os::fd::{FromRawFd, AsRawFd};
+    use std::os::unix::process::CommandExt;
+    let mut master = -1;
+    let mut slave = -1;
+    // openpty supplies owned descriptors; the child becomes a session leader before acquiring the slave.
+    unsafe {
+        assert_eq!(libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()), 0);
+        let master = std::fs::File::from_raw_fd(master);
+        let slave = std::fs::File::from_raw_fd(slave);
+        let fd = slave.as_raw_fd();
+        command.pre_exec(move || {
+            if libc::setsid() == -1 || libc::ioctl(fd, libc::TIOCSCTTY.into(), 0) == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+        let output = command.output().unwrap();
+        drop((master, slave));
+        output
+    }
+}
 
 /// `git <args>` in `cwd`, its stdout trimmed; panics when git fails.
 pub fn git_out(cwd: &Path, args: &[&str]) -> String {

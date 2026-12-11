@@ -27,8 +27,8 @@ use std::path::{Path, PathBuf};
 /// is a ref transaction, so its hooks run and read the label too. A network write, so it runs with no
 /// time limit (`GitLimit::Unlimited`, spec 5.3); `git_env_sets` keeps it from waiting on a credential prompt. It reads
 /// `git_run_output`, not `git_run_with_input`: git exits 1 when any ref is refused and the records are on stdout,
-/// which `git_run_with_input` drops on a non-zero exit. Unavailable when git cannot run, Failed when its wait failed
-/// (git is then stopped).
+/// which `git_run_with_input` drops on a non-zero exit. Unavailable when there is no git, Failed when git cannot be
+/// started or its wait failed (git is then stopped).
 /// Lock paths: the remote-tracking refs' (`tracking_lock_paths`), named by `locks_left_after`; the remote's are its own.
 pub(crate) fn git_push_refs(
     policy: GitEnvPolicy,
