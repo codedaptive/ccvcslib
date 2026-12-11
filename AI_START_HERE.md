@@ -93,7 +93,7 @@ if !version.meets_write_floor {
 ## Why try it
 
 `cargo test` on v0.7.3 runs 448 unit tests and 355 integration tests, 803 in all, and all pass. The integration tests
-run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 with git 2.56.0,
+run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 printed
 `test result: ok. 448 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
 `test result: ok. 354 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
 process. Run it yourself and read the same lines.
