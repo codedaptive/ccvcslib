@@ -14,7 +14,7 @@ use std::path::Path;
 /// names the folder the caller means; Failed when it cannot be (an empty path) or is not UTF-8. Then one run in
 /// `dir` with no time limit and `GIT_ENV_STORED`: `worktree remove -- <copy>`, with `--force` before `--` only when
 /// `even_with_changes`. A copy with changes and no `--force` is git's refusal (exit 128) with nothing removed,
-/// Failed with its exit code and words; Unavailable when git cannot run.
+/// Failed with its exit code and words; Unavailable when there is no git; Failed too when git cannot be started.
 pub(crate) fn git_remove_working_copy(
     policy: GitEnvPolicy,
     dir: &Path,

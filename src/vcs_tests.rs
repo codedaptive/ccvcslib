@@ -105,6 +105,7 @@ mod capability_union {
             ("worktree_link", u.worktree_link(dir).err()),
             ("head_watch_paths", u.head_watch_paths(dir).err()),
             ("file_kind_settings", u.file_kind_settings(dir).err()),
+            ("config_origin", u.config_origin(dir, "a.b").err()),
             ("uncommitted_diff_as_stored", u.uncommitted_diff_as_stored(dir).err()),
             ("record_nested_repository", u.record_nested_repository(dir, "p", &id).err()),
             ("track_paths_with_kinds", u.track_paths_with_kinds(dir, &[]).err()),
@@ -113,6 +114,7 @@ mod capability_union {
             ("move_refs", u.move_refs(dir, &moves, None).err()),
             ("put_on_branch", u.put_on_branch(dir, "refs/heads/main", None).err()),
             ("commit_tree", u.commit_tree(dir, &id, &[], "m", None, None).err()),
+            ("commit_tree_signed_if_configured", u.commit_tree_signed_if_configured(dir, &id, &[], "m", None, None).err()),
             ("merge_trees", u.merge_trees(dir, &id, &id, None, &id).err()),
             ("replay_onto", u.replay_onto(dir, &id, "refs/heads/main", &id, &id).err()),
             ("files_as_tree", u.files_as_tree(dir, &id, &[]).err()),
@@ -140,6 +142,10 @@ mod capability_union {
             ("push_refs_atomic", u.push_refs_atomic(dir, "origin", &pushes, None).err()),
             ("hooks_folder", u.hooks_folder(dir).err()),
             ("commit_with_hooks", u.commit_with_hooks(dir, &id, &[], "m", None, None).err()),
+            (
+                "commit_with_hooks_signed_if_configured",
+                u.commit_with_hooks_signed_if_configured(dir, &id, &[], "m", None, None).err(),
+            ),
         ];
         for (method, error) in defaulted {
             assert_eq!(error, Some(VcsError::Unavailable), "{method}");

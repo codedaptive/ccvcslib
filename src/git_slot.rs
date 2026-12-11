@@ -10,9 +10,9 @@ use std::ffi::OsString;
 
 /// One git's slot (`take_git_slot`): `held` is the locked slot file or the in-process place, and `token` the value
 /// the git gets in `GIT_SLOT_VAR`: the slot file's absolute path, or `in-process`; `group` is the group the git runs
-/// in, which a stop signals or ends (`git_stop`). Dropping it frees what it holds.
+/// in, which a stop signals or ends (`git_stop`). Dropping it frees what it holds; `git_run_joined` takes `held` out to
+/// free it while keeping `group`.
 pub(crate) struct GitSlot {
-    #[expect(dead_code, reason = "held only for what dropping it frees; it is never read")]
     pub(crate) held: GitSlotHeld,
     pub(crate) token: OsString,
     pub(crate) group: GitGroup,

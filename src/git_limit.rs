@@ -8,9 +8,11 @@ pub(crate) enum GitLimit {
     /// cap (`git_limit_bounds`), since a tool call waits on it.
     Bounded,
     /// A bounded run of an index writer (`read-tree`, `update-index`, `add --sparse -A`, `write-tree`),
-    /// wherever it runs, a private index included: never taken as stuck, only stopped past its cap
-    /// (`git_limit_bounds`). Its work is disk work, and a git waiting on a busy disk shows neither a running thread
-    /// nor CPU growth, so the stuck check would stop a writer that is still working.
+    /// wherever it runs, a private index included, or the signing `commit-tree` of questions 90 and 91
+    /// (`git_run_signing`): never taken as stuck, only stopped past its cap (`git_limit_bounds`). A writer's work is
+    /// disk work, and a git waiting on a busy disk shows neither a running thread nor CPU growth, so the stuck check
+    /// would stop a writer that is still working; the signer may wait on an agent, a pinentry or a key's touch,
+    /// which shows neither either (section 27 step 6, rule 7).
     BoundedWrite,
     /// A copy or write of a working copy (clone, checkout, init, add, update-index): it takes as long as the
     /// repository needs, and stopping it halfway would leave a partial copy or index behind. Also the build id's two

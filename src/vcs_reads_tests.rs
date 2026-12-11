@@ -105,6 +105,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         worktree_link(dir),
         head_watch_paths(dir),
         file_kind_settings(dir),
+        config_origin(dir, "a.b"),
         uncommitted_diff_as_stored(dir),
     );
 }

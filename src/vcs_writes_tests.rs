@@ -29,6 +29,7 @@ fn every_vcs_writes_method_defaults_to_unavailable() {
         move_refs(dir, &moves, None),
         put_on_branch(dir, "refs/heads/main", None),
         commit_tree(dir, &id, &[], "m", None, None),
+        commit_tree_signed_if_configured(dir, &id, &[], "m", None, None),
         merge_trees(dir, &id, &id, None, &id),
         replay_onto(dir, &id, "refs/heads/main", &id, &id),
         files_as_tree(dir, &id, &[]),

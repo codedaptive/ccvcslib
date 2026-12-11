@@ -18,8 +18,8 @@ const POLL: Duration = Duration::from_millis(2);
 
 /// The exit status of `child`, a git started in `group`, or Unavailable when it is given up on: when it has been stuck
 /// for `stall`, or has run for `cap` in all. A git given up on is stopped as a failed wait stops it (`stop_git`): for
-/// an armed call (`CallScope::armed`) its group when it has one, else git alone (`git_stop`); for an unarmed one git
-/// alone killed and reaped. Each look also asks `CallScope::check` whether the call is stopped; when it is, `git_stop`
+/// an armed call (`CallScope::armed`), and for the signing run whatever the call (`GitGroup::session`), its group when
+/// it has one, else git alone (`git_stop`); for any other unarmed run git alone killed and reaped. Each look also asks `CallScope::check` whether the call is stopped; when it is, `git_stop`
 /// stops git (its group when it has one, else git alone), and the answer is Unavailable.
 /// When the wait itself fails, git is stopped and the answer is `stop_failed_wait`'s Failed.
 ///

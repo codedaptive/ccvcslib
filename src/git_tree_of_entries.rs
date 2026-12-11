@@ -20,9 +20,9 @@ use std::path::Path;
 /// two runs, bounded but never taken as stuck, on a fresh, empty `TempIndex`, each with `GIT_ENV_STORED` and the
 /// temp index's `GIT_INDEX_FILE` and `core.splitIndex=false`: `update-index -z --index-info` fed `index_info_stdin`
 /// (each entry's mode, id and path; skipped with no entries), and `write-tree`, read by `reply_tree_id`. An id the
-/// store lacks is git's own refusal at `write-tree`, Failed with its exit code and words; Unavailable when git cannot
-/// run. Only objects are written: the temp index is removed on every return, and the working copy's index is never
-/// read or written.
+/// store lacks is git's own refusal at `write-tree`, Failed with its exit code and words; Unavailable when there is no
+/// git; Failed too when git cannot be started. Only objects are written: the temp index is removed on every return,
+/// and the working copy's index is never read or written.
 pub(crate) fn git_tree_of_entries(
     policy: GitEnvPolicy,
     dir: &Path,

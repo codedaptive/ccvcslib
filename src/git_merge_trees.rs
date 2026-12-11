@@ -18,8 +18,8 @@ use std::path::Path;
 /// <ours> <theirs>` with `GIT_ENV_STORED`, so merge attributes (`merge=union`) come from `attributes_from`'s tree,
 /// not the working copy, and without `base` git finds the merge base itself. It is a write of objects only: git
 /// writes the merged blobs and trees to the store and moves no ref, index or file. Through `git_run_output`, since git
-/// answers a conflict on stdout with exit 1; Unavailable when git cannot run, Failed when its wait failed (git is then
-/// stopped).
+/// answers a conflict on stdout with exit 1; Unavailable when there is no git, Failed when git cannot be started or
+/// its wait failed (git is then stopped).
 pub(crate) fn git_merge_trees(
     policy: GitEnvPolicy,
     dir: &Path,

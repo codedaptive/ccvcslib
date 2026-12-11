@@ -12,8 +12,8 @@ use std::process::Child;
 
 /// Stops `child`, a git started in `group` whose wait failed, and answers `VcsError::Failed` with no exit status:
 /// git's exit is unknown, so no exit code is made up for it. Git is stopped as `stop_git` stops it: for an armed call
-/// (`CallScope::armed`) its group when it has one, else git alone (`git_stop`); for an unarmed one git killed and
-/// waited for, either result ignored. Says on stderr, labelled with this crate, that git's exit was not reported. A git
+/// (`CallScope::armed`), and for the signing run whatever the call (`GitGroup::session`), its group when it has one,
+/// else git alone (`git_stop`); for any other unarmed run git killed and waited for, either result ignored. Says on stderr, labelled with this crate, that git's exit was not reported. A git
 /// killed here answers Failed and names no locks, and marks the armed call (`CallScope::note_failed_wait`) so the call
 /// keeps that Failed over a stop a check finds only after the call answered (`GitVcsUnder::run`); a stop recorded
 /// earlier in the call still answers Stopped.

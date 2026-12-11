@@ -1,5 +1,5 @@
-//! `join_unless_stopped`: how the crate's runs (`git_run_child`, `git_run_counted`) join a reader or feeder thread
-//! after their git has exited, ended early when the call is stopped.
+//! `join_unless_stopped`: how `join_before` joins a run's reader or feeder thread after its git has exited when the
+//! run has no total limit to join by (every run but the signing run), ended early when the call is stopped.
 //!
 //! Its tests are the `join_unless_stopped_integration` module in `src/join_unless_stopped_tests.rs`; its ZITs over the
 //! runs are `git_stop_integration`'s in `src/git_stop_tests.rs`.

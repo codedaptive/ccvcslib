@@ -63,7 +63,13 @@ fn signal_exit_uses_signal_as_status() {
             args: args.clone(),
             signal: Some(9),
         }),
-        Err(VcsError::Failed(VcsFailure { message: "signal: killed".into(), exit_status: None, args, signal: Some(9) }))
+        Err(VcsError::Failed(VcsFailure {
+            message: "signal: killed".into(),
+            exit_status: None,
+            args,
+            signal: Some(9),
+            os_error: None,
+        }))
     );
 }
 

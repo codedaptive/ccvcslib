@@ -23,8 +23,8 @@ use std::path::Path;
 /// keeps git's graft-file hint off stderr, which must be empty for `read_replay` to read exit 1 as Conflicted.
 /// `--ref-action=print` is passed when the usage names it, so git prints the updates instead of making them; a replay
 /// without the option prints them by default. It is a write of objects only: git writes the replayed commits and moves
-/// no ref, index or file. Through `git_run_output`, since git answers a conflict with exit 1; Unavailable when git
-/// cannot run, Failed when its wait failed (git is then stopped).
+/// no ref, index or file. Through `git_run_output`, since git answers a conflict with exit 1; Unavailable when there is
+/// no git, Failed when git cannot be started or its wait failed (git is then stopped).
 pub(crate) fn git_replay_onto(
     policy: GitEnvPolicy,
     dir: &Path,

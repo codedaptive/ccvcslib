@@ -52,8 +52,10 @@ Each of these removes something that goes wrong when a tool runs git by hand.
 - **File names that break parsers.** Paths are read from git separated by NUL bytes, so a space or a line break in
   a file name is one path, not two.
 - **Guessing what an error meant.** Every question answers with a `Result`, and the error is one of four things:
-  the folder is not in a working copy, git could not be run, git ran and failed (with git's message and exit
-  code), or you stopped the call with a deadline or a cancel handle. You never search error text for "not a git repository".
+  the folder is not in a working copy (`NotAWorkingCopy`); no git was found on an absolute `PATH` entry, or the
+  library's own time limit stopped git (`Unavailable`); git failed (`Failed`: git ran and refused, with its message
+  and exit code, or git could not be started, with the system's error number, or its output could not be read); or
+  you stopped the call with a deadline or a cancel handle (`Stopped`). You never search error text for "not a git repository".
 - **Names that git reads as options.** A revision or path beginning with `-` could be taken by git as a flag. Such
   a name either gets "nothing there" without git being run, or is passed so that git can only read it as a name.
 - **A git that hangs.** A read stops after 10 seconds without progress, or 60 seconds in all, and answers
@@ -83,11 +85,11 @@ writes need git 2.46.0 or later.
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "0.7.2"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+That adds `ccvcslib = "0.7.3"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.2" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v0.7.3" }
 ```
 
 To remove it, run `cargo remove ccvcslib`.
@@ -140,16 +142,17 @@ It prints the folder and the full 40-character id of the commit checked out ther
 ### When it fails
 
 Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
-it as `Error: <the error>` and exits 1. The first three below are what the program above answers on v0.7.2;
+it as `Error: <the error>` and exits 1. The first three below are what the program above answers on v0.7.3;
 `tests/vcs/first_question_example.rs` checks the second and third against real git:
 
 | You see | It means | Do this |
 |---|---|---|
-| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry | Install git, or check that `git --version` works in the shell that runs the program. |
+| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git (stuck, or past its cap) | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
 | `Error: NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling. Run it on a folder that holds a repository, or run `git init` there. |
 | `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
+| `Error: Failed(VcsFailure { message: "git could not be started: ...", os_error: Some(24), ... })` | git was found but the system would not start it: too many open files or processes, or a folder git may not enter. `os_error` is the system's error number. On every system but Windows, `EAGAIN`, `EMFILE` and `ENFILE` are tried twice more (after 100 ms, then 400 ms), and the message then ends `(tried N times)`, N the starts made | Raise the open-files limit or wait for the load to drop, then ask again; for a folder git may not enter, fix its permissions. |
 
-`VcsError::Stopped` is the fourth. You see it only if you gave the call a deadline or a cancel handle
+`VcsError::Stopped` is the last. You see it only if you gave the call a deadline or a cancel handle
 (`GitVcs::under(CallControl)`) and it ran out or was cancelled. Read the repository's state before you ask again,
 because git may have written before it stopped.
 
@@ -165,11 +168,11 @@ if !version.meets_write_floor {
 
 ### Why try it
 
-`cargo test` on v0.7.2 runs 432 unit tests and 337 integration tests, 769 in all, and all pass. The integration tests
-run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-10 with git 2.56.0 on macOS,
-`test result: ok. 432 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
-`test result: ok. 336 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
-process. The same 769 pass on Ubuntu, and 666 on native Windows (see Platforms). Run it yourself and read the same
+`cargo test` on v0.7.3 runs 448 unit tests and 355 integration tests, 803 in all, and all pass. The integration tests
+run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 with git 2.56.0 on macOS,
+`test result: ok. 448 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
+`test result: ok. 354 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
+process. On v0.7.2, 769 passed on Ubuntu and 666 on native Windows (see Platforms). Run it yourself and read the same
 lines.
 
 ### Quick start
@@ -347,10 +350,10 @@ trait's method you mean (E0034).
 | Changes | `dirty_paths`, `changed_between`, `changes`, `uncommitted_paths`, `uncommitted_diff`, `added_lines` |
 | Ignore rules | `is_ignored`, `ignored_folders`, `ignore_rule_files` |
 | Refs and remotes | `ref_value`, `refs_under`, `remote_refs`, `move_refs`, `fetch_ref`, `push_refs`, `push_refs_atomic` |
-| Commits and trees | `stage_all`, `commit_index`, `commit_with_hooks`, `commit_tree`, `merge_trees`, `replay_onto` |
+| Commits and trees | `stage_all`, `commit_index`, `commit_with_hooks`, `commit_tree`, `commit_tree_signed_if_configured`, `merge_trees`, `replay_onto` |
 | The index and objects | `index_entries`, `write_blob`, `tree_of_entries`, `commit_signature` |
 | Working copies | `make_working_copy_at`, `set_index`, `move_working_copy`, `choose_paths`, `remove_working_copy` |
-| The system | `system_version`, `can_replay`, `pack_store` |
+| The system | `system_version`, `config_origin`, `can_replay`, `pack_store` |
 
 Things to know before you call them:
 

@@ -3,11 +3,12 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsWrites` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 15 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 16 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, Revision, RevisionEntryKind, VcsError, MoveRefsOutcome, OperationLabel, Person, RefMove};
 use super::{IndexTreeOutcome, MergeOutcome, ReplayOutcome, TreeWithPathsOutcome, Exclude, TreeEntryAt};
+use super::SignedCommitOutcome;
 use std::path::Path;
 
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
@@ -100,6 +101,28 @@ pub trait VcsWrites {
         _author: Option<Person>,
         _committer: Option<Person>,
     ) -> Result<Revision, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 90. Question 54's commit of the same arguments, signed exactly when the system's configuration says commits
+    /// are signed (git's `commit.gpgsign`, read as `git commit` reads it). Refused as question 54 is before anything
+    /// runs; a configured value the system cannot read as a boolean is Failed with its words and nothing is written.
+    /// Not signing is question 54's commit, `Committed { signed: false }`. Signing makes question 54's commit first,
+    /// so its refusals and failures answer as question 54's do (that commit is left unreferenced), then the same
+    /// commit signed with the configured key, format and program (the crate names none), `Committed { signed: true }`
+    /// with the signed commit's id; a signer that fails is `SigningFailed` with its words. The signing run never waits
+    /// on a person at a terminal: a key that needs a passphrase typed fails at once, one an agent holds signs. It is
+    /// never taken as stuck; at the total limit it is stopped with its signer and the answer is Unavailable. A system
+    /// that cannot answer keeps this default, Unavailable.
+    fn commit_tree_signed_if_configured(
+        &self,
+        _dir: &Path,
+        _tree: &Revision,
+        _parents: &[Revision],
+        _message: &str,
+        _author: Option<Person>,
+        _committer: Option<Person>,
+    ) -> Result<SignedCommitOutcome, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -238,6 +261,17 @@ impl<T: Vcs + ?Sized> VcsWrites for T {
         committer: Option<Person>,
     ) -> Result<Revision, VcsError> {
         Vcs::commit_tree(self, dir, tree, parents, message, author, committer)
+    }
+    fn commit_tree_signed_if_configured(
+        &self,
+        dir: &Path,
+        tree: &Revision,
+        parents: &[Revision],
+        message: &str,
+        author: Option<Person>,
+        committer: Option<Person>,
+    ) -> Result<SignedCommitOutcome, VcsError> {
+        Vcs::commit_tree_signed_if_configured(self, dir, tree, parents, message, author, committer)
     }
     fn merge_trees(
         &self,

@@ -16,6 +16,13 @@ fn every_vcs_hooks_method_defaults_to_unavailable() {
     let rows = [
         ("hooks_folder", matches!(NoCapability.hooks_folder(dir), Err(VcsError::Unavailable))),
         ("commit_with_hooks", matches!(commit(&NoCapability, &id), Err(VcsError::Unavailable))),
+        (
+            "commit_with_hooks_signed_if_configured",
+            matches!(
+                NoCapability.commit_with_hooks_signed_if_configured(dir, &id, &[], "m", None, None),
+                Err(VcsError::Unavailable)
+            ),
+        ),
     ];
     let answered: Vec<_> = rows.iter().filter_map(|(name, unavailable)| (!unavailable).then_some(*name)).collect();
     assert!(answered.is_empty(), "not Unavailable by default: {answered:?}");

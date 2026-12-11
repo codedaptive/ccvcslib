@@ -45,6 +45,7 @@ fn folder_ignored_files_matches_git() {
         ("reinclude", &[(".gitignore", "*.log\n!keep.log\n"), ("drop.log", ""), ("keep.log", "")], &["drop.log"]),
         ("excluded-parent", &[(".gitignore", "out/\n!out/keep\n"), ("out/keep", ""), ("out/drop", "")], &["out/drop", "out/keep"]),
         ("escaped", &[(".gitignore", "\\#name\n"), ("#name", ""), ("name", "")], &["#name"]),
+        ("trailing-space", &[(".gitignore", "space \n"), ("space", ""), ("spaces", "")], &["space"]),
         ("nested-rules", &[(".gitignore", "*.log\n"), ("sub/.gitignore", "!keep.log\n"), ("sub/keep.log", ""), ("sub/drop.log", "")], &["sub/drop.log"]),
         ("jj", &[(".gitignore", "*.tmp\n"), ("x.tmp", ""), (".jj/.gitignore", "/*.tmp\n"), (".jj/state", ""), (".jj/deep/file", ""), (".jj/y.tmp", "")], &["x.tmp"]),
         ("jj-file", &[(".gitignore", "*\n"), (".jj", ""), ("a", "")], &[".gitignore", "a"]),
@@ -55,7 +56,8 @@ fn folder_ignored_files_matches_git() {
         ("outer-rules", &[(".gitignore", "*.tmp\n"), ("inside.tmp", ""), ("outer-only.log", "")], &["inside.tmp"]),
         ("tracked", &[(".gitignore", "*.tmp\n"), ("tracked.tmp", "")], &["tracked.tmp"]),
     ];
-    // Unix only (spec section 13): Windows drops a file name's trailing space, so "space " cannot exist there.
+    // Unix only: an escaped space differs from a plain one only at a line's end, where it is kept, so such a pattern
+    // matches only names ending in a space, and Windows drops a file name's trailing space.
     #[cfg(unix)]
     let unix_only: &[Case] = &[("escaped-space", &[(".gitignore", "space\\ \n"), ("space ", ""), ("space", "")], &["space "])];
     #[cfg(not(unix))]

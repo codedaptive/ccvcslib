@@ -40,7 +40,7 @@ use std::path::Path;
 ///
 /// Only objects are written: no ref moves, and the working copy's own index is not used and its files are not
 /// changed; the temporary index is removed on every return. git's own failure is Failed with its exit code and
-/// words, Unavailable when git cannot run.
+/// words, Unavailable when there is no git; Failed too when git cannot be started.
 pub(crate) fn git_files_as_tree(
     policy: GitEnvPolicy,
     dir: &Path,

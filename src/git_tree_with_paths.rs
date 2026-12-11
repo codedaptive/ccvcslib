@@ -30,7 +30,8 @@ use std::path::Path;
 /// git's remove line with base's id length), and `write-tree`, read by `reply_tree_id` (one full id line, else Failed
 /// naming what came back). With no paths no read runs and the three runs answer `base`'s tree. Only objects are written:
 /// the temp index is removed on every return, the working copy's index and files are untouched and no ref moves.
-/// git's own failure is Failed with its exit code and words, Unavailable when git cannot run.
+/// git's own failure is Failed with its exit code and words, Unavailable when there is no git; Failed too when git
+/// cannot be started.
 pub(crate) fn git_tree_with_paths(
     policy: GitEnvPolicy,
     dir: &Path,

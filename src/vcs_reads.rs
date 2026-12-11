@@ -4,13 +4,13 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 63 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 64 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::{Vcs, AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
 use super::{CheckedOut, CommitDetails, RefValue, SeriesRange, WorkingCopyChanges, IndexEntry, Listing};
 use super::{SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError, WorkingCopyFiles, SystemVersion};
-use super::{CommitSignature, FileKindSettings, IgnoreRuleFile, WorktreeLink};
+use super::{CommitSignature, ConfigSetting, FileKindSettings, IgnoreRuleFile, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
@@ -599,6 +599,28 @@ pub trait VcsReads {
     fn folder_ignored_folders(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 92. The value git uses for `key` in `dir`, with the scope and the file it came from; None when no file sets
+    /// `key`. One bounded read in `dir`, `git config --show-scope --show-origin -z --get <key>`, over the configuration
+    /// git reads there (system, global, the repository's, its worktree config where `extensions.worktreeConfig` is on,
+    /// and includes); config injected through `GIT_CONFIG_PARAMETERS` or `GIT_CONFIG_COUNT` is not read, as the crate
+    /// removes it from every git run, and the run gives no `-c diff.autoRefreshIndex=false`, so a question for that key
+    /// answers the repository's setting. A `key` that starts with `-` or holds a NUL or a line break is Failed("not a
+    /// config key") before git runs. Where `key` is set more than once, the last is answered, as git uses it; an
+    /// included file is named itself, with the scope of the file that includes it; the value is as written (an empty
+    /// value `""`, a line break kept), not read as a boolean or a path. The origin is always absolute: where git prints
+    /// it relative, it is joined to the top of `dir`'s working copy, found by one more bounded `rev-parse
+    /// --show-toplevel` (without the crate's `-c`). Its exit 128 saying "must be run in a work tree" (no working tree:
+    /// a bare repository's top, a `.git` folder) or "not a git repository" (`dir` in no repository) joins the origin
+    /// to `dir` made absolute; any other failure of it is Failed with git's words. Exit 1 with nothing on stderr is
+    /// None; exit 1 with stderr (a key git refuses) and every other failing exit are Failed with git's
+    /// words, and a record the crate cannot read is Failed naming it. A `dir` in no repository answers from the system
+    /// and global files, Ok; a `dir` that does not exist is NotAWorkingCopy. As every call (spec section 11), a call
+    /// given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers Stopped. A system that
+    /// cannot answer keeps this default, Unavailable. Answers Wuji.
+    fn config_origin(&self, _dir: &Path, _key: &str) -> Result<Option<ConfigSetting>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -800,5 +822,8 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn folder_ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Vcs::folder_ignored_folders(self, dir)
+    }
+    fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {
+        Vcs::config_origin(self, dir, key)
     }
 }
