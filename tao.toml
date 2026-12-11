@@ -1,7 +1,10 @@
-# ccvcslib's rule file for cctao check: the standard set, plus every clippy warning as an error over all targets.
 version = 1
 owner = "maintainers"
-baseline = ["standard@1"]
+baseline = ["standard@2"]
+
+[[override]]
+rule = "tm-change-adds-doc-comment-rust"
+off = true
 
 [[rule]]
 id = "clippy-warnings"
