@@ -99,6 +99,8 @@ run real git in temporary repositories and remove them. Receipt: `cargo test` on
 process. Run it yourself and read the same
 lines.
 
+Works with [MOOT](https://github.com/codedaptive/mootx01-ce).
+
 ## Contributing
 
 Fresh clone to a passing build:

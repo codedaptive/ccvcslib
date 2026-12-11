@@ -10,8 +10,9 @@ What changes:
 
 - `commit_tree_signed_if_configured` (`VcsWrites`) and `commit_with_hooks_signed_if_configured` (`VcsHooks`): the
   commits of `commit_tree` and `commit_with_hooks`, signed when `commit.gpgSign` is true, with the key, format and
-  program `git commit` would use. Signing never waits on a prompt: the signing git runs with no terminal, and a key
-  that needs a passphrase typed fails at once. The answer says whether the commit was signed (`Committed { signed,
+  program `git commit` would use. The signing git runs with no terminal, so a key that needs a passphrase typed
+  there fails rather than waiting. A signer that waits some other way (a graphical passphrase window, a hardware
+  key's touch) is stopped at the 60 s limit, and the answer is `Unavailable`. The answer says whether the commit was signed (`Committed { signed,
   .. }`); a failed signing answers `SigningFailed { output }` with git's words, and no signed commit exists. A
   signer that keeps git's output open after git exits is stopped at the same 60 s limit, and the answer is
   `Unavailable`. The existing `commit_tree` and `commit_with_hooks` are unchanged and never sign.
@@ -27,14 +28,13 @@ What changes:
 
 ## 0.7.2 — 2026-12-10
 
-**A folder that does not exist answers `NotAWorkingCopy`, and the suite passes on macOS, Linux and Windows.**
+**A folder that does not exist answers `NotAWorkingCopy`.**
 
 What changes:
 
 - A folder that does not exist, or a path that is not a folder, answers `VcsError::NotAWorkingCopy` and starts no
   git, in every question that runs git in it. Before, it answered `Unavailable`, the same as no git on `PATH`.
   `release_tags` still answers `Failed` in a folder outside any repository.
-- The whole test suite passes on macOS, on Ubuntu 24.04 (WSL2) and on native Windows; the README names the counts.
 - The README, `AI_START_HERE.md` and `llms.txt` give one path for a newcomer: get it, a first program
   (`examples/first_question.rs`, whose answers the suite checks), what each error means, the test receipt and how to contribute.
 - No signature changes.
@@ -248,7 +248,7 @@ What changes:
 
 ## 0.5.0 — 2026-12-03
 
-**Deadlines and cancellation, capability traits, and the whole suite tested on macOS, Windows and Linux.**
+**Deadlines and cancellation, and capability traits.**
 
 Breaking, so read these two first:
 
@@ -274,7 +274,6 @@ What arrives:
   for Windows lazy-fetch bug.
 - Windows: an exclude pathspec no longer breaks git, and names holding `[`, `]`, `*` or `?` are left out literally;
   path, line-ending, `HOME` and lock-name fixes; the CPU time of a process is read on Windows.
-- The whole suite and the lint run on macOS, Windows and Linux at every push (`.github/workflows/ci.yml`).
 - For a push to a URL or path, the library promises nothing about remote-tracking refs, since git versions differ.
 
 ## 0.4.1 — 2026-11-29
