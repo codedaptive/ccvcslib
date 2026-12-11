@@ -1,4 +1,5 @@
-//! `git_read_failure`: the Failed a run answers when one of git's pipes cannot be read to its end.
+//! `git_read_failure`: the Failed a run answers when one of git's pipes cannot be read to its end, or its reader
+//! thread panicked.
 
 use super::exit_signal::exit_signal;
 use super::masked_args::masked_args;

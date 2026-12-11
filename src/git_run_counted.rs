@@ -26,15 +26,14 @@ const CHUNK: usize = 64 * 1024;
 /// git while this thread waits for its exit. `limit` sets `git_wait`'s wait. After git exits, the readers are joined
 /// by `git_joined_read` with no limit under `git_run_joined`, which says how long the slot is held and stops the git's
 /// group when an armed call is stopped before they end (the readers are then left to end on their own). Git's exit
-/// status,
-/// stdout's character count and stderr whatever the exit; `git_wait`'s error when it answers one (Failed when the wait
-/// failed and git was stopped; Unavailable when the call was stopped or a bounded wait gave up: the answer then comes
-/// at once, the readers left unjoined); `git_spawn`'s error when it answers one (NotAWorkingCopy when `cwd` does not
-/// exist or is not a folder; Failed when git cannot be started; Unavailable when there is no git or the call is stopped
-/// before git starts; Stopped when the call stops before a try to start git (`start_retry` checks before each try));
-/// Failed when a pipe cannot be read or a reader fails or panics (`git_read_failure`: the read error's words, no OS
-/// error), or when the pipes were not made (`git_abandon` then stops git, waits for it and gives back its slot);
-/// Unavailable when the call is stopped while they are joined (which `GitVcsUnder::run` answers as Stopped).
+/// status, stdout's character count and stderr whatever the exit; `git_wait`'s error when it answers one (Failed when
+/// the wait failed and git was stopped; Unavailable when the call was stopped or a bounded wait gave up: the answer
+/// then comes at once, the readers left unjoined); `git_spawn`'s error when it answers one (NotAWorkingCopy when `cwd`
+/// does not exist or is not a folder; Failed when git cannot be started; Unavailable when there is no git or the call
+/// is stopped before git starts; Stopped when the call stops before a try to start git (`start_retry` checks before
+/// each try)); Failed when a pipe cannot be read or a reader fails or panics (`git_read_failure`: the read error's
+/// words, no OS error), or when the pipes were not made (`git_abandon` then stops git, waits for it and gives back its
+/// slot); Unavailable when the call is stopped while they are joined (which `GitVcsUnder::run` answers as Stopped).
 pub(crate) fn git_run_counted(
     cwd: &Path,
     args: &[&str],
