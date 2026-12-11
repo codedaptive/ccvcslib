@@ -1,0 +1,14 @@
+version = 1
+owner = "maintainers"
+baseline = ["standard@2"]
+
+[[override]]
+rule = "tm-change-adds-doc-comment-rust"
+off = true
+
+[[rule]]
+id = "clippy-warnings"
+engine = "clippy"
+check = "warnings"
+severity = "error"
+fix = "Fix the warning, or allow it at the line and add the file to this rule file's exceptions with the reason."
