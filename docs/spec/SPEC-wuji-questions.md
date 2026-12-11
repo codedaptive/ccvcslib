@@ -63,10 +63,13 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 6. **Reads touch nothing.** Every read runs with `GIT_OPTIONAL_LOCKS=0` and `-c diff.autoRefreshIndex=false`, and
    writes no index and no ref. Both settings are needed: git rewrites the index for a diff against the working copy
    even with optional locks off, unless `diff.autoRefreshIndex` is false. This holds for every read of every
-   question, questions 1 to 30 included (v0.7.0, Bob 2026-12-09), and for a write's own reads. One exception:
-   question 2's diffs on its own private copy of the index (src/git_changes.rs) run without
-   `-c diff.autoRefreshIndex=false`, so git refreshes that copy as it diffs and a file touched with no change is
-   not listed. The caller's index is never written, which is what this rule protects.
+   question, questions 1 to 30 included (v0.7.0, Bob 2026-12-09), and for a write's own reads. Two exceptions run
+   without `-c diff.autoRefreshIndex=false`. Question 2's diffs on its own private copy of the index
+   (src/git_changes.rs) run so, so git refreshes that copy as it diffs and a file touched with no change is not
+   listed. And (v0.7.3) question 92's two reads (section 28: its `git config` and the `rev-parse --show-toplevel`
+   after it) run so: neither reads an index, so the setting protects nothing there, and with it a question for that
+   key would answer the crate's own setting. `GIT_OPTIONAL_LOCKS=0` holds for both. The caller's index is never
+   written, which is what this rule protects.
    Every read, questions 1 to 30's reads included (all but 19, 22, 23, 24, 25, 29 and 30), also runs with
    `GIT_NO_LAZY_FETCH=1`, so in a partial clone it never fetches an object from the promisor remote: an object the
    clone lacks is answered as one with no object (git's error is `Failed`; for question 14, an id with no object). The
@@ -87,13 +90,15 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    that writes an index, wherever it runs (a private index included, as questions 57, 59 and 74 use), runs either so
    or with no time limit, never plain bounded. By name: `read-tree`, `update-index`, `write-tree`, and (v0.6.13)
    `add`, `commit`, `checkout-index`, `restore`, `checkout` and `sparse-checkout set` and `add`. A git the crate comes
-   to run that writes an index follows this rule without a new entry. So does (v0.7.3) the signing `commit-tree` of
-   questions 90 and 91 (section 27): its signer may wait on an agent, a pinentry or a key's touch. A write of a working copy that runs with no
-   time limit today (section 5, rule 3) keeps it; this rule never adds a limit.
-   Their work is disk work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar
-   #26873: a plain `read-tree --end-of-options <tree>` stopped at 10 s under load; Orc-Wuji, v0.6.13: question 57's
-   `add` quiet for 8 to 12 s under load, mostly in system time). Only the total limit applies to
-   them. Reads keep the stuck limit; a subcommand found to stall the same way is added to this list by name.
+   to run that writes an index follows this rule without a new entry. A write of a working copy that runs with no
+   time limit today (section 5, rule 3) keeps it; this rule never adds a limit. An index writer's work is disk
+   work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar #26873: a plain
+   `read-tree --end-of-options <tree>` stopped at 10 s under load; Orc-Wuji, v0.6.13: question 57's `add` quiet
+   for 8 to 12 s under load, mostly in system time). Only the total limit applies to them. The signing
+   `commit-tree` of questions 90 and 91 (v0.7.3, section 27) is never taken as stuck either, for a reason of its
+   own: its signer may wait on an agent, a pinentry or a key's touch, which shows neither a running thread nor cpu
+   growth. Only the total limit applies to it too. Reads keep the stuck limit; a subcommand found to stall the same
+   way is added to this list by name.
    A git that writes refs (question 52's `update-ref`, question 53's `symbolic-ref`) has no time limit at all
    (`GitLimit::Unlimited`, v0.6.9): it runs the repository's `reference-transaction` hook, which may be silent and
    slow (Orc-Wuji, creator #1262: a no-op hook took 49 s under load), and a git stopped mid-transaction leaves the
@@ -523,10 +528,14 @@ gits that hook's questions start (3 below); they are counted as one.
    other user can open its slot files. A process takes a slot by holding an exclusive
    lock on one of those files (`std::fs::File::try_lock`), for exactly as long as the git it
    started runs. For a call with neither a deadline nor a cancel handle (section 11) that ends when git is waited for,
-   even if a process git started still holds its output pipe, so such leftovers never starve the cap. For a call with
+   even if a process git started still holds its output pipe, so such leftovers never starve the cap. The signing run
+   of questions 90 and 91 frees its slot so too when unarmed: a signer still holding git's pipe after git exits is not
+   a git, and its session's group is still stopped at the total limit (section 27, step 6). For a call with
    either, it ends only when the call's readers of git's output end or its stop finishes (section 11), so no git under
    that stop runs on a freed slot. A wait that fails (the system will not report git's exit) frees the slot only
-   after git is stopped: for an armed call its group, as section 11 stops it; for an unarmed call git itself, killed.
+   after git is stopped: for an armed call its group, as section 11 stops it; for an unarmed call git itself, killed,
+   except the signing run of questions 90 and 91, whose own group (its session, or on Windows its job) is stopped
+   whatever the call (section 27, step 6).
    The call answers `Failed`. The operating system drops the lock when
    the holder exits, so a crash or a kill leaks no slot. No new dependency.
 2. **Taking a slot.** Try each slot once without waiting, starting at a slot chosen from the process id, so callers
@@ -713,11 +722,14 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   with every process it started (its hooks and theirs): each git of a call with a deadline or a cancel handle runs in
   a group of its own (on macOS and Linux its own process group; on Windows a job object), and the stop goes to the
   whole group. A git started under a hook (it inherits the slot token, section 6) stays in its parent's group, so the
-  parent's stop reaches it, except the signing run of questions 90 and 91, which starts a session of its own even
-  under a hook and so is stopped only by its own limit (section 27, step 6); it has no group of its own, so its own call's stop, give-up (section 1, rule 7) or failed
-  wait (section 6, item 1) stops that git alone, never its parent's group. A git of a call with neither can never be
-  stopped and starts as it always has, except the signing run of questions 90 and 91, which always starts in a group
-  of its own and is stopped with it at its limit (section 27). On macOS and Linux the group is sent `SIGTERM` first, so git removes its own
+  parent's stop reaches it; it has no group of its own, so its own call's stop, give-up (section 1, rule 7) or failed
+  wait (section 6, item 1) stops that git alone, never its parent's group. The signing run of questions 90 and 91 is
+  the exception: it starts a session of its own even under a hook, so it leaves the parent's group and the parent's
+  stop does not reach it, and its own call's stop, its limit, a failed wait or a failed read of its output stops its
+  own session's group (section 27, step 6). A git of a call with neither can never be stopped and starts as it
+  always has, except the signing run of questions 90 and 91, which always starts in a group of its own and is
+  stopped with it at its limit, at a failed wait and at a failed read of its output (section 27, step 6). On macOS
+  and Linux the group is sent `SIGTERM` first, so git removes its own
   lock files (`index.lock`, a ref's `.lock`) as it does on that signal, and is killed if any of it still runs one
   second later; on Windows the job is ended. The call then stops reading the git's output and answers; a reader left
   waiting on a pipe that a process outside the group still holds is left to end on its own and never delays the
@@ -1370,15 +1382,23 @@ way here, and whether the charter names it is Bob's to decide. Questions 54 and 
      answer would keep its prompt open, or its key busy, with nobody waiting for it.
      - **Under a hook.** Asked from inside a hook (an inherited slot token, section 6), the signing run still starts
        a session of its own (step 5), so it leaves the parent git's group and the parent's stop does not reach it;
-       only its own total limit stops it. This is the one exception to section 11's rule that a git under a hook
+       only its own call's stop or its own total limit stops it, and a failed wait (section 6, item 1) or a failed
+       read of its output (section 25) stops its own session's group, never the parent's. This is the one
+       exception to section 11's rule that a git under a hook
        stays in its parent's group: keeping it there would give the signer the hook's terminal. Its other runs
        (step 2's read, question 54's run) stay in the parent's group as section 11 says.
      - **A pipe held after git exits.** A signer that keeps git's stdout or stderr open after git itself has exited
        does not hold the answer past the total limit: the readers of those pipes are bounded by the same limit,
        and when it passes the session's group (or the job) is stopped and the answer is `Unavailable`, for a call
        with neither a deadline nor a cancel handle too. Section 11's "a reader left waiting on a pipe ... is left to
-       end on its own" does not apply to the signing run.
-     Every run takes a slot (section 6).
+       end on its own" does not apply to the signing run. A reader that fails (section 25) stops that group too
+       before the answer, whatever the call.
+     - **A failed wait.** When the system will not report the signing run's exit (section 6, item 1), its group
+       (the session, or on Windows the job) is stopped before its slot is freed, for a call with neither a deadline
+       nor a cancel handle too, and the answer is `Failed`.
+     Every run takes a slot (section 6). For a call with neither a deadline nor a cancel handle the signing run's
+     slot is freed at git's wait, as section 6, item 1 says for every unarmed run; the session's group is still
+     stopped at the total limit if a signer holds git's pipes, and that signer is not a git, so the cap holds.
   - **Floor.** `commit-tree -S`, and ssh signing (git 2.34), are older than the write floor (2.46.0, section 7).
 - **91. `commit_with_hooks_signed_if_configured(dir, tree: &Revision, parents: &[Revision], message: &str, author:
   Option<Person>, committer: Option<Person>) -> SignedHookedCommit`** (`VcsHooks`). Question 74 in every step and

@@ -34,3 +34,5 @@
   origin is joined to `dir`, as for "must be run in a work tree". From a subfolder git reads such a file at the top
   of the working copy (checked on 2.56), so joining to the top names the file git read. The probe, like the read,
   runs without the crate's own `-c`.
+- (Kong, on the orc squash oznyunsl; Ccvcslib-Orc #1932) Section 1, rule 6 now names question 92's two reads as its
+  second exception to `-c diff.autoRefreshIndex=false`, as section 28 and `git_config_origin.rs` already had it.
