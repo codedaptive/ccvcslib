@@ -10,8 +10,9 @@ What changes:
 
 - `commit_tree_signed_if_configured` (`VcsWrites`) and `commit_with_hooks_signed_if_configured` (`VcsHooks`): the
   commits of `commit_tree` and `commit_with_hooks`, signed when `commit.gpgSign` is true, with the key, format and
-  program `git commit` would use. Signing never waits on a prompt: the signing git runs with no terminal, and a key
-  that needs a passphrase typed fails at once. The answer says whether the commit was signed (`Committed { signed,
+  program `git commit` would use. The signing git runs with no terminal, so a key that needs a passphrase typed
+  there fails rather than waiting. A signer that waits some other way (a graphical passphrase window, a hardware
+  key's touch) is stopped at the 60 s limit, and the answer is `Unavailable`. The answer says whether the commit was signed (`Committed { signed,
   .. }`); a failed signing answers `SigningFailed { output }` with git's words, and no signed commit exists. A
   signer that keeps git's output open after git exits is stopped at the same 60 s limit, and the answer is
   `Unavailable`. The existing `commit_tree` and `commit_with_hooks` are unchanged and never sign.

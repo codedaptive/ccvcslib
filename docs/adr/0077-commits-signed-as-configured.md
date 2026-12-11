@@ -16,8 +16,10 @@
 
 ## Why
 - Outside reviewers in Bob's rounds 2 and 3 named Wuji's unsigned commits a blocker, and Bob made the fix required.
-- Signing stays within the charter: git runs the signer while making the signed commit asked for, as it runs hooks
-  during a commit. The crate never names, finds or runs a signer.
+- The crate runs no program but git: git runs the signer while making the signed commit asked for, and the crate
+  never names, finds or runs a signer. The charter's line on programs (`docs/CHARTER.md:18`) names only hooks. The
+  signer is held the way hooks are, and whether the charter names it is Bob's to decide (his next-review list).
+  The charter is unchanged.
 - `commit-tree` ignores `commit.gpgSign` (checked on 2.56), so dropping `--no-gpg-sign` is not enough. The crate reads
   the setting the way git reads it and passes `-S` when it is true.
 - Question 54 runs first, then the signing run. Every refusal and failure of git's own checks then answers exactly
@@ -49,6 +51,16 @@
   only. Section 27 now says what is true: git runs the signer and the crate runs no program but git, held the way
   the charter holds hooks. Widening the charter's wording is Bob's call and is on his next-review list. The
   charter is unchanged.
+- (Coord-lib #1910, Ccvcslib-Orc #1912) Sections 6.1 and 11 now say what section 27 says and lib built
+  (`git_run_joined.rs`, `git_wait.rs`). An unarmed signing run frees its slot at git's wait, as every unarmed run
+  does, and keeps its group, so the stop at the limit still reaches a signer that holds the pipes. The cap counts
+  gits, and a signer is not a git. A failed wait or a failed reader stops the signing run's own group whatever the
+  call, and under a hook never the parent's. Section 11's clause "it has no group of its own" had been placed after
+  the signing-run exception, so it read as describing the signing run. It now applies only to the ordinary git
+  under a hook. No code change.
+- (Kong, on the orc squash oznyunsl; Ccvcslib-Orc #1932) Section 1, rule 7 gives the signing run its own reason for
+  never being taken as stuck (a signer waiting on an agent, a pinentry or a touch) and keeps the disk-work reason
+  for index writers only. The "Why" above no longer says signing is within the charter as settled.
 
 ## Not changed
 - Question 30 (`commit_index`) keeps signing off. Wuji does not call it; the ask's citation of its file was meant
