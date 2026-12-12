@@ -4,6 +4,17 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.5 — 2026-12-12
+
+**`refs_under`'s `git for-each-ref` is no longer stopped by the 60 s limit.**
+
+What changes:
+
+- Question 32's `for-each-ref` runs with no time limit: in a repository with about 20,000 loose refs under heavy
+  load it could still be working at 60 s and was stopped. It only reads; a caller's deadline or cancel still stops
+  it.
+- No signature changes.
+
 ## 1.0.4 — 2026-12-12
 
 **`refs_under`'s `git for-each-ref` is never stopped as stuck.**

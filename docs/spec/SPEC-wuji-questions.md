@@ -35,6 +35,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 20 | v1.0.2 (creator #2112, for Orc-Ting): question 57's `add` has no time limit (rule 7) (31) | this file |
 | 21 | v1.0.3 (creator #2216, required, for Dan, Ting and moot): question 56's `replay` has no time limit (rule 7) (32) | this file |
 | 22 | v1.0.4 (creator #2255, for Orc-Jin): question 32's `for-each-ref` is never taken as stuck (rule 7) (33) | this file |
+| 23 | v1.0.5 (creator #2298, for Orc-Jin): question 32's `for-each-ref` has no time limit (rule 7) (34) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -109,10 +110,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    (`GitLimit::Unlimited`, v1.0.3, section 32): it writes only the replayed commits' objects and moves no ref, so a
    stop leaves nothing half-done, and under load a healthy replay was quiet past the stuck limit (v1.0.1, section 30)
    and then ran past the total limit (v1.0.3). `cherry-pick` and `rebase`, which the crate does not run, write an
-   index, so they would follow this rule without a new entry. Reads keep the stuck limit, except a read found to
-   stall the same way, added to this list by name: question 32's `for-each-ref` (v1.0.4, section 33), stopped as
-   stuck under load 160 to 280 with no output, no running thread and no cpu growth (Orc-Jin #32744). Only the total
-   limit applies to it.
+   index, so they would follow this rule without a new entry. Reads keep the stuck limit; a read found to stall the
+   same way is added to this list by name. Question 32's `for-each-ref`, the first so added (v1.0.4, section 33),
+   has no time limit at all since v1.0.5 (`GitLimit::Unlimited`, section 34): over about 20,000 loose refs under
+   load it was still working at the total limit (Orc-Jin #32901). It writes nothing, so a stop leaves nothing behind.
    A git that writes refs (question 52's `update-ref`, question 53's `symbolic-ref`) has no time limit at all
    (`GitLimit::Unlimited`, v0.6.9): it runs the repository's `reference-transaction` hook, which may be silent and
    slow (Orc-Wuji, creator #1262: a no-op hook took 49 s under load), and a git stopped mid-transaction leaves the
@@ -317,10 +318,11 @@ Every write follows section 1, and also:
    label hooks read (W20) are batch 3.
 3. **Limits.** A write of objects is bounded. A write of refs (52, 53; section 1, rule 7), a write of a working copy's
    files (61-67 and 85), the network writes (68, 69, and question 63's fetch of missing blobs), packing (70),
-   question 57's `add` (v1.0.2, section 31) and question 56's `replay` (v1.0.3, section 32) run
+   question 57's `add` (v1.0.2, section 31), question 56's `replay` (v1.0.3, section 32) and question 32's
+   `for-each-ref`, a read (v1.0.5, section 34), run
    with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
-   the crate has three modes: bounded, bounded and never taken as stuck (an index writer, the signing run and
-   question 32's `for-each-ref`; section 1, rule 7) and
+   the crate has three modes: bounded, bounded and never taken as stuck (an index writer and the signing run;
+   section 1, rule 7) and
   unlimited, and no fourth. A write's own small reads (the lock-path reads of
   section 11, question 85's whole-copy check) stay bounded inside an unlimited write. The network writes run with
    `GIT_TERMINAL_PROMPT=0`.
@@ -1619,10 +1621,27 @@ Asked by Orc-Jin (#32744), through creator (#2255) and Ccvcslib-Orc (#2257). Und
 stopped as stuck and answered `Unavailable`. A git waiting on a busy disk looks like that (section 1, rule 7).
 
 - **Question 32's `for-each-ref` is never taken as stuck** (`GitLimit::BoundedWrite`): only the total limit (60 s)
-  applies to it. It is the first read named in rule 7's list; it writes nothing, so a stop at the total limit
-  leaves nothing behind. Other reads keep the stuck limit.
+  applies to it (until v1.0.5, which lifts the total limit too: section 34). It is the first read named in rule 7's
+  list; it writes nothing, so a stop at the total limit leaves nothing behind. Other reads keep the stuck limit.
 - No signature changes.
 
 Test: question 32 with its `for-each-ref` making no progress for longer than the stuck limit (held on a blocked
-input, or with the stuck limit shortened for the test) is not stopped and answers; past the total limit it is
-still stopped.
+input, or with the stuck limit shortened for the test) is not stopped and answers; past the total limit it was
+still stopped (until v1.0.5, section 34).
+
+## 34. Question 32's for-each-ref has no time limit (v1.0.5; creator #2298)
+
+Asked by Orc-Jin (#32901), through creator (#2298) and Ccvcslib-Orc (#2299). Over about 20,000 loose refs under
+load, question 32's `for-each-ref` was still working at the total limit (60 s), was stopped and answered
+`Unavailable` ("moving the old refs ... was stopped: running for 60 s"). Section 33 had already stopped taking it
+as stuck; the number of refs under load, not a hang, made it long.
+
+- **Question 32's `for-each-ref` has no time limit** (`GitLimit::Unlimited`), as question 56's `replay` since v1.0.3
+  (section 32): neither the stuck limit nor the total limit applies to it. It is a read and writes nothing, so a run
+  stopped at a caller's deadline leaves nothing behind. Only a caller's deadline or cancel handle (section 11) stops
+  it. The cap on git processes (section 6) still holds: it keeps its slot while it runs.
+- Other reads keep the stuck limit and the total limit.
+- No signature changes.
+
+Test: question 32 with its `for-each-ref` held past the total limit (shortened for the test) is not stopped, and the
+question answers its refs. Section 33's test that it is still stopped past the total limit is history and goes.
