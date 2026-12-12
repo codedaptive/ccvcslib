@@ -16,31 +16,6 @@ use super::temp_index::TempIndex;
 use super::{Exclude, GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
-/// The tree of every file `dir`'s working copy holds that git does not ignore (tracked files, and untracked files
-/// not ignored, as `add -A` takes them), starting from `base` so that paths a partial copy leaves out of its cone
-/// keep `base`'s entries, with `excludes` left out while the files are taken, and answers its id. Refused before git
-/// runs (Failed, no exit status): `base` not a full id ("not a revision id"), then the first exclude
-/// `exclude_pathspec` refuses ("not a usable exclude: ..."). Then, all bounded (`read-tree`, `update-index`, `add` and `write-tree` never taken as stuck) under `policy` with
-/// `GIT_ENV_STORED`:
-/// 1. `git -c diff.autoRefreshIndex=false rev-parse --show-prefix` in `dir`: any prefix but an empty one is
-///    Failed("not the top of a working copy"), before anything is written, since `add -A -- .` from a sub-folder
-///    would leave out the rest of the copy.
-/// 2. On one fresh `TempIndex`, with its `GIT_INDEX_FILE` and `core.splitIndex=false`: `read-tree --end-of-options
-///    <base>` with `GIT_LITERAL_PATHSPECS=1`; then `is_partial_copy` with it, and on a partial copy
-///    `mark_outside_cone` with it, which marks every entry of `base`'s outside the cone skip-worktree, its file on
-///    disk or not; then `add --sparse -A -- . <pathspecs>...`, one `exclude_pathspec` per exclude, without that
-///    variable, since it would turn off the excludes' own magic; then `write-tree` with it, read by `reply_tree_id`
-///    (one full id line, else Failed naming what came back).
-///    `--sparse` lets the add take paths outside the cone: a file there on disk is taken as any other (new, or over
-///    a marked entry), and a marked entry absent from disk keeps `base`'s value, never taken as deleted. On a full
-///    copy nothing is marked and `--sparse` changes nothing. The excludes leave the add, so nothing under one is
-///    read from disk or hashed. Every entry `base` holds under an excluded folder stays as `base` has it; a Path
-///    leaves out only its own path, so `base`'s entries under a folder it replaced go, except, in a partial copy, a
-///    marked entry outside the cone, which the add leaves and so keeps `base`'s value.
-///
-/// Only objects are written: no ref moves, and the working copy's own index is not used and its files are not
-/// changed; the temporary index is removed on every return. git's own failure is Failed with its exit code and
-/// words, Unavailable when there is no git; Failed too when git cannot be started.
 pub(crate) fn git_files_as_tree(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -62,7 +37,7 @@ pub(crate) fn git_files_as_tree(
     }
     let add = [&["add", "--sparse", "-A", "--", "."][..], &pathspecs.iter().map(String::as_str).collect::<Vec<_>>()]
         .concat();
-    reply_bytes(run(&add, &add_env, GitLimit::BoundedWrite))?;
+    reply_bytes(run(&add, &add_env, GitLimit::Unlimited))?;
     reply_tree_id(run(&["write-tree"], &env, GitLimit::BoundedWrite))
 }
 

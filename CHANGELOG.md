@@ -4,6 +4,17 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.2 — 2026-12-12
+
+**Taking a large partial working copy's files as a tree is never stopped by a time limit.**
+
+What changes:
+
+- `files_as_tree`'s `add --sparse -A` runs with no time limit: over a large partial working copy it could pass the
+  60 s total limit and answer `Unavailable`. It writes only a private temporary index, removed on every return.
+  Its `read-tree` and `write-tree` keep the 60 s total limit.
+- No signature changes.
+
 ## 1.0.1 — 2026-12-12
 
 **A busy machine no longer stops a healthy git as stuck.**
