@@ -33,6 +33,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 18 | v0.7.3 (Bob 2026-12-11, creator #13922, for Wuji 0.9.5): commits signed as git's configuration says (90, 91) (27); a configuration key's value with its scope and file (92) (28); a git that cannot be started answers `Failed` with the cause, after two more tries (29, creator #1874) | this file |
 | 19 | v1.0.1 (creator #2092, required, for Orc-Wuji and Orc-Dan): output read from git counts as work, and question 56's `replay` is never taken as stuck (rule 7) (30) | this file |
 | 20 | v1.0.2 (creator #2112, for Orc-Ting): question 57's `add` has no time limit (rule 7) (31) | this file |
+| 21 | v1.0.3 (creator #2216, required, for Dan, Ting and moot): question 56's `replay` has no time limit (rule 7) (32) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -103,9 +104,10 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    past the total limit (Orc-Ting #32355), and it writes only the question's private index. The signing
    `commit-tree` of questions 90 and 91 (v0.7.3, section 27) is never taken as stuck either, for a reason of its
    own: its signer may wait on an agent, a pinentry or a key's touch, which shows neither a running thread nor cpu
-   growth. Only the total limit applies to it too. Question 56's `replay` (v1.0.1, section 30) is never taken as stuck
-   either: it writes the replayed commits' objects, disk work as an index writer's is, and at load 250 to 290 a
-   healthy replay was quiet past the stuck limit. `cherry-pick` and `rebase`, which the crate does not run, write an
+   growth. Only the total limit applies to it too. Question 56's `replay` has no time limit at all
+   (`GitLimit::Unlimited`, v1.0.3, section 32): it writes only the replayed commits' objects and moves no ref, so a
+   stop leaves nothing half-done, and under load a healthy replay was quiet past the stuck limit (v1.0.1, section 30)
+   and then ran past the total limit (v1.0.3). `cherry-pick` and `rebase`, which the crate does not run, write an
    index, so they would follow this rule without a new entry. Reads keep the stuck limit; a subcommand found to
    stall the same way is added to this list by name.
    A git that writes refs (question 52's `update-ref`, question 53's `symbolic-ref`) has no time limit at all
@@ -311,11 +313,11 @@ Every write follows section 1, and also:
    `--no-verify` or clears `core.hooksPath`, unlike questions 22, 29 and 30. The commit checks (W4) and the
    label hooks read (W20) are batch 3.
 3. **Limits.** A write of objects is bounded. A write of refs (52, 53; section 1, rule 7), a write of a working copy's
-   files (61-67 and 85), the network writes (68, 69, and question 63's fetch of missing blobs), packing (70) and
-   question 57's `add` (v1.0.2, section 31) run
+   files (61-67 and 85), the network writes (68, 69, and question 63's fetch of missing blobs), packing (70),
+   question 57's `add` (v1.0.2, section 31) and question 56's `replay` (v1.0.3, section 32) run
    with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
-   the crate has three modes: bounded, bounded and never taken as stuck (an index writer, question 56's `replay`
-   and the signing run; section 1, rule 7) and
+   the crate has three modes: bounded, bounded and never taken as stuck (an index writer and the signing run;
+   section 1, rule 7) and
   unlimited, and no fourth. A write's own small reads (the lock-path reads of
   section 11, question 85's whole-copy check) stay bounded inside an unlimited write. The network writes run with
    `GIT_TERMINAL_PROMPT=0`.
@@ -1564,7 +1566,8 @@ halfway. A stop that turns machine load into failures prevents no unrecoverable 
   last look keeps a bounded run from being taken as stuck, as a running thread or cpu growth does. Stuck now means
   none of the three. On Windows, where no thread state is read, output counts beside the cpu time.
 - **Question 56's `replay` is never taken as stuck** (`GitLimit::BoundedWrite`): only the total limit (60 s) applies
-  to it. Its usage probe (`replay -h`, shared with `can_replay`) is a read and keeps the stuck limit.
+  to it (until v1.0.3, which lifts the total limit too: section 32). Its usage probe (`replay -h`, shared with
+  `can_replay`) is a read and keeps the stuck limit.
 - **Ref writes are unchanged.** Questions 52 and 53 already run with no time limit (section 19); this section adds
   none. The crate runs no `cherry-pick` and no `rebase`; one it came to run would write an index, and rule 7 covers
   that.
@@ -1573,7 +1576,7 @@ halfway. A stop that turns machine load into failures prevents no unrecoverable 
 Tests: a ZUT that a run whose output grew since the last look, with no thread running and no cpu growth, is working,
 and that a run with none of the three is stuck. A ZIT: question 56 with its `replay` making no progress for longer
 than the stuck limit (held on a blocked input, or with the stuck limit shortened for the test) is not stopped and
-answers; past the total limit it is still stopped.
+answers; past the total limit it was still stopped (until v1.0.3, section 32).
 
 ## 31. Question 57's add has no time limit (v1.0.2; creator #2112)
 
@@ -1589,3 +1592,19 @@ it, it comes in 1.0.2 (Ccvcslib-Orc #2145).
 
 Test: question 57's `add` held past the total limit (shortened for the test) is not stopped, and the question
 answers its tree.
+
+## 32. Question 56's replay has no time limit (v1.0.3; creator #2216, required)
+
+Asked through creator (#2216, required: joins on Dan, Ting and moot were blocked) and Ccvcslib-Orc (#2218). Under
+load 160 to 276 a healthy `replay` of 4 to 6 commits ran past the total limit (60 s), was stopped and answered
+`Unavailable`, so the joins failed. Section 30 had already stopped taking it as stuck; its size under load, not a
+hang, made it long.
+
+- **Question 56's `replay` has no time limit** (`GitLimit::Unlimited`): it writes only the replayed commits'
+  objects and moves no ref (the caller moves them with question 52), so a run stopped at a caller's deadline leaves
+  only unreferenced objects, nothing half-done. Only a caller's deadline or cancel handle (section 11) stops it.
+  Its usage probe (`replay -h`, shared with `can_replay`) is a read and stays plain bounded.
+- No signature changes.
+
+Test: question 56's `replay` held past the total limit (shortened for the test) is not stopped, and the question
+answers `Moves`. Section 30's test that the replay is still stopped past the total limit is history and goes.
