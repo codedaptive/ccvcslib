@@ -60,8 +60,6 @@
 //! `commit_with_hooks`' write-tree and commit-tree, `commit_with_hooks_signed_if_configured`'s config read,
 //! write-tree, commit-tree and signing run, every run of
 //! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded; of these bounded runs, the index
-//! writers (`read-tree`, `update-index`, `files_as_tree`'s `add --sparse -A`, `write-tree`) and the signing run
-//! (`git_run_signing`) are never taken as stuck, only stopped at the total limit (`GitLimit::BoundedWrite`). The
 //! other calls (`listing_size` one, bounded, through the counting run `git_run_counted`; `system_version` one,
 //! bounded; `commit_signature` up to two, bounded: cat-file --batch, then log unless the id is not a commit;
 //! `is_sparse` none, reading the index file, or one bounded ls-files when the index is not read; `tracks_path` one
@@ -1058,6 +1056,9 @@ mod join_given_up_tests;
 #[cfg(test)]
 #[path = "wait_bounded_tests.rs"]
 mod wait_bounded_integration;
+#[cfg(all(test, unix))]
+#[path = "git_replay_onto_integration_tests.rs"]
+mod git_replay_onto_integration;
 #[cfg(all(test, unix))]
 #[path = "git_run_signing_tests.rs"]
 mod git_run_signing_integration;

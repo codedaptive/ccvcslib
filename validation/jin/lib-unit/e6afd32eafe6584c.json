@@ -15,10 +15,10 @@
       "env": {},
       "file": "jin.toml",
       "fresh": null,
-      "id": "lib-integration",
+      "id": "lib-unit",
       "ignore": [],
       "kind": "test",
-      "level": "integration",
+      "level": "unit",
       "limit_secs": null,
       "numbers": [],
       "outside": [],
@@ -28,7 +28,7 @@
       "run": [
         "make",
         "test-one",
-        "DIR=tests"
+        "DIR=src"
       ],
       "runner": "cargo",
       "starts": null,
@@ -36,16 +36,16 @@
         "git"
       ]
     },
-    "definition_hash": "05fbff533492aed137b0ee5c6de94730b5a60ea9013d08eb62eda637c77e763e",
-    "id": "lib-integration",
+    "definition_hash": "47bde4db353f84822e045fbb607982175e702d85e60ab55b9c6a4efc6e1f2c5d",
+    "id": "lib-unit",
     "kind": "test",
-    "level": "integration"
+    "level": "unit"
   },
   "code": {
-    "after": "c7175e91cb93cb6f345c6f88f43a2123816b08365d3ac1b1b8bb0973a21b8fcf",
-    "before": "c7175e91cb93cb6f345c6f88f43a2123816b08365d3ac1b1b8bb0973a21b8fcf",
+    "after": "69770f223798c970d2de077a5b820880282e04f7d521d9f428befc64b6ab75b2",
+    "before": "69770f223798c970d2de077a5b820880282e04f7d521d9f428befc64b6ab75b2",
     "clean": true,
-    "commit": "df9766924d2efd5caff554e07d1a218c6bc17d95",
+    "commit": "570af406b4e483963fab4f29cb6df57124a4f148",
     "cover": "declared",
     "files": {
       "Cargo.lock": "c2bfae6503f8a1c9c81e57ce76ea4d40b1a63208d815f85c1591a4a295caafbd",
@@ -120,7 +120,8 @@
       "src/common_dir_tests.rs": "d242c24f7d3d83880f11519e0bc9e6a3e6116fa47caf4a9190a1c17a1313ab76",
       "src/config_scope.rs": "46a3a0875b459e9e09cabe12d1bfaadc59b172b24d47fa90c79e19c8f13680b8",
       "src/config_setting.rs": "a32f474aa71fb6b7458f91968cf0ec197c51ad7e7f894f3e4e7dfcb8ba2efe6d",
-      "src/counted_read.rs": "045b5cd700ea72825fab5d66aa3ca569af88cde59a5516bf450db618bfa0d3da",
+      "src/counted_read.rs": "ea9a8cc4b38fb76d81500adba8be97be016ceec5af59f3f85ef251d53a56f05b",
+      "src/counted_read/read.rs": "47ca1c84727afea3cd1de6d4c4445c47b14305479999e3d1e1353db8ae2d2e30",
       "src/counted_read_tests.rs": "b8a264e4083bb3b99402fbd8c4dc266aff504faf79eb3023d6f3b07cdfcd153a",
       "src/dot_git_entry.rs": "212728d994c050262e6e19adcdf1e3f93c9629e61a00f181141d9939080b959f",
       "src/exclude.rs": "2e4480eaee74fc2a31fd209c091fdd82cfb7f37ba2e0a4037e508af9a46288a1",
@@ -203,7 +204,7 @@
       "src/git_file_bytes_at_revision_tests.rs": "4d62271f4ab908795e30ad43243f8c71796ec57b5b83f9c7aee3ac600da2978a",
       "src/git_file_kind_settings.rs": "3d7e19bd6bee81fdb60b683f802a9f0519023138e0e28221fd3a6b43749052bf",
       "src/git_files.rs": "285c7d7e4184b4f0cca3c1bd3fac4efb51dfb20998507ebf29f7891e2595d94b",
-      "src/git_files_as_tree.rs": "a1277f680a059a8091a602a20fdfbec6244f81f21370769b4e0e47b1dd98f2ea",
+      "src/git_files_as_tree.rs": "0777ae0f76d404fea9d1b0055ea707693fed8682529a54b520489ec5902e5b0b",
       "src/git_files_as_tree_tests.rs": "50abf31641f1bdb799849a057ec046d15256d2f367b31116a9ce98f02286cd47",
       "src/git_files_at_revision.rs": "a076a474f41a14337d3089ee43b64e72741587c8a791e366a9017aebb3735993",
       "src/git_files_at_revision_tests.rs": "4e6afc0fc8a39dbdcf556878bd63090f9b2a2aacf97222b9deb45f8530f40681",
@@ -287,8 +288,9 @@
       "src/git_remote_refs_tests.rs": "8c1632d7eff8526fe4c30ba926ed834cda1151e676f961058ce45e678dbc3b91",
       "src/git_remove_working_copy.rs": "4473e0e27ac04d03d19600de9f539926e05af724e6f36ca8f1bc2c8ebcb8fb32",
       "src/git_remove_working_copy_tests.rs": "4786f99d490c1d3b46eff7496ec5cab6fbfaaf118da8d661af1059e73af1c703",
-      "src/git_replay_onto.rs": "0aee4429b3ac44373a395503e0df10778de48b5bbe27d1c690c444e356b1528c",
-      "src/git_replay_onto_tests.rs": "cfa762f1b20aa824d5a6235ba5e1220cdcbc8fd9a20d7c14a2b88106f9d94d95",
+      "src/git_replay_onto.rs": "3a506131f33b9168c22dad5da4e5c292dbfd547c8c58cb30620f723070a32807",
+      "src/git_replay_onto_integration_tests.rs": "5d0a1ead79e772b005edde83babcb50e48d8d76fcba136cc883e249be22d05fb",
+      "src/git_replay_onto_tests.rs": "c36f06aef08645df6fb3be5959a74b903af1d094f4c4c1d5b1b566bde59f3ff9",
       "src/git_replay_usage.rs": "cdcc5ba1f6e47abef2f6084455e52bd8c0373c98008dfd05a7b533aabb3eaa88",
       "src/git_reply.rs": "1d4b43e2f94e3dc2073e24809a35691d5fdcca809b7eed322d9aac8f4decc51b",
       "src/git_reply_from.rs": "20c3a491e5479b94abceac74c7e5116125c5cc2e82326b83c4c277242a4bfee5",
@@ -448,7 +450,7 @@
       "src/label_env_tests.rs": "8820523a41918037db957b67ae4000c1f78c242494359fb49d5752fe5b669ac1",
       "src/levels_exclude.rs": "a570174c2eaf54dfe0c001414a12da5a7ddab4d1cd1546366a2fd6868f812624",
       "src/levels_exclude_tests.rs": "99336254d18d9d79dc3b824e9785c537186f88de2fdb85c78913a0a7201a2992",
-      "src/lib.rs": "afc742d0f9b3fbbaba170ed53ab3b3d4f9d601f1fc9cc830d03378c6980445d5",
+      "src/lib.rs": "711c0ff414655e1d68cd09874e5cac0e9ce887a168b0608a0b8b1d48d60e4ec7",
       "src/line_range.rs": "04206370182c08c523cb5425fa30c298d522ace9cfba29779df4d0d699f82e7a",
       "src/listed_blob_ids.rs": "57a00675eff3dd3ccd88722aa0d8a161d0dea702938fc9f56ab98cdc9bfd1588",
       "src/listed_blob_ids_tests.rs": "403e0578fede75284b59d8a28157f780b97af3ae8c9bb21c26de806ecfcd61a2",
@@ -720,7 +722,7 @@
       "src/vcs_writes.rs": "a2bfe7daac1c5dc1d45d3aa7dc5eca587022cf5649c81faff8bd15886cd51a8f",
       "src/vcs_writes_tests.rs": "1594f280e6f4ac54fcb6fcf77282c7d67ad346c5920f66741fa6211c7023bf2a",
       "src/wait_bounded.rs": "744de948966bf04cd087cbf332a39e993a7ead12eff3bf6e1b0241f3f4352fdf",
-      "src/wait_bounded_tests.rs": "8b0293ccdebb9371866a4c8727ee3dc5fe9efe03dc00901eeae432073c8c3ad4",
+      "src/wait_bounded_tests.rs": "78e0ae25481fb60c3a31a8e43062416f44296664260fe7c6ad9430a68cca65f6",
       "src/wait_until_stopped.rs": "972a5ef845856a9463a482d52d99ffca9de09105574422698862e055d8c6fd8a",
       "src/wait_until_stopped_tests.rs": "9ce5f54a127102814ef3c7b2fa6f85d7c0bafed539bf23bf4e974e1b102128dd",
       "src/walk_ignored_root.rs": "74b44a23b6d62538ce6a93188e2f9c9d0c3739be7e8ab2b1b5f709973865afcb",
@@ -806,52 +808,35 @@
     "cpu": "measured",
     "wall": "measured"
   },
-  "id": "839a5ae7a9f4e308",
+  "id": "e6afd32eafe6584c",
   "log": {
-    "chars": 72402,
-    "hash": "59ff298964b9c3a40e10b60206f98bd510d2db016dcd58fab409377b1f932640"
+    "chars": 39146,
+    "hash": "8e9ad1279a41497f9d88d51f8412dcb1d839fd01bd488d61ec59f64d7047bdfe"
   },
-  "machine": "33874ca7ef37",
+  "machine": "0d331ebc6d0e",
   "outcome": {
     "exit_code": 0,
-    "reason": "results that could not be read: ccvcslib-4d44c56d9c240e59 unittests src/lib.rs: the summary counts 454 passed and 0 failed, the test lines 451 passed and 0 failed; vcs-98a53a94db444e14 tests/vcs/main.rs: the summary counts 380 passed and 0 failed, the test lines 345 passed and 0 failed",
+    "reason": "results that could not be read: ccvcslib-4d44c56d9c240e59 unittests src/lib.rs: the summary counts 455 passed and 0 failed, the test lines 450 passed and 0 failed",
     "verdict": "proven"
   },
   "platform": "macos-arm64",
   "selection": "all",
-  "signature": "9e70b09193c8083d12caa740862b2a7436848c3a00b8b14ac20a768c8908b9a7",
+  "signature": "36b819ef944318513273dc0de1a226dd2d4e4727d9927b8caf1bba5b6847480e",
   "tests": {
-    "earlier_list": "7fcf4db6a4fc5ca6",
+    "earlier_list": null,
     "failed": 0,
     "failures": [],
-    "list": "65083bb0406e72a8",
-    "missing": [
-      "file_at_revision_reply_tests::file_at_revision_reply_keeps_output_of_exactly_64_mib",
-      "git_vcs_file_kind_settings::file_kind_settings_follow_git_configuration",
-      "git_vcs_is_sparse::is_sparse_answers_index_states",
-      "git_vcs_listing::ignored_folders_collapse_a_wholly_ignored_folder",
-      "git_vcs_object_writes::commit_tree_ignores_inherited_identity",
-      "git_vcs_object_writes::commit_tree_records_exact_object_without_moving_refs_or_index",
-      "git_vcs_release_tags::release_tags_lists_the_remotes_tags",
-      "git_vcs_release_tags::release_tags_without_an_origin_is_failed_with_gits_status_and_first_line",
-      "git_vcs_remote_writes::push_refs_atomic_fails_when_remote_does_not_advertise_atomic",
-      "git_vcs_remote_writes::push_refs_reports_ordered_outcomes_and_updates_tracking_refs",
-      "git_vcs_runner_reads::uncommitted_diff_covers_head_unborn_clean_and_non_repository",
-      "git_vcs_runner_writes::track_paths_with_kinds_records_each_kind_whatever_the_config",
-      "git_vcs_skip_worktree::a_skip_worktree_file_still_on_disk_is_tracked",
-      "git_vcs_uncommitted_paths::uncommitted_paths_of_a_clean_tree_is_empty",
-      "git_vcs_under_locks::add_paths_names_index_lock",
-      "wait_bounded_integration::a_stopped_call_ends_the_wait_with_no_status"
-    ],
-    "passed": 788,
+    "list": "97c84afb3fb25463",
+    "missing": [],
+    "passed": 449,
     "skipped": 0
   },
   "time": {
-    "build_seconds": 75.0,
-    "cpu_seconds": 30.03,
+    "build_seconds": 109.0,
+    "cpu_seconds": 7.29,
     "load": null,
-    "started_ms": 1797057482386,
-    "wall_seconds": 157.47731575
+    "started_ms": 1797058292629,
+    "wall_seconds": 134.094794958
   },
   "tools": {
     "cargo": "1.100.1",

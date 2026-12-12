@@ -195,6 +195,40 @@ fn a_stopped_call_ends_the_wait_with_no_status() {
 }
 
 #[cfg(unix)]
+#[test]
+fn output_keeps_a_quiet_git_alive_past_the_stall_and_silence_stops_it() {
+    use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
+
+    struct ResetBounds;
+    impl Drop for ResetBounds {
+        fn drop(&mut self) {
+            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
+        }
+    }
+
+    let dir = crate::test_temp_dir::TempDir::new("output-counts");
+    crate::stop_test_repo::stop_test_repo(&dir.path);
+    SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
+    let _reset = ResetBounds;
+    let control = CallControl::default().deadline(Duration::from_secs(90));
+    let _scope = CallScope::enter(&control);
+    let reply = crate::git_run_with_input::git_run_with_input(
+        &dir.path,
+        &[
+            "-c",
+            "alias.drip=!i=0; while [ $i -lt 15 ]; do echo x; sleep 0.2; i=$((i+1)); done; touch 'dripped'; exec sleep 30",
+            "drip",
+        ],
+        crate::GitEnvPolicy::Lifecycle,
+        &[],
+        None,
+        crate::git_limit::GitLimit::Bounded,
+    );
+    assert_eq!(reply, crate::git_reply::GitReply::Unavailable);
+    assert!(dir.join("dripped").exists());
+}
+
+#[cfg(unix)]
 mod writer_limits {
     use crate::git_files_as_tree::git_files_as_tree;
     use crate::git_limit::GitLimit;
@@ -299,69 +333,40 @@ mod writer_limits {
     }
 
     #[test]
-    fn stalled_files_as_tree_add_completes_after_the_stall_limit() {
-        for (name, cap, sleep, completes) in [("past_stall", 60, 3, true), ("past_cap", 2, 5, false)] {
-            let dir = TempDir::new("files-as-tree-writer-limit");
-            stop_test_repo(&dir.path);
-            let git = |args: &[&str]| {
-                let output = Command::new("git")
-                    .args(args)
-                    .current_dir(&dir.path)
-                    .stdin(Stdio::null())
-                    .output()
-                    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
-                assert!(output.status.success(), "{name}: git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
-                String::from_utf8(output.stdout).unwrap_or_else(|e| panic!("{name}: {e:?}")).trim().to_owned()
-            };
-            git(&[
-                "-c",
-                "user.name=Test",
-                "-c",
-                "user.email=test@example.invalid",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "base",
-            ]);
-            let base = Revision(git(&["rev-parse", "HEAD"]));
-            let record = dir.join(".git/filter-index");
-            let quoted = record
-                .to_str()
-                .unwrap_or_else(|| panic!("{name}: record path is not UTF-8"))
-                .replace('\'', "'\\''");
-            git(&[
-                "config",
-                "filter.hold.clean",
-                &format!("printf '%s' \"$GIT_INDEX_FILE\" > '{quoted}'; sleep {sleep}; cat"),
-            ]);
-            std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n")
-                .unwrap_or_else(|e| panic!("{name}: {e:?}"));
-            std::fs::write(dir.join("a.txt"), "known content\n").unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    fn files_as_tree_add_held_past_the_total_limit_answers_its_tree() {
+        let dir = TempDir::new("files-as-tree-writer-limit");
+        stop_test_repo(&dir.path);
+        let git = |args: &[&str]| {
+            let output = Command::new("git").args(args).current_dir(&dir.path).stdin(Stdio::null()).output().unwrap();
+            assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        };
+        git(&[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "base",
+        ]);
+        let base = Revision(git(&["rev-parse", "HEAD"]));
+        git(&["config", "filter.hold.clean", "sleep 3; cat"]);
+        std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n").unwrap();
+        std::fs::write(dir.join("a.txt"), "known content\n").unwrap();
 
-            let _reset = ResetBounds;
-            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(cap)))));
-            let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
-            let index = std::fs::read_to_string(&record)
-                .unwrap_or_else(|_| panic!("{name}: filter did not record the index"));
-            if completes {
-                let tree = result.unwrap_or_else(|error| panic!("{name}: expected tree, got {error:?}"));
-                assert_eq!(git(&["ls-tree", "-r", "--name-only", &tree.0]), ".gitattributes\na.txt", "{name}");
-                assert_eq!(
-                    git(&["rev-parse", &format!("{}:a.txt", tree.0)]),
-                    git(&["hash-object", "--no-filters", "a.txt"]),
-                    "{name}"
-                );
-            } else {
-                assert_eq!(result, Err(VcsError::Unavailable), "{name}");
-                let folder = std::path::Path::new(&index)
-                    .parent()
-                    .unwrap_or_else(|| panic!("{name}: recorded index path has no parent folder"));
-                assert!(!folder.exists(), "{name}: private index folder (and any .lock in it) remains");
-            }
-        }
+        let _reset = ResetBounds;
+        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
+        let tree = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]).unwrap();
+        assert_eq!(git(&["ls-tree", "-r", "--name-only", &tree.0]), ".gitattributes\na.txt");
+        assert_eq!(
+            git(&["rev-parse", &format!("{}:a.txt", tree.0)]),
+            git(&["hash-object", "--no-filters", "a.txt"])
+        );
     }
 
     #[test]

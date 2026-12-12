@@ -10,8 +10,6 @@ use super::run_failure::run_failure;
 use super::{GitEnvPolicy, ReplayOutcome, Revision, VcsError};
 use std::path::Path;
 
-pub(crate) const REPLAY_LIMIT: GitLimit = GitLimit::BoundedWrite;
-
 pub(crate) fn git_replay_onto(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -33,7 +31,7 @@ pub(crate) fn git_replay_onto(
         args.push("--ref-action=print");
     }
     args.extend(["--onto", onto.0.as_str(), "--end-of-options", range.as_str()]);
-    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, REPLAY_LIMIT)?;
+    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::BoundedWrite)?;
     read_replay(output.status.code(), &output.stdout, &output.stderr)
         .map_err(|error| run_failure(error, &args, &output.status))
 }
