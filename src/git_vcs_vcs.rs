@@ -479,7 +479,6 @@ impl Vcs for GitVcs {
         git_merge_trees(self.policy, dir, ours, theirs, base.as_ref(), attributes_from)
     }
 
-    /// `git_replay_onto`: one bounded `replay` run writing the replayed commits and printing the ref moves, none made.
     fn replay_onto(
         &self,
         dir: &Path,

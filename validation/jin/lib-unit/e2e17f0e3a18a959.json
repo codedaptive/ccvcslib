@@ -42,10 +42,10 @@
     "level": "unit"
   },
   "code": {
-    "after": "8f378bf3ece3a50186ec8588f42dff7635da0b0082528bb473e08c94bc3604bb",
-    "before": "8f378bf3ece3a50186ec8588f42dff7635da0b0082528bb473e08c94bc3604bb",
+    "after": "a8d98690cd9e2232423bcc97511fb13f9d2e606c73eba0fb28977b3606e75049",
+    "before": "a8d98690cd9e2232423bcc97511fb13f9d2e606c73eba0fb28977b3606e75049",
     "clean": false,
-    "commit": "c60be2a47d6e75f768a037d849c78a7daba4e4a6",
+    "commit": "b841d117cb5dc33f9d7a3d4cf127884a18160a98",
     "cover": "declared",
     "files": {
       "Cargo.lock": "3a76bd1ed2cabeec1bcc886338faf337340b95e7ce4da5b924c8adf93a923f04",
@@ -288,8 +288,8 @@
       "src/git_remote_refs_tests.rs": "8c1632d7eff8526fe4c30ba926ed834cda1151e676f961058ce45e678dbc3b91",
       "src/git_remove_working_copy.rs": "4473e0e27ac04d03d19600de9f539926e05af724e6f36ca8f1bc2c8ebcb8fb32",
       "src/git_remove_working_copy_tests.rs": "4786f99d490c1d3b46eff7496ec5cab6fbfaaf118da8d661af1059e73af1c703",
-      "src/git_replay_onto.rs": "3a506131f33b9168c22dad5da4e5c292dbfd547c8c58cb30620f723070a32807",
-      "src/git_replay_onto_integration_tests.rs": "be4e097881406b912331ea546f3eebbfe9e6463497ec91c620d49e17af8d61b9",
+      "src/git_replay_onto.rs": "958e0bb618ddfe31bf24682de02d7fb679cbe4f2f43d3d151bebe8dd7da58875",
+      "src/git_replay_onto_integration_tests.rs": "f3a62cc2306d580171f2f43c81d3a0ab2bfcb456f00dba27af3050d3a9f91acc",
       "src/git_replay_onto_tests.rs": "c36f06aef08645df6fb3be5959a74b903af1d094f4c4c1d5b1b566bde59f3ff9",
       "src/git_replay_usage.rs": "cdcc5ba1f6e47abef2f6084455e52bd8c0373c98008dfd05a7b533aabb3eaa88",
       "src/git_reply.rs": "1d4b43e2f94e3dc2073e24809a35691d5fdcca809b7eed322d9aac8f4decc51b",
@@ -374,7 +374,7 @@
       "src/git_vcs_under_run.rs": "3d7420b31e7c52638e1307488d48ff74fbcff416dfb43bd8288dca4d8360e3f0",
       "src/git_vcs_under_run_tests.rs": "90a041a27828c870acc2c61e70a6dd744187375cdc74f5592d81353be1fda29c",
       "src/git_vcs_under_vcs.rs": "be7b7aeb80c44b9deebc71ecbb933f00aecb327855904d3e0a43bf42a2bda1f8",
-      "src/git_vcs_vcs.rs": "fed05eb0cbf35752813aeff938fdd8452cc1e68273e80c9e9a4a13121ebf89bc",
+      "src/git_vcs_vcs.rs": "6c4ce27e0525261085f954e430757da867d96b6dd728f11a6921dd112d613a71",
       "src/git_wait.rs": "2a51941ee4bef80ed5382800e0580e68351a4390f1cd35a0f37df23fbc32bbc0",
       "src/git_working_copy_changes.rs": "6c83a79c1a4a3001a64824b26d8d5bd8c731c9579857a1e2644aecb2b7091cb5",
       "src/git_working_copy_root.rs": "e88c6b685c2d33243b8557ba6455d759bdf5db2f387eb3d6e44c29cb8f4da0d2",
@@ -811,12 +811,12 @@
     "cpu": "measured",
     "wall": "measured"
   },
-  "id": "d52031e0d1a74cfd",
+  "id": "e2e17f0e3a18a959",
   "log": {
-    "chars": 39483,
-    "hash": "542bff1d3d109ccdb0a09af67c0c59ec647dffef67925179b6962e2df1e12ca5"
+    "chars": 39339,
+    "hash": "17291976db606a34f99d6c5f4485a2da0ea180b72db45e135053696c8f46f7bd"
   },
-  "machine": "0d331ebc6d0e",
+  "machine": "33874ca7ef37",
   "outcome": {
     "exit_code": 0,
     "reason": "results that could not be read: ccvcslib-020d2ee7bebada32 unittests src/lib.rs: the summary counts 458 passed and 0 failed, the test lines 451 passed and 0 failed",
@@ -824,27 +824,28 @@
   },
   "platform": "macos-arm64",
   "selection": "all",
-  "signature": "b22b484372f58cccc921e2858aff75deefc4e0d0e429b34c2b22d16d4e1c75ff",
+  "signature": "38b7db3b8293a6ae50eb0b6369c2a98ffa8eb1fd1f999c7720713b12f0840333",
   "tests": {
-    "earlier_list": "1c08db96c58ef785",
+    "earlier_list": "6bff85e165adb7dd",
     "failed": 0,
     "failures": [],
-    "list": "6bff85e165adb7dd",
+    "list": "7f0092e7c200f51a",
     "missing": [
-      "file_at_revision_reply_tests::file_at_revision_reply_keeps_output_of_exactly_64_mib",
-      "top_level_line_tests::a_leading_space_is_kept",
-      "wait_bounded_integration::child_spins_for_the_time_it_is_told",
-      "wait_bounded_integration::writer_limits::write_tree_held_past_the_stall_is_stopped_at_the_cap"
+      "git_replay_onto_integration::stalled_replay_answers_past_the_stall_and_is_stopped_at_the_cap",
+      "git_stop_integration::deadline_stops_a_call_whose_hook_left_a_child_on_the_pipe",
+      "take_git_slot_integration::child_deadline_waiting_for_slot",
+      "wait_bounded_integration::a_child_that_makes_no_progress_is_killed_after_the_stall_bound",
+      "wait_bounded_integration::the_cap_ends_a_child_that_never_stops_working"
     ],
-    "passed": 451,
+    "passed": 450,
     "skipped": 0
   },
   "time": {
-    "build_seconds": 81.0,
-    "cpu_seconds": 7.46,
+    "build_seconds": 1.07,
+    "cpu_seconds": 1.51,
     "load": null,
-    "started_ms": 1797065573047,
-    "wall_seconds": 107.136239291
+    "started_ms": 1797067751132,
+    "wall_seconds": 26.475922958
   },
   "tools": {
     "cargo": "1.100.1",
