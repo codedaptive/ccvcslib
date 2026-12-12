@@ -6,7 +6,7 @@ third (1.1.1); the first number stays 1.
 
 ## 1.0.2 — 2026-12-12
 
-**Taking a large partial working copy's files as a tree is never stopped by a time limit.**
+**The `add` inside taking a working copy's files as a tree is no longer stopped by the 60 s limit.**
 
 What changes:
 
