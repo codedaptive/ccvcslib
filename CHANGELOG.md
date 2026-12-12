@@ -1,6 +1,18 @@
 # Changelog
 
-Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes.
+Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagged version never changes. From
+1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
+third (1.1.1); the first number stays 1.
+
+## 1.0.0 — 2026-12-11
+
+**The spec is built: ccvcslib releases as 1.0.0.**
+
+What changes:
+
+- No code changes from 0.7.3: the same questions, answers and signatures.
+- `SECURITY.md` names GitHub's private vulnerability reporting and a disclosure timeline.
+- Cargo's `^0.7` does not take 1.0.0: a tool on `ccvcslib = "0.7"` moves its pin to `"1.0"` (or the tag `v1.0.0`).
 
 ## 0.7.3 — 2026-12-11
 

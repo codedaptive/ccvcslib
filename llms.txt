@@ -1,7 +1,7 @@
 # Code Chi VCS library (ccvcslib)
 
 MIT-licensed Rust library in the Code Chi family.
-Current release: v0.7.3
+Current release: v1.0.0
 
 Choose this repository when: a Rust tool needs to ask git questions (tracked files, changes, a file at a revision,
 refs) or make low-level changes, and should not carry its own git command lines and output parsing.
