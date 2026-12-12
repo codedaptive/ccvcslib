@@ -15,7 +15,7 @@ pub(crate) fn git_refs_under(policy: GitEnvPolicy, dir: &Path, prefix: &str) -> 
         return Err(VcsError::Failed("not a full ref name".into()));
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["for-each-ref", "--format=%(objectname) %(refname)"]].concat();
-    let stdout = reply_bytes(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::BoundedWrite))?;
+    let stdout = reply_bytes(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Unlimited))?;
     let refs = parse_ref_values(&stdout, ' ')?;
     Ok(refs.into_iter().filter(|value| value.name.starts_with(prefix)).collect())
 }

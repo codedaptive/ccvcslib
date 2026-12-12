@@ -34,16 +34,6 @@ use std::path::{Path, PathBuf};
 /// callers keep their own walk-up and canonical step. A method's doc may name the callers that ask its question, and names
 /// the fork code it reproduces, where there is one (paths from the repository root; `fork :N` is 4fdda779 src/extraction/index.ts:N;
 /// `blast/diff.ts`, `orphans/index.ts` and `shared/git.ts` are under 4fdda779 src/extensions/queries/).
-/// Git's calls are bounded (10 s stuck, 60 s in all; the bounded runs of `read-tree`, `update-index`,
-/// `write-tree` and 90's and 91's signing runs are never taken as stuck), except the copy and write calls of questions 19, 22, 23, 24, 25,
-/// 29 and 30, the reads of 27 and 28, question 14's read (how many bytes it reads is the caller's), the network read
-/// of 49's `remote_refs`, every run but an armed call's lock-path `rev-parse` read of the working-copy writes 61 to 67 and 85, the network writes 68, 69 and 69a and
-/// packing 70, which have no time limit (the top-level read inside 19 and 25, and 85's read of the index as 79
-/// makes it when it cannot read the index file, are still bounded). Every read question's git runs
-/// with `GIT_NO_LAZY_FETCH=1`, but 49's `remote_refs` and the `replay -h` probe `can_replay` shares with 56's write
-/// (which run unmarked), so on git 2.44 and later a partial clone fetches nothing and an object it lacks is answered
-/// as one with no object. Of the writes' own reads, only 63's two that find missing blobs (`ls-tree` and
-/// `cat-file --batch-check`) and 85's bounded index read (79's `ls-files`, which reads no object) run with it.
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
 // then wants the doc's later lines indented under it; the number is the method's question, not a list.
 #[allow(clippy::doc_lazy_continuation)]
