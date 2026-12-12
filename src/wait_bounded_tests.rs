@@ -257,6 +257,7 @@ mod writer_limits {
     enum Hold {
         First,
         AfterFirst,
+        AfterClean,
     }
 
     fn blocked_repo(hold: Hold) -> (TempDir, Revision, Revision, Feeder) {
@@ -282,6 +283,13 @@ mod writer_limits {
         ]);
         let base = Revision(git(&["rev-parse", "HEAD"]));
         let tree = Revision(git(&["rev-parse", "HEAD^{tree}"]));
+        let marker = dir.join(".git/clean-ran");
+        if matches!(hold, Hold::AfterClean) {
+            let quoted = marker.to_str().unwrap().replace('\'', "'\\''");
+            git(&["config", "filter.hold.clean", &format!(r#"sh -c 'touch "$0"; cat' '{quoted}'"#)]);
+            std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n").unwrap();
+            std::fs::write(dir.join("a.txt"), "known content\n").unwrap();
+        }
         let fifo = dir.join(".git/hold-config");
         assert!(Command::new("mkfifo").arg(&fifo).status().unwrap().success());
         writeln!(
@@ -295,6 +303,7 @@ mod writer_limits {
         let seen = Arc::clone(&opened);
         let thread = thread::spawn(move || {
             let until = Instant::now() + Duration::from_secs(90);
+            let mut held = false;
             while Instant::now() < until {
                 let mut pause = Duration::from_millis(10);
                 if let Ok(writer) = OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK).open(&fifo) {
@@ -307,6 +316,11 @@ mod writer_limits {
                             Duration::ZERO
                         }
                         (Hold::AfterFirst, false) => until.saturating_duration_since(Instant::now()),
+                        (Hold::AfterClean, _) if !held && marker.exists() => {
+                            held = true;
+                            Duration::from_secs(4)
+                        }
+                        (Hold::AfterClean, _) => Duration::ZERO,
                     };
                     if !wait.is_zero() && receiver.recv_timeout(wait).is_ok() {
                         break;
@@ -332,7 +346,7 @@ mod writer_limits {
     }
 
     #[test]
-    fn files_as_tree_read_tree_held_past_the_stall_is_stopped_at_the_cap() {
+    fn files_as_tree_read_tree_held_past_the_cap_is_unavailable() {
         let (dir, base, _, feeder) = blocked_repo(Hold::AfterFirst);
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(3)))));
@@ -341,6 +355,18 @@ mod writer_limits {
         assert!(feeder.opened.load(Ordering::SeqCst) >= 2, "read-tree did not open the blocked config");
         assert_eq!(result, Err(VcsError::Unavailable));
         assert!(start.elapsed() >= Duration::from_secs(3));
+    }
+
+    #[test]
+    fn files_as_tree_write_tree_held_past_the_stall_is_stopped_at_the_cap() {
+        let (dir, base, _, _feeder) = blocked_repo(Hold::AfterClean);
+        let _reset = ShortenedGitBoundsReset;
+        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(3)))));
+        let start = Instant::now();
+        let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
+        assert!(dir.join(".git/clean-ran").exists(), "git add did not run the clean filter");
+        assert_eq!(result, Err(VcsError::Unavailable));
+        assert!(start.elapsed() >= Duration::from_secs(3), "stopped after {:?}", start.elapsed());
     }
 
     #[test]

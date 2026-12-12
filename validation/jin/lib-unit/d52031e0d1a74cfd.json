@@ -15,10 +15,10 @@
       "env": {},
       "file": "jin.toml",
       "fresh": null,
-      "id": "lib-integration",
+      "id": "lib-unit",
       "ignore": [],
       "kind": "test",
-      "level": "integration",
+      "level": "unit",
       "limit_secs": null,
       "numbers": [],
       "outside": [],
@@ -28,7 +28,7 @@
       "run": [
         "make",
         "test-one",
-        "DIR=tests"
+        "DIR=src"
       ],
       "runner": "cargo",
       "starts": null,
@@ -36,16 +36,16 @@
         "git"
       ]
     },
-    "definition_hash": "05fbff533492aed137b0ee5c6de94730b5a60ea9013d08eb62eda637c77e763e",
-    "id": "lib-integration",
+    "definition_hash": "47bde4db353f84822e045fbb607982175e702d85e60ab55b9c6a4efc6e1f2c5d",
+    "id": "lib-unit",
     "kind": "test",
-    "level": "integration"
+    "level": "unit"
   },
   "code": {
-    "after": "5b86d0efe52f37cd515ac2064fa4420a0ce972cb372795dbc253399d09f1ecac",
-    "before": "5b86d0efe52f37cd515ac2064fa4420a0ce972cb372795dbc253399d09f1ecac",
-    "clean": true,
-    "commit": "de13029e54bf273a7a5e3d950cae640b7bade906",
+    "after": "8f378bf3ece3a50186ec8588f42dff7635da0b0082528bb473e08c94bc3604bb",
+    "before": "8f378bf3ece3a50186ec8588f42dff7635da0b0082528bb473e08c94bc3604bb",
+    "clean": false,
+    "commit": "c60be2a47d6e75f768a037d849c78a7daba4e4a6",
     "cover": "declared",
     "files": {
       "Cargo.lock": "3a76bd1ed2cabeec1bcc886338faf337340b95e7ce4da5b924c8adf93a923f04",
@@ -643,7 +643,8 @@
       "src/run_folder/path.rs": "d108a894ae4e39ab4b165af974b39d43ed7e53b18a7888c0370ed197bb07b073",
       "src/series_range.rs": "c6598d4615cd27d58078f3c531d529dd3d2089c9b40d8907e96e9a7ed32c0562",
       "src/shortened_git_bounds.rs": "0fd599c52816fb265b5ffc4f4dd887942fb7483c93ea5552a57c4cc74dea34da",
-      "src/shortened_git_bounds_reset.rs": "baa68cb0abb8cd6d220504e7c452757c67fd56c51961e7acd15b1b0f1e373185",
+      "src/shortened_git_bounds_reset.rs": "1764ec0050c96ce7d1dd2e5e80918ae6d3fb527ac5186d45bc5eac2987883685",
+      "src/shortened_git_bounds_reset/drop.rs": "c3ef9190801623988b8c5557b6e4f33cae35638ec48c1ff50144d50070ecf034",
       "src/shortened_git_bounds_reset_tests.rs": "c555a304205d1291a3e8bf7932f3992b97d61f5a851bd526a66119552e734bac",
       "src/sibling_working_copy.rs": "ae3a688884cede9d9080e5b9443e86bd0cc3d6fbf029460d7a7af709ef7d40c2",
       "src/signature_verdict.rs": "be1828853ac327f97e87af940d67e58e1921f221d254b5e930824ea909412792",
@@ -724,7 +725,7 @@
       "src/vcs_writes.rs": "a2bfe7daac1c5dc1d45d3aa7dc5eca587022cf5649c81faff8bd15886cd51a8f",
       "src/vcs_writes_tests.rs": "1594f280e6f4ac54fcb6fcf77282c7d67ad346c5920f66741fa6211c7023bf2a",
       "src/wait_bounded.rs": "744de948966bf04cd087cbf332a39e993a7ead12eff3bf6e1b0241f3f4352fdf",
-      "src/wait_bounded_tests.rs": "87e67069d8780c2fc4d756ebb7f936384da3d486f2bcf08be6914817527ef41a",
+      "src/wait_bounded_tests.rs": "dd6ed89e6b31cd6b51521de9c4a8a8324c11a391fbb235e4ea69888219e77538",
       "src/wait_until_stopped.rs": "972a5ef845856a9463a482d52d99ffca9de09105574422698862e055d8c6fd8a",
       "src/wait_until_stopped_tests.rs": "9ce5f54a127102814ef3c7b2fa6f85d7c0bafed539bf23bf4e974e1b102128dd",
       "src/walk_ignored_root.rs": "74b44a23b6d62538ce6a93188e2f9c9d0c3739be7e8ab2b1b5f709973865afcb",
@@ -810,51 +811,40 @@
     "cpu": "measured",
     "wall": "measured"
   },
-  "id": "c64de15c95b144cc",
+  "id": "d52031e0d1a74cfd",
   "log": {
-    "chars": 72578,
-    "hash": "36ce954248467da366dcdbfc428aa6f9d1032a625a77ebc798d926bbdefe995d"
+    "chars": 39483,
+    "hash": "542bff1d3d109ccdb0a09af67c0c59ec647dffef67925179b6962e2df1e12ca5"
   },
   "machine": "0d331ebc6d0e",
   "outcome": {
     "exit_code": 0,
-    "reason": "results that could not be read: ccvcslib-020d2ee7bebada32 unittests src/lib.rs: the summary counts 457 passed and 0 failed, the test lines 450 passed and 0 failed; vcs-4ea0afdae6654393 tests/vcs/main.rs: the summary counts 379 passed and 0 failed, the test lines 345 passed and 0 failed",
+    "reason": "results that could not be read: ccvcslib-020d2ee7bebada32 unittests src/lib.rs: the summary counts 458 passed and 0 failed, the test lines 451 passed and 0 failed",
     "verdict": "proven"
   },
   "platform": "macos-arm64",
   "selection": "all",
-  "signature": "495b1cfd1b91a7f0142b13776e7b5f109c9cc6a1b0788cc8f8617f57ef225d82",
+  "signature": "b22b484372f58cccc921e2858aff75deefc4e0d0e429b34c2b22d16d4e1c75ff",
   "tests": {
-    "earlier_list": "f11b16594021c72f",
+    "earlier_list": "1c08db96c58ef785",
     "failed": 0,
     "failures": [],
-    "list": "df0eb3f21c14b381",
+    "list": "6bff85e165adb7dd",
     "missing": [
-      "git_vcs_listing::files_lists_tracked_nested_and_untracked_but_not_ignored",
-      "git_vcs_object_writes::message_with_trailers_formats_without_repository_config",
-      "git_vcs_ref_writes::move_refs_transaction_and_stale_order",
-      "git_vcs_refs::is_valid_ref_name_follows_gits_ref_name_rules",
-      "git_vcs_refs::refs_under_an_empty_prefix_lists_every_ref",
-      "git_vcs_release_tags::release_tags_outside_a_repository_is_gits_remote_failure",
-      "git_vcs_remote_writes::push_refs_reports_local_hook_error",
-      "git_vcs_remote_writes::push_refs_reports_remote_hook_decline",
-      "git_vcs_remotes::remote_push_urls_answers_the_url_the_push_urls_in_order_or_the_remotes_own_name",
-      "git_vcs_revision_contents::files_at_revision_lists_the_whole_tree_at_each_revision",
-      "git_vcs_runner_reads::nested_repository_pins_lists_gitlinks_from_the_top",
-      "git_vcs_uncommitted_paths::uncommitted_paths_of_a_clean_tree_is_empty",
-      "git_vcs_uncommitted_paths::zit_uncommitted_paths_preserve_quoted_names_and_ids",
-      "vcs_error_display_tests::unit_a_failed_displays_its_message",
-      "wait_bounded_integration::a_stopped_call_ends_the_wait_with_no_status"
+      "file_at_revision_reply_tests::file_at_revision_reply_keeps_output_of_exactly_64_mib",
+      "top_level_line_tests::a_leading_space_is_kept",
+      "wait_bounded_integration::child_spins_for_the_time_it_is_told",
+      "wait_bounded_integration::writer_limits::write_tree_held_past_the_stall_is_stopped_at_the_cap"
     ],
-    "passed": 788,
+    "passed": 451,
     "skipped": 0
   },
   "time": {
-    "build_seconds": 114.0,
-    "cpu_seconds": 30.61,
+    "build_seconds": 81.0,
+    "cpu_seconds": 7.46,
     "load": null,
-    "started_ms": 1797062913153,
-    "wall_seconds": 215.937868625
+    "started_ms": 1797065573047,
+    "wall_seconds": 107.136239291
   },
   "tools": {
     "cargo": "1.100.1",
