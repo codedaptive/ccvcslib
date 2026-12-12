@@ -85,11 +85,11 @@ writes need git 2.46.0 or later.
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "1.0.4"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+That adds `ccvcslib = "1.0.5"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.0.4" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.0.5" }
 ```
 
 To remove it, run `cargo remove ccvcslib`.
