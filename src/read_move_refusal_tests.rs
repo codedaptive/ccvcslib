@@ -15,6 +15,16 @@ fn read_move_refusal_reads_the_path_git_names() {
             "error: Untracked working tree file 'd/added' would be overwritten by merge.\n".to_string(),
             Some("d/added"),
         ),
+        (
+            "untracked removed",
+            "error: Untracked working tree file 'd/gone' would be removed by merge.\n".to_string(),
+            Some("d/gone"),
+        ),
+        (
+            "untracked removed holding a quote",
+            "error: Untracked working tree file 'it's' would be removed by merge.\n".to_string(),
+            Some("it's"),
+        ),
         ("path holding a quote", "error: Entry 'it's' not uptodate. Cannot merge.\n".to_string(), Some("it's")),
         (
             "after a graft hint",
