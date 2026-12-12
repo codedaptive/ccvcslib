@@ -31,7 +31,7 @@ pub(crate) fn git_replay_onto(
         args.push("--ref-action=print");
     }
     args.extend(["--onto", onto.0.as_str(), "--end-of-options", range.as_str()]);
-    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::BoundedWrite)?;
+    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited)?;
     read_replay(output.status.code(), &output.stdout, &output.stderr)
         .map_err(|error| run_failure(error, &args, &output.status))
 }

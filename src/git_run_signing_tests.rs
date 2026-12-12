@@ -6,6 +6,7 @@ use crate::call_scope::CallScope;
 use crate::git_reply::GitReply;
 use crate::git_run_signing::git_run_signing;
 use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
+use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
 use crate::stop_test_repo::stop_test_repo;
 use crate::test_temp_dir::TempDir;
 use crate::{CallControl, GitEnvPolicy};
@@ -15,13 +16,6 @@ use std::time::{Duration, Instant};
 /// How long, after the call answers, the sleeper's pid has to appear in its file, and then the sleeper to be gone
 /// (reaped by init once its group is stopped).
 const GIVE_UP: Duration = Duration::from_secs(10);
-
-struct ResetBounds;
-impl Drop for ResetBounds {
-    fn drop(&mut self) {
-        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
-    }
-}
 
 /// Whether a process has `pid`: false once signal 0 finds none (`ESRCH`).
 fn exists(pid: libc::pid_t) -> bool {
@@ -71,7 +65,7 @@ fn a_pipe_held_after_git_exits_ends_at_the_limit_with_its_holder_stopped() {
         let repo = tmp.join("repo");
         let pidfile = tmp.join("sleeper.pid");
         stop_test_repo(&repo);
-        let _reset = ResetBounds;
+        let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
         let control = CallControl::default().deadline(Duration::from_secs(600));
         let _scope = armed.then(|| CallScope::enter(&control));

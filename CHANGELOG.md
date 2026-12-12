@@ -4,9 +4,20 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.3 — 2026-12-12
+
+**`replay_onto`'s replay is no longer stopped by the 60 s limit.**
+
+What changes:
+
+- Question 56's `git replay` runs with no time limit: under heavy load a replay of a few commits could pass the 60 s
+  total limit and answer `Unavailable`. It writes only objects and moves no ref; a caller's deadline or cancel still
+  stops it. Its `replay -h` probe keeps its limits.
+- No signature changes.
+
 ## 1.0.2 — 2026-12-12
 
-**Taking a large partial working copy's files as a tree is never stopped by a time limit.**
+**The `add` inside taking a working copy's files as a tree is no longer stopped by the 60 s limit.**
 
 What changes:
 
