@@ -233,7 +233,7 @@ mod writer_limits {
     use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
     use crate::stop_test_repo::stop_test_repo;
     use crate::test_temp_dir::TempDir;
-    use crate::{GitEnvPolicy, Revision, TreeWithPathsOutcome, VcsError};
+    use crate::{GitEnvPolicy, GitVcs, Revision, TreeWithPathsOutcome, Vcs, VcsError};
     use std::fs::OpenOptions;
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
@@ -424,6 +424,28 @@ mod writer_limits {
         );
         assert!(feeder.opened.load(Ordering::SeqCst) > 0, "git did not open the blocked config");
         assert_eq!(result, GitReply::Unavailable);
+    }
+
+    #[test]
+    fn refs_under_answers_past_the_stall_and_is_stopped_at_the_cap() {
+        for (name, cap) in [("past_stall", 60), ("past_cap", 3)] {
+            let (dir, base, _, feeder) = blocked_repo(Hold::First);
+            let _reset = ShortenedGitBoundsReset;
+            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(cap)))));
+            let start = Instant::now();
+            let result = Vcs::refs_under(&GitVcs { policy: GitEnvPolicy::Lifecycle }, &dir.path, "refs/");
+            let elapsed = start.elapsed();
+            assert!(feeder.opened.load(Ordering::SeqCst) > 0, "{name}: for-each-ref did not open the blocked config");
+            if cap == 60 {
+                let refs = result.unwrap_or_else(|error| panic!("{name}: {error:?} after {elapsed:?}"));
+                assert_eq!(refs.len(), 1, "{name}: {refs:?}");
+                assert!(refs[0].name.starts_with("refs/heads/"), "{name}: {refs:?}");
+                assert_eq!(refs[0].id, base, "{name}");
+            } else {
+                assert_eq!(result, Err(VcsError::Unavailable), "{name}");
+                assert!(elapsed >= Duration::from_secs(3), "{name}: stopped after {elapsed:?}");
+            }
+        }
     }
 
     #[test]
