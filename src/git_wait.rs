@@ -17,40 +17,25 @@ use super::{VcsError, VcsFailure};
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Child, ExitStatus};
+use std::sync::atomic::AtomicU64;
 
-/// The exit status of `child`, the `git <args>` started in `cwd` holding `slot`. `limit` sets the wait: Bounded and
-/// BoundedWrite are `wait_bounded` with `git_limit_bounds`' stall and cap (BoundedWrite's stall is `Duration::MAX`, so
-/// it is never given up on for a stall), Unlimited is `wait_until_stopped`, which waits until git exits. Both stop git
-/// (`git_stop`: its group when it has one, else git alone) once the call armed on this thread is stopped
-/// (`CallScope::check`). The bounds start here, after the slot or in-process place was taken, so a wait for either is
-/// never counted as a stall. `slot` stays held through the wait: an unarmed run, the signing run included, frees it
-/// when the wait returns (section 6, item 1), the signing run keeping its group so the stop at the limit reaches the
-/// signer; an armed run frees it after its readers end or its stop finishes (`git_run_joined`). A wait that fails
-/// answers `stop_failed_wait`'s Failed, with no exit status and `args` as `masked_args` shows them, only after the stop
-/// is tried (`stop_git`: git's group when the call is armed or git is the signing run (`GitGroup::session`) and git has
-/// one, git alone otherwise; git itself killed and waited for when neither), so the slot is not freed before then.
-/// Unavailable when the call is stopped, or (a bounded wait only) `wait_bounded` gives up on git after a stall (Bounded
-/// only) or at its cap (git is then stopped as a failed wait's is, `stop_git`).
 pub(crate) fn git_wait<S: AsRef<OsStr>>(
     child: &mut Child,
     slot: &GitSlot,
     cwd: &Path,
     args: &[S],
     limit: GitLimit,
+    output: &AtomicU64,
 ) -> Result<ExitStatus, VcsError> {
     let bounds = git_limit_bounds(limit);
     let status = match bounds {
-        Some((stall, cap)) => wait_bounded(child, &slot.group, stall, cap),
+        Some((stall, cap)) => wait_bounded(child, &slot.group, stall, cap, output),
         None => wait_until_stopped(child, &slot.group),
     };
     if let Err(VcsError::Failed(failure)) = status {
         return Err(VcsError::Failed(VcsFailure { args: masked_args(args), ..failure }));
     }
     if matches!(status, Err(VcsError::Unavailable)) && CallScope::check().is_none() {
-        // Said on stderr, labelled with this crate, since the caller only sees Unavailable. Only a bounded wait gives
-        // up on git; a stopped call answers Unavailable at this level, which `GitVcsUnder::run` turns into Stopped, and
-        // a failed wait said so in `stop_failed_wait`. A BoundedWrite wait (stall `Duration::MAX`) is only ever given
-        // up on at its cap, so only the cap is said.
         if let Some((stall, cap)) = bounds {
             eprintln!("{}", bounded_stop_notice(args, cwd, stall, cap));
         }

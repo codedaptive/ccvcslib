@@ -2,11 +2,6 @@
 
 use super::git_limit::GitLimit;
 use std::time::Duration;
-
-/// How long a Bounded git call may stay stuck (waiting on something, not ready to run, using no CPU) before it is
-/// taken as hung and stopped, counted from when git starts, after its slot is taken, so a wait for a slot is never a
-/// stall. A tool call waits on these, and a hung git must not hold it indefinitely (10 s of no progress is a hung git,
-/// and leaves room for a kernel wait under extreme load). A BoundedWrite call has no stall limit.
 const GIT_STALL: Duration = Duration::from_secs(10);
 
 /// Bound on a git call that keeps working: generous, since a starved machine (a test run reniced under a

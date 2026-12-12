@@ -8,6 +8,7 @@ use crate::wait_bounded::wait_bounded;
 use crate::{CallControl, Stop, VcsFailure};
 use crate::VcsError;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::AtomicU64;
 use std::time::{Duration, Instant};
 
 /// Set for the child `spinning_child` starts: how many milliseconds it spins on the CPU before it exits.
@@ -48,7 +49,7 @@ fn a_child_that_keeps_running_is_waited_for_past_the_stall_bound() {
     // too busy to run it only stretches the wall time; it still shows progress, so it is still waited for.
     // The bound is a second so the child's own start (loading this binary) never reads as a stall.
     let mut child = spinning_child(2500);
-    let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(1), Duration::from_secs(60));
+    let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(1), Duration::from_secs(60), &AtomicU64::new(0));
     assert!(status.as_ref().is_ok_and(|s| s.success()), "{status:?}");
 }
 
@@ -63,6 +64,7 @@ fn a_child_that_makes_no_progress_is_killed_after_the_stall_bound() {
         &GitGroup::new(false),
         Duration::from_millis(200),
         Duration::from_secs(60),
+        &AtomicU64::new(0),
     );
     assert_eq!(status, Err(VcsError::Unavailable));
     assert!(
@@ -120,7 +122,7 @@ fn an_armed_give_up_stops_the_group() {
     };
     // SAFETY: signal zero probes the pid of the process just started by the shell.
     assert_eq!(unsafe { libc::kill(grandchild, 0) }, 0, "sleep {grandchild} was not running");
-    let status = wait_bounded(&mut child, &group, Duration::from_millis(200), Duration::from_secs(60));
+    let status = wait_bounded(&mut child, &group, Duration::from_millis(200), Duration::from_secs(60), &AtomicU64::new(0));
     assert_eq!(status, Err(VcsError::Unavailable));
 
     let until = Instant::now() + Duration::from_secs(10);
@@ -145,6 +147,7 @@ fn the_cap_ends_a_child_that_never_stops_working() {
         &GitGroup::new(false),
         Duration::from_secs(20),
         Duration::from_millis(300),
+        &AtomicU64::new(0),
     );
     assert_eq!(status, Err(VcsError::Unavailable));
     assert!(
@@ -160,7 +163,7 @@ fn the_cap_ends_a_child_that_never_stops_working() {
 fn a_child_that_exits_gives_its_status() {
     for (program, success) in [("true", true), ("false", false)] {
         let mut child = Command::new(program).spawn().expect("runs");
-        let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(5), Duration::from_secs(60));
+        let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(5), Duration::from_secs(60), &AtomicU64::new(0));
         assert_eq!(status.map(|s| s.success()), Ok(success), "{program}");
     }
 }
@@ -174,7 +177,7 @@ fn a_failed_wait_answers_failed_with_no_exit_code() {
     // Reap the child outside std so its subsequent wait reports ECHILD.
     // SAFETY: the pid is this test's own unreaped child and status is a valid pointer for waitpid to write.
     assert_eq!(unsafe { libc::waitpid(child.id() as i32, &mut status, 0) }, child.id() as i32);
-    let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(60), Duration::from_secs(60));
+    let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(60), Duration::from_secs(60), &AtomicU64::new(0));
     assert!(matches!(status, Err(VcsError::Failed(VcsFailure { exit_status: None, .. }))), "{status:?}");
 }
 
@@ -185,7 +188,7 @@ fn a_stopped_call_ends_the_wait_with_no_status() {
     let control = CallControl::default().deadline(Duration::ZERO);
     let _scope = CallScope::enter(&control);
     let mut child = Command::new("sleep").arg("30").spawn().expect("sleep runs");
-    let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(60), Duration::from_secs(60));
+    let status = wait_bounded(&mut child, &GitGroup::new(false), Duration::from_secs(60), Duration::from_secs(60), &AtomicU64::new(0));
     assert_eq!(status, Err(VcsError::Unavailable));
     assert_eq!(CallScope::stopped(), Some(Stop::DeadlinePassed));
     assert!(child.try_wait().is_ok_and(|s| s.is_some()), "stopped and reaped");

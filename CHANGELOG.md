@@ -4,6 +4,19 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.1 — 2026-12-12
+
+**A busy machine no longer stops a healthy git as stuck.**
+
+What changes:
+
+- A bounded git is working when it wrote output (stdout or stderr) since the last look, as well as when a thread of
+  it is running or its cpu time grew; it is stuck only when none of the three holds. Under heavy load a git that
+  prints but gets little cpu is no longer stopped after 10 s.
+- `replay_onto`'s replay is never taken as stuck: only the 60 s total limit applies to it. Its `replay -h` probe
+  keeps the stuck limit.
+- No signature changes.
+
 ## 1.0.0 — 2026-12-11
 
 **The spec is built: ccvcslib releases as 1.0.0.**
