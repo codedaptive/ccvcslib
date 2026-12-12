@@ -36,6 +36,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 21 | v1.0.3 (creator #2216, required, for Dan, Ting and moot): question 56's `replay` has no time limit (rule 7) (32) | this file |
 | 22 | v1.0.4 (creator #2255, for Orc-Jin): question 32's `for-each-ref` is never taken as stuck (rule 7) (33) | this file |
 | 23 | v1.0.5 (creator #2298, for Orc-Jin): question 32's `for-each-ref` has no time limit (rule 7) (34) | this file |
+| 24 | v1.0.6 (creator #2323, for Orc-Wuji): question 62 refuses an untracked file at a path the move removes (35) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -458,9 +459,10 @@ Every write follows section 1, and also:
 
   Why the check: in a partial copy, git's move only warns about an untracked, not ignored file at a path it adds in
   the cone, then exits 0 having written over it. With the check, an untracked, not ignored file at a path the move
-  adds is in the way, in the cone or outside it (where the move itself would have left it). An ignored file at such
-  a path is written over, as git does. A path outside the cone that the move changes, with no file on disk, is not in
-  the way. Checked on git 2.56:
+  adds is in the way, in the cone or outside it (where the move itself would have left it). An untracked, not ignored
+  file at a path the move removes is in the way too (v1.0.6, section 35), and there the move's own run refuses it as
+  the check does (Coord-lib #2329). An ignored file at an added path is written over, as git does. A path outside
+  the cone that the move changes, with no file on disk, is not in the way. Checked on git 2.56:
   - The cone holds `a`, and `a/new.txt` is untracked and not on the move's `from`:
     - The move alone printed `error: Path 'a/new.txt' already present; will not overwrite with sparse update.`,
       exited 0 and wrote over the file.
@@ -470,6 +472,10 @@ Every write follows section 1, and also:
     refresh, the check passed.
   - An ignored file at an added path: the check passed and the move wrote over it.
   - A path outside the cone that the move changes: the check passed.
+  - An untracked file at a path the move removes (Orc-Wuji #33526, v1.0.6): the check exited 128 with
+    `error: Untracked working tree file '<p>' would be removed by merge.` It is `Refused` naming the path, as the
+    `would be overwritten` case is. This line is checked on git 2.56 only, not on the 2.46 floor: a git that words
+    it otherwise makes question 62 answer an error, never wrong data.
 
   The cases to test are Designer-Mortar's (`ccvcslib-q59-q62-q63-2026-11-29.md`, section 1). gitio
   `git_folder_move.rs`, `folder_move_requests.rs`, `read_folder_move.rs`.
@@ -1645,3 +1651,19 @@ as stuck; the number of refs under load, not a hang, made it long.
 
 Test: question 32 with its `for-each-ref` held past the total limit (shortened for the test) is not stopped, and the
 question answers its refs. Section 33's test that it is still stopped past the total limit is history and goes.
+
+## 35. Question 62 refuses an untracked file at a path the move removes (v1.0.6; creator #2323)
+
+Asked by Orc-Wuji (#33526), through creator (#2323) and Ccvcslib-Orc (#2325). Question 62's check also refuses with
+`error: Untracked working tree file '<p>' would be removed by merge.` when an untracked file sits at a path the move
+removes. The crate read only `... would be overwritten by merge.` and answered an error, not `Refused`.
+
+- **The removed case is a path in the way.** Question 62 answers `Refused` with every path git names in either
+  message, and nothing changes. Removing an untracked file would lose work the move does not own, so the crate
+  refuses, as it does for a file the move would write over. The move's own run refuses the file as the check does.
+- The message is checked on git 2.56 only, not on the 2.46 floor; a git that words it otherwise makes the question
+  answer an error, never wrong data.
+- No signature changes.
+
+Test: question 62 with an untracked file at a path the move removes answers `Refused` naming that path; the file is
+still on disk with its bytes, and the index and files are unchanged.

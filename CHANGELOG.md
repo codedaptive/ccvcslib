@@ -4,6 +4,17 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.6 — 2026-12-12
+
+**`move_working_copy` refuses, naming the file, when the move would remove an untracked file.**
+
+What changes:
+
+- Question 62 answers `Refused` with the path when an untracked, not ignored file sits at a path the move removes
+  (git's `would be removed by merge.`). It answered an error before. Nothing is changed: the file keeps its bytes,
+  and the index and files stay as they were.
+- No signature changes.
+
 ## 1.0.5 — 2026-12-12
 
 **`refs_under`'s `git for-each-ref` is no longer stopped by the 60 s limit.**
