@@ -2,6 +2,7 @@
 //! These integration tests live in src to reach the crate-private, thread-local shortened bounds seam.
 
 use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
+use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
 use crate::stop_test_deadlines::STOP_DEADLINES;
 use crate::stop_test_repo::stop_test_repo;
 use crate::test_temp_dir::TempDir;
@@ -14,20 +15,13 @@ use std::time::{Duration, SystemTime};
 /// The shortened stall limit `repo` sets: a `GitLimit::Bounded` git call is stopped as hung after this long stuck.
 const STALL: Duration = Duration::from_secs(1);
 
-struct ResetBounds;
-impl Drop for ResetBounds {
-    fn drop(&mut self) {
-        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
-    }
-}
-
 fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git").args(args).current_dir(dir).stdin(Stdio::null()).output().unwrap();
     assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
     String::from_utf8(output.stdout).unwrap().trim().to_owned()
 }
 
-fn repo(sleep_seconds: u64) -> (TempDir, Revision, ResetBounds) {
+fn repo(sleep_seconds: u64) -> (TempDir, Revision, ShortenedGitBoundsReset) {
     let dir = TempDir::new("ref-writes-unlimited");
     stop_test_repo(&dir.path);
     git(&dir.path, &["-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -45,7 +39,7 @@ fn repo(sleep_seconds: u64) -> (TempDir, Revision, ResetBounds) {
     std::fs::set_permissions(hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     git(&dir.path, &["config", "--local", "core.hooksPath", hooks.to_str().unwrap()]);
     SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((STALL, Duration::from_secs(2)))));
-    (dir, head, ResetBounds)
+    (dir, head, ShortenedGitBoundsReset)
 }
 
 fn moves(head: &Revision) -> [RefMove; 2] {

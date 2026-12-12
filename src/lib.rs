@@ -1,93 +1,3 @@
-//! ccvcslib, the Code Chi VCS library, copied from Tessera's crates/vcs at eb05b2ae2: a leaf crate that answers the
-//! questions Code Chi tools ask the version control system. It holds the trait `Vcs` (methods answering its
-//! questions, in neutral words), the five capability traits that split it (`VcsReads`, `VcsWrites`,
-//! `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`) and its implementations, `GitVcs` and `GitVcsUnder` (the same
-//! `GitVcs` with each call under a `CallControl`), where `GitVcs`'s methods each make at most three git calls
-//! (every count here is for a call with no deadline and no handle; with either, `add_paths`, `choose_paths`,
-//! `commit_index`, `fetch_ref`, `fill_working_copy`, `make_empty_working_copy`, `move_refs`, `move_working_copy`,
-//! `pack_store`, `push_refs`, `push_refs_atomic`, `put_on_branch`, `record_nested_repository`, `set_index`,
-//! `stage_all` and `track_paths_with_kinds` make at most one bounded `rev-parse --absolute-git-dir --git-common-dir`
-//! more for their lock paths (none when there is no lock path to read), `write_paths_from` up to two (before the
-//! fetch and before the restore) and `sparse_off` one (its own; its private-index fill reads none),
-//! `commit_index` also `symbolic-ref`, `push_refs` and `push_refs_atomic` also
-//! `config`, and `make_repository` on an existing repository the rev-parse alone) but `track_paths_with_kinds`,
-//! which makes four (add, the folder's prefix, the listing, the index write: the write
-//! reads its paths from the top of the working copy, so it needs the prefix, and the listing takes no pathspec file),
-//! `move_refs`, which makes one transaction plus, only when git refuses it, one read per ref up to the first stale
-//! one (`put_on_branch` makes two: the branch read, then the HEAD write; `commit_tree` and `message_with_trailers` one
-//! each; `commit_tree_signed_if_configured` up to three: the `commit.gpgsign` config read, `commit_tree`'s
-//! commit-tree, and only when signing the signing run's commit-tree -S, none on a refusal; `merge_trees` one run;
-//! `replay_onto` one run after the `replay -h` probe, which `git_replay_usage` keeps per
-//! git program and which is all `can_replay` runs), `files_as_tree`, which makes up to eight (rev-parse, read-tree, the
-//! config read, and only on a partial copy ls-files, sparse-checkout check-rules and, when an entry is outside the
-//! cone, update-index, then add with the excludes, write-tree), `commit_with_hooks`, up to twelve (rev-parse
-//! --is-bare-repository, cat-file, read-tree; in a working copy the config read, and only on a partial copy rev-parse
-//! --show-cdup, ls-files, sparse-checkout check-rules and, when an entry outside the cone has no file on disk,
-//! update-index; then the pre-commit and commit-msg hook runs, write-tree and commit-tree; none on a refusal before
-//! any run), `commit_with_hooks_signed_if_configured`, up to fourteen (`commit_with_hooks`' runs plus the
-//! `commit.gpgsign` config read before the first of them, and only when signing the signing run's commit-tree -S
-//! after its commit-tree; none on a refusal before any run, and no signing run after a hook's refusal),
-//! `index_as_tree`, up to four (rev-parse for the index path, write-tree, and only
-//! when write-tree fails rev-parse --show-toplevel and ls-files), `tree_with_paths`, up to five (up to two ls-tree
-//! reads, read-tree, update-index, write-tree; none on a refusal), `write_blob` one, `tree_of_entries` up to two
-//! (update-index, write-tree; none on a refusal), `set_index`, up to seven (cat-file, read-tree --reset, the config
-//! read, then only on a partial copy rev-parse --show-cdup, ls-files, sparse-checkout check-rules and, when an entry
-//! outside the cone has no file on disk, update-index; up to eight with a deadline or handle, the lock paths'
-//! rev-parse first), `move_working_copy`, five
-//! when it moves (two cat-file tree checks, update-index --refresh, the read-tree -n dry-run check, read-tree -m -u),
-//! seven when the check refuses and eight when the move refuses (each refusal adds diff, diff-index and ls-files),
-//! `write_paths_from`, four to seven (cat-file, ls-tree, the prefetch's ls-tree -r, then cat-file --batch-check when
-//! the paths hold blobs, config when any is missing and fetch when there is a promisor remote, then restore; the
-//! cat-file alone with no paths, cat-file and ls-tree when a path is missing), `make_empty_working_copy` one,
-//! `fill_working_copy` two (read-tree --reset, checkout-index), `choose_paths` up to three (sparse-checkout set,
-//! rev-parse --git-path index, and read-tree -m -u only with no index file), `add_paths` one,
-//! `remove_working_copy` one, `sparse_off` two to four (rev-parse --git-path index; with no index file
-//! a fill through a private index, read-tree --reset and checkout-index, then sparse-checkout disable; with one,
-//! the config read, `is_sparse`'s ls-files only when the index file cannot answer, then sparse-checkout disable
-//! unless the copy is whole), and `fetch_ref`,
-//! `push_refs`, `push_refs_atomic` and `pack_store` one each, bounded but
-//! for the build id's two reads, `stored_contents`' read, `remote_refs`' network read, the network writes of
-//! `fetch_ref`, `push_refs` and `push_refs_atomic`, `pack_store`'s packing, the ref writes of `move_refs` and
-//! `put_on_branch` (their lock-path and ref reads stay bounded), and the copies and writes, which have no time limit
-//! (among them `track_paths_with_kinds`' add, listing and index write, every run but the lock-path
-//! rev-parses of `set_index`, `move_working_copy`, `write_paths_from`, `make_empty_working_copy`,
-//! `fill_working_copy`, `choose_paths` and `add_paths`, `sparse_off`'s fill and disable, `stage_all`'s add -A,
-//! `record_nested_repository`'s
-//! update-index, `make_repository`'s init, every run of `remove_working_copy`, and the set-up and hook runs of
-//! `commit_with_hooks` and `commit_with_hooks_signed_if_configured`); its prefix read, `sparse_off`'s rev-parse
-//! --git-path index, config read and ls-files,
-//! `commit_tree`'s and `write_blob`'s object writes, every run of `commit_tree_signed_if_configured`,
-//! `commit_with_hooks`' write-tree and commit-tree, `commit_with_hooks_signed_if_configured`'s config read,
-//! write-tree, commit-tree and signing run, every run of
-//! `merge_trees` to `tree_with_paths` and of `tree_of_entries` stay bounded; of these bounded runs, the index
-//! other calls (`listing_size` one, bounded, through the counting run `git_run_counted`; `system_version` one,
-//! bounded; `commit_signature` up to two, bounded: cat-file --batch, then log unless the id is not a commit;
-//! `is_sparse` none, reading the index file, or one bounded ls-files when the index is not read; `tracks_path` one
-//! ls-files, bounded; `ignore_rule_files_by_role` one config, bounded; `file_kind_settings` one config, bounded;
-//! `config_origin` one config, bounded, plus a top-level rev-parse when git printed a relative origin;
-//! `uncommitted_paths` up to three: status, top level, hash-object;
-//! `uncommitted_diff` up to three: rev-parse, hash-object, diff;
-//! `uncommitted_diff_as_stored` up to three: rev-parse, hash-object, diff;
-//! `own_repository`, `mid_rewrite`, `worktree_link`, `folder_ignored_files`, `folder_ignored_folders`,
-//! `sparse_leaves_out` and `head_watch_paths` none, reading the
-//! files; `track_paths_with_kinds`, `stored_contents`,
-//! `bytes_only_reached_by`, `move_refs`, `push_refs` and `push_refs_atomic` none when given no paths, ids, refs,
-//! moves or pushes), with `GitVcs`'s own git-only methods off the trait (`hooks_dir`, `release_tags`). The two
-//! runs (`git_run_output`, which `git_run_with_input`, `git_run` and `git_run_unlimited` read, and
-//! `git_run_counted`, which counts stdout's characters as they arrive), the spawn both run over (`git_spawn`), the
-//! start it, the hook run (`git_hook_run`) and the signing run (`git_run_signing`) share (`git_spawn_sets`), the slot
-//! under the cap on git processes taken
-//! before each start (`take_git_slot`: a slot file, a nested one, or an in-process place, named to git in
-//! `CCVCSLIB_GIT_SLOT`), the command started (`git_command`) and its environment (`git_env_sets`; the hook run's own
-//! is `HOOK_RUN_SETS`), the wait all three use (`git_wait`; `git_run_output`, `git_hook_run` and `git_run_signing`
-//! reach it through
-//! `git_run_child`), its time limit (`GitLimit`,
-//! `git_limit_bounds`), its no-progress wait (`wait_bounded`, `read_child_activity`), the unlimited one
-//! (`wait_until_stopped`), the guard that arms a call's `CallControl` on its thread (`CallScope`), and the group each
-//! git runs in under a control (`GitGroup`, `WindowsJob` on Windows) with the stop sent to it (`git_stop`) are
-//! crate-private, so no caller
-//! runs a git command of its own choosing or picks its limit. Public are the environment policy (`GitEnvPolicy`,
-//! and `git_env_removed`, which applies it to a list of names) and the types the questions take and answer with.
 //! Past the charter's 150 lines because it is the bridge of a flat crate: one declaration per file and nothing else.
 
 mod added_lines;
@@ -182,6 +92,10 @@ mod git_limit;
 mod git_limit_bounds;
 #[cfg(test)]
 mod shortened_git_bounds;
+#[cfg(test)]
+mod shortened_git_bounds_reset;
+#[cfg(test)]
+mod shortened_git_bounds_reset_tests;
 mod git_shared_store;
 mod git_top_level;
 mod git_make_working_copy_at;

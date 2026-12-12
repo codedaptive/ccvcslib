@@ -5,18 +5,12 @@ use crate::{GitEnvPolicy, Revision, VcsError};
 #[test]
 fn stalled_replay_answers_past_the_stall_and_is_stopped_at_the_cap() {
     use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
+    use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
     use crate::stop_test_repo::stop_test_repo;
     use crate::test_temp_dir::TempDir;
     use crate::{Expected, ReplayOutcome};
     use std::process::{Command, Stdio};
     use std::time::Duration;
-
-    struct ResetBounds;
-    impl Drop for ResetBounds {
-        fn drop(&mut self) {
-            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
-        }
-    }
 
     for (name, cap, hold, answers) in [("past_stall", 60, 3, true), ("past_cap", 2, 5, false)] {
         let dir = TempDir::new("replay-writer-limit");
@@ -59,7 +53,7 @@ fn stalled_replay_answers_past_the_stall_and_is_stopped_at_the_cap() {
         git(&["config", "merge.hold.driver", &format!("touch '{quoted}'; sleep {hold}; exit 0")]);
 
         let result = {
-            let _reset = ResetBounds;
+            let _reset = ShortenedGitBoundsReset;
             SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(cap)))));
             git_replay_onto(GitEnvPolicy::Lifecycle, &dir.path, &base, "refs/heads/topic", &onto, &base)
         };

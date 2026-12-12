@@ -198,18 +198,12 @@ fn a_stopped_call_ends_the_wait_with_no_status() {
 #[test]
 fn output_keeps_a_quiet_git_alive_past_the_stall_and_silence_stops_it() {
     use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
-
-    struct ResetBounds;
-    impl Drop for ResetBounds {
-        fn drop(&mut self) {
-            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
-        }
-    }
+    use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
 
     let dir = crate::test_temp_dir::TempDir::new("output-counts");
     crate::stop_test_repo::stop_test_repo(&dir.path);
     SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
-    let _reset = ResetBounds;
+    let _reset = ShortenedGitBoundsReset;
     let control = CallControl::default().deadline(Duration::from_secs(90));
     let _scope = CallScope::enter(&control);
     let reply = crate::git_run_with_input::git_run_with_input(
@@ -236,6 +230,7 @@ mod writer_limits {
     use crate::git_run_with_input::git_run_with_input;
     use crate::git_tree_with_paths::git_tree_with_paths;
     use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
+    use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
     use crate::stop_test_repo::stop_test_repo;
     use crate::test_temp_dir::TempDir;
     use crate::{GitEnvPolicy, Revision, TreeWithPathsOutcome, VcsError};
@@ -243,21 +238,14 @@ mod writer_limits {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     use std::process::{Command, Stdio};
-    use std::sync::{atomic::{AtomicBool, Ordering}, mpsc, Arc};
+    use std::sync::{atomic::{AtomicUsize, Ordering}, mpsc, Arc};
     use std::thread::{self, JoinHandle};
     use std::time::{Duration, Instant};
-
-    struct ResetBounds;
-    impl Drop for ResetBounds {
-        fn drop(&mut self) {
-            SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(None));
-        }
-    }
 
     struct Feeder {
         stop: mpsc::Sender<()>,
         thread: Option<JoinHandle<()>>,
-        opened: Arc<AtomicBool>,
+        opened: Arc<AtomicUsize>,
     }
     impl Drop for Feeder {
         fn drop(&mut self) {
@@ -266,7 +254,12 @@ mod writer_limits {
         }
     }
 
-    fn blocked_repo() -> (TempDir, Revision, Revision, Feeder) {
+    enum Hold {
+        First,
+        AfterFirst,
+    }
+
+    fn blocked_repo(hold: Hold) -> (TempDir, Revision, Revision, Feeder) {
         let dir = TempDir::new("writer-limits");
         stop_test_repo(&dir.path);
         let git = |args: &[&str]| {
@@ -298,23 +291,29 @@ mod writer_limits {
         .unwrap();
 
         let (stop, receiver) = mpsc::channel();
-        let opened = Arc::new(AtomicBool::new(false));
+        let opened = Arc::new(AtomicUsize::new(0));
         let seen = Arc::clone(&opened);
         let thread = thread::spawn(move || {
             let until = Instant::now() + Duration::from_secs(90);
-            let mut first = true;
             while Instant::now() < until {
+                let mut pause = Duration::from_millis(10);
                 if let Ok(writer) = OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK).open(&fifo) {
-                    seen.store(true, Ordering::SeqCst);
-                    if first {
-                        first = false;
-                        if receiver.recv_timeout(Duration::from_secs(4)).is_ok() {
-                            break;
+                    let first = seen.fetch_add(1, Ordering::SeqCst) == 0;
+                    let wait = match (&hold, first) {
+                        (Hold::First, true) => Duration::from_secs(4),
+                        (Hold::First, false) => Duration::ZERO,
+                        (Hold::AfterFirst, true) => {
+                            pause = Duration::from_millis(200);
+                            Duration::ZERO
                         }
+                        (Hold::AfterFirst, false) => until.saturating_duration_since(Instant::now()),
+                    };
+                    if !wait.is_zero() && receiver.recv_timeout(wait).is_ok() {
+                        break;
                     }
                     drop(writer);
                 }
-                if receiver.recv_timeout(Duration::from_millis(10)).is_ok() {
+                if receiver.recv_timeout(pause).is_ok() {
                     break;
                 }
             }
@@ -324,12 +323,24 @@ mod writer_limits {
 
     #[test]
     fn stalled_read_tree_completes_after_the_stall_limit() {
-        let (dir, base, tree, feeder) = blocked_repo();
-        let _reset = ResetBounds;
+        let (dir, base, tree, feeder) = blocked_repo(Hold::First);
+        let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
         let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
-        assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
+        assert!(feeder.opened.load(Ordering::SeqCst) > 0, "git did not open the blocked config");
         assert_eq!(result, Ok(TreeWithPathsOutcome::Tree(tree)));
+    }
+
+    #[test]
+    fn files_as_tree_read_tree_held_past_the_stall_is_stopped_at_the_cap() {
+        let (dir, base, _, feeder) = blocked_repo(Hold::AfterFirst);
+        let _reset = ShortenedGitBoundsReset;
+        SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(3)))));
+        let start = Instant::now();
+        let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
+        assert!(feeder.opened.load(Ordering::SeqCst) >= 2, "read-tree did not open the blocked config");
+        assert_eq!(result, Err(VcsError::Unavailable));
+        assert!(start.elapsed() >= Duration::from_secs(3));
     }
 
     #[test]
@@ -355,13 +366,16 @@ mod writer_limits {
             "base",
         ]);
         let base = Revision(git(&["rev-parse", "HEAD"]));
-        git(&["config", "filter.hold.clean", "sleep 3; cat"]);
+        let marker = dir.join(".git/clean-ran");
+        let quoted = marker.to_str().unwrap().replace('\'', "'\\''");
+        git(&["config", "filter.hold.clean", &format!(r#"sh -c 'touch "$0"; sleep 3; cat' '{quoted}'"#)]);
         std::fs::write(dir.join(".gitattributes"), "a.txt filter=hold\n").unwrap();
         std::fs::write(dir.join("a.txt"), "known content\n").unwrap();
 
-        let _reset = ResetBounds;
+        let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
         let tree = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]).unwrap();
+        assert!(marker.exists(), "git add did not run the clean filter");
         assert_eq!(git(&["ls-tree", "-r", "--name-only", &tree.0]), ".gitattributes\na.txt");
         assert_eq!(
             git(&["rev-parse", &format!("{}:a.txt", tree.0)]),
@@ -371,8 +385,8 @@ mod writer_limits {
 
     #[test]
     fn stalled_bounded_read_is_stopped() {
-        let (dir, _, _, feeder) = blocked_repo();
-        let _reset = ResetBounds;
+        let (dir, _, _, feeder) = blocked_repo(Hold::First);
+        let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
         let result = git_run_with_input(
             &dir.path,
@@ -382,17 +396,17 @@ mod writer_limits {
             None,
             GitLimit::Bounded,
         );
-        assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
+        assert!(feeder.opened.load(Ordering::SeqCst) > 0, "git did not open the blocked config");
         assert_eq!(result, GitReply::Unavailable);
     }
 
     #[test]
     fn stalled_writer_is_stopped_at_the_total_limit() {
-        let (dir, base, _, feeder) = blocked_repo();
-        let _reset = ResetBounds;
+        let (dir, base, _, feeder) = blocked_repo(Hold::First);
+        let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
         let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
-        assert!(feeder.opened.load(Ordering::SeqCst), "git did not open the blocked config");
+        assert!(feeder.opened.load(Ordering::SeqCst) > 0, "git did not open the blocked config");
         assert_eq!(result, Err(VcsError::Unavailable));
     }
 }
