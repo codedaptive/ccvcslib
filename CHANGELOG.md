@@ -4,6 +4,16 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.4 — 2026-12-12
+
+**`refs_under`'s `git for-each-ref` is never stopped as stuck.**
+
+What changes:
+
+- Question 32's `for-each-ref` is never taken as stuck: under heavy load it can wait on the disk for more than 10 s
+  with no output, no running thread and no cpu growth, and was stopped as stuck. The 60 s total limit still applies.
+- No signature changes.
+
 ## 1.0.3 — 2026-12-12
 
 **`replay_onto`'s replay is no longer stopped by the 60 s limit.**
