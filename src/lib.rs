@@ -105,6 +105,7 @@ mod signed_hooked_commit;
 mod exit_error_with_stdout;
 mod child_activity;
 mod child_is_working;
+mod counted_read;
 mod dot_git_entry;
 mod file_at_revision_reply;
 mod file_bytes_at_revision_reply;
@@ -763,6 +764,8 @@ mod unhashed_content_integration;
 mod child_activity_tests;
 #[cfg(test)]
 mod child_is_working_tests;
+#[cfg(test)]
+mod counted_read_tests;
 #[cfg(test)]
 mod activity_from_proc_stats_tests;
 #[cfg(test)]
