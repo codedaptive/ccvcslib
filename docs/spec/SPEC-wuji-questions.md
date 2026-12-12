@@ -31,7 +31,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 16 | v0.7.0 (Bob 2026-12-09, creator #1470): rules 6 and 9 cover questions 1 to 30; the git 2.46.0 floor checked by a run (24); a failure names git's args and the signal that ended it (25, creator #1478) | this file |
 | 17 | v0.7.2 (Bob 2026-12-10, creator #1648, milestone 17): a `dir` that does not exist answers `NotAWorkingCopy`, not `Unavailable` (26) | this file |
 | 18 | v0.7.3 (Bob 2026-12-11, creator #13922, for Wuji 0.9.5): commits signed as git's configuration says (90, 91) (27); a configuration key's value with its scope and file (92) (28); a git that cannot be started answers `Failed` with the cause, after two more tries (29, creator #1874) | this file |
-| 19 | v1.0.1 (creator #2092, required, for Orc-Wuji and Orc-Dan): output read from git counts as work, question 56's `replay` is never taken as stuck, and question 57's `add` has no time limit (rule 7) (30; creator #2112, for Orc-Ting) | this file |
+| 19 | v1.0.1 (creator #2092, required, for Orc-Wuji and Orc-Dan): output read from git counts as work, and question 56's `replay` is never taken as stuck (rule 7) (30) | this file |
+| 20 | v1.0.2 (creator #2112, for Orc-Ting): question 57's `add` has no time limit (rule 7) (31) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -98,7 +99,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    work, and a git waiting on a busy disk shows neither a running thread nor cpu growth (Mortar #26873: a plain
    `read-tree --end-of-options <tree>` stopped at 10 s under load; Orc-Wuji, v0.6.13: question 57's `add` quiet
    for 8 to 12 s under load, mostly in system time). Only the total limit applies to them, except question 57's
-   `add`, which has no time limit at all (`GitLimit::Unlimited`, v1.0.1, section 30): over a large sparse folder it ran
+   `add`, which has no time limit at all (`GitLimit::Unlimited`, v1.0.2, section 31): over a large sparse folder it ran
    past the total limit (Orc-Ting #32355), and it writes only the question's private index. The signing
    `commit-tree` of questions 90 and 91 (v0.7.3, section 27) is never taken as stuck either, for a reason of its
    own: its signer may wait on an agent, a pinentry or a key's touch, which shows neither a running thread nor cpu
@@ -311,7 +312,7 @@ Every write follows section 1, and also:
    label hooks read (W20) are batch 3.
 3. **Limits.** A write of objects is bounded. A write of refs (52, 53; section 1, rule 7), a write of a working copy's
    files (61-67 and 85), the network writes (68, 69, and question 63's fetch of missing blobs), packing (70) and
-   question 57's `add` (v1.0.1, section 30) run
+   question 57's `add` (v1.0.2, section 31) run
    with no time limit at all (`GitLimit::Unlimited`), as questions 19 and 25 do:
    the crate has three modes: bounded, bounded and never taken as stuck (an index writer, question 56's `replay`
    and the signing run; section 1, rule 7) and
@@ -1187,7 +1188,7 @@ Asked by Orc-Wuji, through Ccvcslib-Orc (#1434). Under load, `ccwuji save` saw q
 mostly in system time, and stopped as stuck, as `read-tree` was in v0.6.5. Section 1, rule 7 now names every index
 writer the crate runs and covers any it comes to run. No signature changes.
 
-- Question 57's `add` runs never taken as stuck (`GitLimit::BoundedWrite`; since v1.0.1, section 30, with no time
+- Question 57's `add` runs never taken as stuck (`GitLimit::BoundedWrite`; since v1.0.2, section 31, with no time
   limit at all), as its `read-tree`, `update-index` and
   `write-tree` already do. It was the one index writer still run plain bounded.
 - The other index writers (questions 24, 29 and 30's `add` and `commit`, the working-copy writes' `checkout-index`,
@@ -1552,7 +1553,7 @@ for a retry ended by `EACCES`, 3 for three). ZITs, on macOS and Linux:
   no `(tried 3 times)`.
 - With no git on `PATH`: still `Unavailable`.
 
-## 30. Output counts as work, the replay is never taken as stuck, and question 57's add has no time limit (v1.0.1; creator #2092, required; creator #2112)
+## 30. Output counts as work, and the replay is never taken as stuck (v1.0.1; creator #2092, required)
 
 Asked by Orc-Dan (#32331) and Orc-Wuji (#14832), through creator (#2092, required) and Ccvcslib-Orc (#2093, #2094).
 At load 250 to 290 a healthy git replay or ref move was quiet for longer than the stuck limit (10 s), was stopped as
@@ -1564,11 +1565,6 @@ halfway. A stop that turns machine load into failures prevents no unrecoverable 
   none of the three. On Windows, where no thread state is read, output counts beside the cpu time.
 - **Question 56's `replay` is never taken as stuck** (`GitLimit::BoundedWrite`): only the total limit (60 s) applies
   to it. Its usage probe (`replay -h`, shared with `can_replay`) is a read and keeps the stuck limit.
-- **Question 57's `add --sparse -A` has no time limit** (`GitLimit::Unlimited`; creator #2112, from Orc-Ting #32355):
-  over Ting's large sparse `zwt/tools` folder it ran past the total limit (60 s) twice in a day. Section 1, rule 7
-  lets an index writer run with no time limit, and this one writes only the question's private index, removed on
-  every return, so nothing is left half-written in the working copy. Only a caller's deadline or cancel handle
-  (section 11) stops it. Its `read-tree` and `write-tree` stay bounded and never taken as stuck.
 - **Ref writes are unchanged.** Questions 52 and 53 already run with no time limit (section 19); this section adds
   none. The crate runs no `cherry-pick` and no `rebase`; one it came to run would write an index, and rule 7 covers
   that.
@@ -1577,5 +1573,19 @@ halfway. A stop that turns machine load into failures prevents no unrecoverable 
 Tests: a ZUT that a run whose output grew since the last look, with no thread running and no cpu growth, is working,
 and that a run with none of the three is stuck. A ZIT: question 56 with its `replay` making no progress for longer
 than the stuck limit (held on a blocked input, or with the stuck limit shortened for the test) is not stopped and
-answers; past the total limit it is still stopped. A test that question 57's `add` runs with no time limit: held past
-the total limit (shortened for the test), it is not stopped and the question answers its tree.
+answers; past the total limit it is still stopped.
+
+## 31. Question 57's add has no time limit (v1.0.2; creator #2112)
+
+Asked by Orc-Ting (#32355), through creator (#2112) and Ccvcslib-Orc (#2113). Written for 1.0.1, which shipped without
+it, it comes in 1.0.2 (Ccvcslib-Orc #2145).
+
+- **Question 57's `add --sparse -A` has no time limit** (`GitLimit::Unlimited`): over Ting's large sparse
+  `zwt/tools` folder it ran past the total limit (60 s) twice in a day. Section 1, rule 7 lets an index writer run
+  with no time limit, and this one writes only the question's private index, removed on every return, so nothing is
+  left half-written in the working copy. Only a caller's deadline or cancel handle (section 11) stops it. Its
+  `read-tree` and `write-tree` stay bounded and never taken as stuck.
+- No signature changes.
+
+Test: question 57's `add` held past the total limit (shortened for the test) is not stopped, and the question
+answers its tree.
