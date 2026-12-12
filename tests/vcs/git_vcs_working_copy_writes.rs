@@ -191,7 +191,7 @@ fn set_index_reset_resolves_unmerged_index_without_touching_file() {
 
 #[test]
 fn move_working_copy_moves_or_reports_every_blocker() {
-    for case in ["moved", "two blockers", "staged change to a path the move deletes", "subfolder", "unstaged and staged blockers", "deleted and untracked"] {
+    for case in ["moved", "two blockers", "staged change to a path the move deletes", "subfolder", "unstaged and staged blockers", "deleted and untracked", "untracked removed"] {
         let tmp = TempDir::new("move-working-copy");
         let repo = init_repo(&tmp.join("repo"));
         fs::create_dir_all(repo.join("d")).unwrap();
@@ -222,6 +222,7 @@ fn move_working_copy_moves_or_reports_every_blocker() {
                 fs::remove_file(repo.join("d/changed")).unwrap();
                 fs::write(repo.join("d/added"), "untracked\n").unwrap();
             }
+            "untracked removed" => git(&repo, &["rm", "--cached", "d/deleted"]),
             _ => unreachable!(),
         }
         let index_before = git_out(&repo, &["ls-files", "-s"]);
@@ -239,7 +240,7 @@ fn move_working_copy_moves_or_reports_every_blocker() {
             assert_eq!(fs::read_to_string(repo.join("keep")).unwrap(), "local keep\n");
         } else {
             let paths = match case {
-                "staged change to a path the move deletes" => vec!["d/deleted"],
+                "staged change to a path the move deletes" | "untracked removed" => vec!["d/deleted"],
                 "unstaged and staged blockers" => vec!["d/changed", "d/deleted"],
                 "deleted and untracked" => vec!["d/added"],
                 _ => vec!["d/added", "d/changed"],

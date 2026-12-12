@@ -42,14 +42,14 @@
     "level": "unit"
   },
   "code": {
-    "after": "7cd1763ebf1cf3f8235ae99b0ec64c680de673e8a9eedd4826c16e3b8fc1f093",
-    "before": "7cd1763ebf1cf3f8235ae99b0ec64c680de673e8a9eedd4826c16e3b8fc1f093",
-    "clean": false,
-    "commit": "03a7426914a274a7544d94de9a888c5c23bfa4ba",
+    "after": "7be42f7b52157b46e926a59778f14218d4c40a921dccd379b4df09cd71c75937",
+    "before": "7be42f7b52157b46e926a59778f14218d4c40a921dccd379b4df09cd71c75937",
+    "clean": true,
+    "commit": "8910633bf81da781a2247f4100429871796eeaf4",
     "cover": "declared",
     "files": {
-      "Cargo.lock": "1068a857ff9f24426caa84d20912da1ce80e075cf1647e4dc477446dcc851186",
-      "Cargo.toml": "5035a7431e17bda4bc2320a390eab62839b52b09f4536d58bb51c38bbfe79ae2",
+      "Cargo.lock": "b491e96ae979b361a4da4d7219332fed2ba78428e2fdce3ecf58082a0dafe549",
+      "Cargo.toml": "0785a0207fddcba4278b92bedee75173b08f53644497c8539fe582de505ee201",
       "Makefile": "a3a0ebe78a20427dd6503b95054ecc3aa49f88a1fbe8a728d26b0ec4a1e59ff8",
       "src/activity_from_proc_stats.rs": "d9bdebd7d9b87205c7df9d93108827b22067e52420e8e4a59be6060fc0fc8870",
       "src/activity_from_proc_stats_tests.rs": "344b8c8fa6d7433b511b671d63b7f68d00c7ce4b59e16ac1bf15b016566f9c23",
@@ -579,8 +579,8 @@
       "src/read_ignore_level.rs": "cc8385889a86060c5f3d3a72f7266fdade51221c3c728ac910d3bf92b2c6352e",
       "src/read_merge_tree.rs": "d064d5a09ed672e4a686fd43933468b87f8324dcd4541238a10c5e6b0dd0991a",
       "src/read_merge_tree_tests.rs": "e6c65720eb5514111cf1221395297008d90eb2c8cac1eaaf967f0b349a44fe83",
-      "src/read_move_refusal.rs": "db7cdb4a764ef92ea41da539aa403ab5e600e1a679bd18773a743709071392d4",
-      "src/read_move_refusal_tests.rs": "c4c156eddb6c5a50e25ef08f226a42695a5258f8c13a75df72c5a4a044cbd3b0",
+      "src/read_move_refusal.rs": "feafe2bec503b178794bdc9b02a57f7e518c3ae45a486c944c69f16d08da9c21",
+      "src/read_move_refusal_tests.rs": "6bdfa81654ffbd165cf3cab400c61ebda84b70be20e7603eab653d635a320141",
       "src/read_push_records.rs": "0689b2d8b787ff53cc215504b36639cf00dc9c6bb7c76402908decc71d12bedd",
       "src/read_push_records_tests.rs": "7b45e2a766d8abebde41194cf0c21c5ce8d611f3f28a81dda02411b783792a65",
       "src/read_replay.rs": "61bcf7c81cf493de2f31b447f53586246d4c6b45c44d83c2259c7b56bec68188",
@@ -792,7 +792,7 @@
       "tests/vcs/git_vcs_under_locks.rs": "1f40304846ac799f37665059d56d701a3b809e60cd552fdf8a75b0c62c923ecf",
       "tests/vcs/git_vcs_working_copy_at.rs": "c114b080be4301b4257371325f34c97d4ae1c45e6e46d78361d23e9b8dd258eb",
       "tests/vcs/git_vcs_working_copy_reads.rs": "2054698d9a338b62ac880c80fa0697781bf761b5dee0251739f68a0ccb6fbd97",
-      "tests/vcs/git_vcs_working_copy_writes.rs": "0c7bf2f6060cdefc504f7f88e5831f9c2657d77a20f40d8170118cfa8bd09624",
+      "tests/vcs/git_vcs_working_copy_writes.rs": "7cf10bc4be79c72d88c3c6817faff207d824d5723ed6fff17ea7ba7948b55572",
       "tests/vcs/git_vcs_worktree_link.rs": "21a78d6cecdc2bdc4480ef00cd14f9a076b680ba89b7851f950807704ecfed8c",
       "tests/vcs/git_vcs_worktrees.rs": "be7d4fe517b52469f9fc2172ae55f8f84743d71c7d3af92ba9fb089e5804a555",
       "tests/vcs/main.rs": "ca29dee7ab30025b4861c68b156a2713c7ccc1ed3e6ef8924df0b3f4d75d5aad",
@@ -811,40 +811,38 @@
     "cpu": "measured",
     "wall": "measured"
   },
-  "id": "80693adeec632d2c",
+  "id": "897916e66630840c",
   "log": {
-    "chars": 39495,
-    "hash": "648dd851afe73356a6241684810e8fc142bec11263fc1c0c0dea42cf6998b533"
+    "chars": 39443,
+    "hash": "ef53da5602b6bc5becb1cf7e8748c1684e1eaa27128d761f76fb7ee6ab0bbf50"
   },
   "machine": "33874ca7ef37",
   "outcome": {
     "exit_code": 0,
-    "reason": "results that could not be read: ccvcslib-3e3257df046d9d77 unittests src/lib.rs: the summary counts 459 passed and 0 failed, the test lines 452 passed and 0 failed",
+    "reason": "results that could not be read: ccvcslib-ba6347c726626c76 unittests src/lib.rs: the summary counts 459 passed and 0 failed, the test lines 453 passed and 0 failed",
     "verdict": "proven"
   },
   "platform": "macos-arm64",
   "selection": "all",
-  "signature": "0095ff9a8cdcca8691822090c90cd0bea49472603996c505029ab84ee1748dc0",
+  "signature": "54ca0ba488af7786c87e5ad515c1c1eeea62576678bb5a507689d280be446570",
   "tests": {
-    "earlier_list": "1582d0171c46ed3f",
+    "earlier_list": "f3ba1eb4575f8dd6",
     "failed": 0,
     "failures": [],
-    "list": "f3ba1eb4575f8dd6",
+    "list": "e01a5fc05cc49d1f",
     "missing": [
-      "git_run_integration::a_successful_call_is_its_untrimmed_stdout",
-      "wait_bounded_integration::a_child_that_exits_gives_its_status",
-      "wait_bounded_integration::child_spins_for_the_time_it_is_told",
-      "wait_bounded_integration::writer_limits::refs_under_answers_past_the_stall_and_is_stopped_at_the_cap"
+      "read_child_activity_integration::a_process_that_works_is_runnable_and_its_cpu_time_grows",
+      "wait_bounded_integration::a_stopped_call_ends_the_wait_with_no_status"
     ],
-    "passed": 452,
+    "passed": 453,
     "skipped": 0
   },
   "time": {
-    "build_seconds": 1.28,
-    "cpu_seconds": 1.72,
+    "build_seconds": 0.06,
+    "cpu_seconds": 1.79,
     "load": null,
-    "started_ms": 1797081215486,
-    "wall_seconds": 25.286367875
+    "started_ms": 1797108741060,
+    "wall_seconds": 23.022683167
   },
   "tools": {
     "cargo": "1.100.1",
