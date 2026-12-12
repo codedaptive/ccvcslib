@@ -1,0 +1,17 @@
+[[check]]
+id     = "lib-unit"
+run    = "make test-one DIR=src"
+runner = "cargo"
+covers = ["src/", "tests/", "Cargo.toml", "Cargo.lock"]
+also   = ["Makefile"]
+tools  = ["git"]
+level  = "unit"
+
+[[check]]
+id     = "lib-integration"
+run    = "make test-one DIR=tests"
+runner = "cargo"
+covers = ["src/", "tests/", "Cargo.toml", "Cargo.lock"]
+also   = ["Makefile"]
+tools  = ["git"]
+level  = "integration"
