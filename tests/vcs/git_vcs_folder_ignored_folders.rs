@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Folders ignored by their own rules, compared with git's per-directory matching.
 
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};

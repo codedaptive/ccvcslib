@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Working-tree diff bytes and untracked entries used to identify build inputs.
 
 use std::fs;

@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Stopped writes report only new locks belonging to the interrupted git run.
 
 use ccvcslib::{CallControl, CancelHandle, Expected, GitVcs, RefMove, Revision, Stop, Vcs, VcsError};

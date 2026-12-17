@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! `join_before`'s ZIT: a finished thread joins with or without `until`, and a thread that outlasts `until` is left
 //! running (section 27, step 6). It lives in src to reach the crate-private `join_before`.
 

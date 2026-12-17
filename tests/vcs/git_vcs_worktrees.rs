@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! `GitVcs` against real git, questions 7, 8 and 38 and `hooks_dir`: a working copy's root, the store it shares
 //! with a linked worktree, the siblings sharing it with their branches, and where its hooks live.
 

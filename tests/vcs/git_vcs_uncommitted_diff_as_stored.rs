@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Tracked diffs as stored under each repository's git configuration.
 
 #![cfg(unix)]
