@@ -251,6 +251,7 @@ fn move_working_copy_moves_or_reports_every_blocker() {
             assert_eq!(fs::read(repo.join("d/changed")).ok(), changed_before);
             assert_eq!(fs::read(repo.join("d/deleted")).unwrap(), deleted_before);
             assert_eq!(fs::read(repo.join("d/added")).ok(), added_before);
+            assert_eq!(fs::read_to_string(repo.join("keep")).unwrap(), "local keep\n", "{case}");
         }
         assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), from_commit, "{case}");
     }
