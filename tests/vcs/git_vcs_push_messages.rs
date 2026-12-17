@@ -1,28 +1,19 @@
 // codechi:test zit
 #![cfg(unix)]
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use ccvcslib::{GitVcs, PushCheck, PushOutcome, PushRefusal, RefPush, Revision, Vcs, VcsError};
 use crate::git_fixture::git_out;
-use crate::test_repo::{git, init_repo, TempDir};
+use crate::test_repo::{with_remote, TempDir};
 
 const PRE_RECEIVE: &str = "#!/bin/sh\nprintf 'first line\n\nwith cr\rafter cr\n  indented   \n'\nprintf 'on stderr\n' >&2\nprintf 'no newline at end'\nexit 1\n";
 const MESSAGES: &[&str] = &["first line", "", "with cr", "after cr", "  indented", "on stderr", "no newline at end"];
 
 fn setup(tmp: &TempDir, hook: Option<(&str, &str)>, names: &[&str]) -> (PathBuf, PathBuf, Vec<RefPush>) {
-    let repo = init_repo(&tmp.join("repo"));
-    let bare = tmp.join("remote.git");
-    fs::create_dir_all(&bare).unwrap();
-    git(&bare, &["init", "-q", "--bare"]);
-    crate::test_repo::own_config(&bare);
-    git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    let (repo, bare) = with_remote(tmp);
     if let Some((name, script)) = hook {
-        let path = bare.join("hooks").join(name);
-        fs::write(&path, script).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_repo::hook(&bare.join("hooks").join(name), script);
     }
     let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
     let pushes = names.iter().map(|name| RefPush {
@@ -54,11 +45,12 @@ fn push_refs_with_messages_reports_remote_output() {
         let report = Vcs::push_refs_with_messages(&GitVcs::default(), &repo, "origin", &pushes, None).unwrap();
         assert_eq!(report.outcomes, *outcomes, "{name} outcomes");
         assert_eq!(report.remote_messages, *messages, "{name} messages");
+
+        let tmp = TempDir::new("push-messages-legacy");
+        let (repo, _, pushes) = setup(&tmp, *hook, names);
+        assert_eq!(Vcs::push_refs(&GitVcs::default(), &repo, "origin", &pushes, None),
+            Ok(report.outcomes), "{name} legacy outcomes");
     }
-    let tmp = TempDir::new("push-messages-legacy");
-    let (repo, _, pushes) = setup(&tmp, Some(("pre-receive", PRE_RECEIVE)), &["declined"]);
-    assert_eq!(Vcs::push_refs(&GitVcs::default(), &repo, "origin", &pushes, None),
-        Ok(vec![PushOutcome::Refused(PushRefusal::HookDeclined)]));
 }
 
 #[test]

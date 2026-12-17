@@ -1,33 +1,14 @@
 // codechi:test zut
-//! Remote writes and packing against local repositories and real git.
 
 use std::fs;
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ccvcslib::{FetchOutcome, GitVcs, OperationLabel, PushCheck, PushOutcome, PushRefusal, RefPush, Revision, Vcs, VcsError, VcsFailure};
 use crate::git_fixture::{commit_all, git_out};
-use crate::test_repo::{git, init_repo, TempDir};
-
-fn with_remote(tmp: &TempDir) -> (PathBuf, PathBuf) {
-    let repo = init_repo(&tmp.join("repo"));
-    let bare = tmp.join("remote.git");
-    fs::create_dir_all(&bare).unwrap();
-    git(&bare, &["init", "-q", "--bare"]);
-    crate::test_repo::own_config(&bare);
-    git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
-    (repo, bare)
-}
+use crate::test_repo::{git, hook, init_repo, with_remote, TempDir};
 
 fn ref_id(repo: &Path, name: &str) -> String {
     git_out(repo, &["for-each-ref", "--format=%(objectname)", name])
-}
-
-fn hook(path: &Path, script: &str) {
-    fs::write(path, script).unwrap();
-    #[cfg(unix)]
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 #[test]

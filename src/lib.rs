@@ -220,6 +220,7 @@ mod vcs;
 mod vcs_hooks;
 mod vcs_reads;
 mod vcs_remotes;
+mod vcs_remotes_for_vcs;
 mod vcs_working_copies;
 mod vcs_writes;
 mod vcs_error;
