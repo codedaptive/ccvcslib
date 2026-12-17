@@ -4,7 +4,7 @@
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
 
-use super::{Vcs, RefValue, VcsError, OperationLabel, FetchOutcome, PushOutcome, RefPush};
+use super::{Vcs, RefValue, VcsError, OperationLabel, FetchOutcome, PushOutcome, PushReport, RefPush};
 use std::path::Path;
 
 // Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
@@ -94,6 +94,30 @@ pub trait VcsRemotes {
     ) -> Result<Vec<PushOutcome>, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 69b. As 69, answering the outcomes with the remote's messages in order.
+    /// A system that cannot answer keeps this default, Unavailable.
+    fn push_refs_with_messages(
+        &self,
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 69c. As 69a, answering the outcomes with the remote's messages in order.
+    /// A system that cannot answer keeps this default, Unavailable.
+    fn push_refs_atomic_with_messages(
+        &self,
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsRemotes for T {
@@ -129,5 +153,23 @@ impl<T: Vcs + ?Sized> VcsRemotes for T {
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
         Vcs::push_refs_atomic(self, dir, remote, pushes, label)
+    }
+    fn push_refs_with_messages(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Vcs::push_refs_with_messages(self, dir, remote, pushes, label)
+    }
+    fn push_refs_atomic_with_messages(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Vcs::push_refs_atomic_with_messages(self, dir, remote, pushes, label)
     }
 }
