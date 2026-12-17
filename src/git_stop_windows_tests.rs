@@ -1,4 +1,3 @@
-// codechi:test zit
 //! Real git and hook processes under a stopped call, on Windows: the hook's child runs in the git's job object
 //! (`WindowsJob`), and the stop ends the job.
 //! Uses `unsafe` for kernel32's `OpenProcess`, `WaitForSingleObject` and `CloseHandle`, declared here since std can
