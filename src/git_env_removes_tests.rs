@@ -46,12 +46,14 @@ fn lifecycle_keeps_the_users_own_config_files_and_unrelated_variables() {
 }
 
 #[test]
-fn hook_removes_every_git_variable_but_the_exec_path() {
+fn hook_keeps_the_exec_path_and_the_callers_identity() {
     for name in [
         "GIT_DIR",
         "GIT_CEILING_DIRECTORIES",
         "GIT_CONFIG_GLOBAL",
-        "GIT_AUTHOR_NAME",
+        "GIT_AUTHOR_DATE",
+        "GIT_COMMITTER_DATE",
+        "git_committer_date",
         "git_dir",
         "Git_Config_Count",
         "GIT_PREFIX",
@@ -61,7 +63,11 @@ fn hook_removes_every_git_variable_but_the_exec_path() {
     ] {
         assert!(git_env_removes(GitEnvPolicy::Hook, name), "{name}");
     }
-    for name in ["GIT_EXEC_PATH", "git_exec_path", "HOME", "PATH", "XGIT_DIR"] {
+    for name in [
+        "GIT_EXEC_PATH", "git_exec_path", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL",
+        "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "git_author_name", "git_author_email",
+        "Git_Committer_Name", "git_committer_email", "HOME", "PATH", "XGIT_DIR",
+    ] {
         assert!(!git_env_removes(GitEnvPolicy::Hook, name), "{name}");
     }
 }

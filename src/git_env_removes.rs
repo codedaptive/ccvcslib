@@ -36,17 +36,19 @@ const LIFECYCLE_REMOVED: [&str; 17] = [
     "GIT_ICASE_PATHSPECS",
 ];
 
-/// The one `GIT_*` variable the hook keeps: where git finds its helper programs.
-const HOOK_KEPT: &str = "GIT_EXEC_PATH";
+const HOOK_KEPT: [&str; 5] = [
+    "GIT_EXEC_PATH",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+];
 
-/// True when a git call under `policy` removes the variable `name` from its environment. Lifecycle compares
-/// names exactly except on Windows, where environment names are case-insensitive; Hook always compares the
-/// upper-cased name, as the fork's hook does, and so removes every Lifecycle name too.
 pub(crate) fn git_env_removes(policy: GitEnvPolicy, name: &str) -> bool {
     match policy {
         GitEnvPolicy::Hook => {
             let upper = name.to_ascii_uppercase();
-            upper.starts_with("GIT_") && upper != HOOK_KEPT
+            upper.starts_with("GIT_") && !HOOK_KEPT.contains(&upper.as_str())
         }
         GitEnvPolicy::Lifecycle => {
             let name = if cfg!(windows) {
