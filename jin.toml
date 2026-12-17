@@ -4,3 +4,29 @@ levels = ["zut", "zit", "rit"]
 name = "rs"
 kind = "cargo"
 roots = ["."]
+
+[[zone]]
+name = "lib"
+paths = ["src", "tests", "examples", "Cargo.toml", "Cargo.lock"]
+
+[[zone]]
+name = "orc"
+paths = [
+    "docs",
+    "scripts",
+    ".github",
+    ".gitattributes",
+    ".gitignore",
+    "AI_START_HERE.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "llms.txt",
+    "Makefile",
+    "NOTICE",
+    "README.md",
+    "SECURITY.md",
+    "jin.toml",
+    "tao.toml",
+    "tensile.toml",
+]

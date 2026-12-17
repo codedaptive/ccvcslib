@@ -37,6 +37,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 22 | v1.0.4 (creator #2255, for Orc-Jin): question 32's `for-each-ref` is never taken as stuck (rule 7) (33) | this file |
 | 23 | v1.0.5 (creator #2298, for Orc-Jin): question 32's `for-each-ref` has no time limit (rule 7) (34) | this file |
 | 24 | v1.0.6 (creator #2323, for Orc-Wuji): question 62 refuses an untracked file at a path the move removes (35) | this file |
+| 25 | v1.1.0 (creator #2372, for Orc-Wuji): questions 69b and 69c, pushes that also answer the remote's messages (36) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -529,8 +530,8 @@ Every write follows section 1, and also:
   that this remote's fetch refspec maps a pushed ref to, as plain `git push` does, so it shows what the remote now
   holds; git has no option to stop it. Given a URL or a path, the library promises nothing about tracking refs: some
   gits move them for a URL written exactly as a configured remote's URL, some do not (2.53 does not); the library
-  never writes one itself. gitio `git_push.rs`, `read_push.rs`,
-  `push_lease.rs`, `push_refusal.rs`.
+  never writes one itself. Question 69b (v1.1.0, section 36) is this question answering the remote's messages too.
+  gitio `git_push.rs`, `read_push.rs`, `push_lease.rs`, `push_refusal.rs`.
 - **70. `pack_store(dir) -> ()`** (W19). Runs git's gc maintenance; `Ok` also when another run holds the lock
   (git skips quietly). gitio `git_maintenance.rs`.
 
@@ -810,7 +811,8 @@ as `Double` is not a `Vcs` (checked with rustc 1.95 across two crates). A caller
 trait into scope together where it calls a method on a concrete `GitVcs`: both name the method, and rustc asks which.
 
 The split, by question:
-- **`VcsRemotes`:** `remote_refs`, `remote_push_urls` (49), `fetch_ref` (68), `push_refs` (69), `push_refs_atomic` (69a).
+- **`VcsRemotes`:** `remote_refs`, `remote_push_urls` (49), `fetch_ref` (68), `push_refs` (69), `push_refs_atomic` (69a),
+  `push_refs_with_messages` (69b), `push_refs_atomic_with_messages` (69c).
 - **`VcsHooks`:** `hooks_folder` (47), `commit_with_hooks` (74), `commit_with_hooks_signed_if_configured` (91).
 - **`VcsWorkingCopies`:** making and changing working copies: `make_working_copy_at` (19), `make_repository` (22),
   `copy_repository_at` (25), `set_index` (61), `move_working_copy` (62), `write_paths_from` (63),
@@ -851,7 +853,8 @@ Tao's approvals by signature), through creator acting for Bob. Each is a new met
   git 2.56: with one stale lease of two, git printed `[rejected] (stale info)` for that ref and `[rejected] (atomic
   push failed)` for the other, exited 1, and the remote kept both; with both leases good both moved; against a
   remote with `receive.advertiseAtomic false` it exited 128 with `fatal: the receiving end does not support --atomic
-  push`. Tests: those three, and a delete under `At` beside a move.
+  push`. Tests: those three, and a delete under `At` beside a move. Question 69c (v1.1.0, section 36) is this
+  question answering the remote's messages too.
 - **76. `write_blob(dir, bytes: &[u8]) -> Revision`** (`VcsWrites`). Stores `bytes` as a blob in `dir`'s repository,
   exactly as given, no filter, attribute or line-ending conversion, and answers its id (`git hash-object -w
   --no-filters --stdin`, the bytes on stdin). Empty bytes store the empty blob. Bounded, as question 54. Tests: bytes
@@ -1667,3 +1670,58 @@ removes. The crate read only `... would be overwritten by merge.` and answered a
 
 Test: question 62 with an untracked file at a path the move removes answers `Refused` naming that path; the file is
 still on disk with its bytes, and the index and files are unchanged.
+
+## 36. Pushes that also answer the remote's messages (v1.1.0; creator #2372)
+
+Asked by Orc-Wuji (#35216; Wuji's publish-hotfix fix, their ADR 0106, then Dan), through creator (#2372) and
+Ccvcslib-Orc (#2373). Questions 69 and 69a read only `push --porcelain`'s stdout. What the remote's hooks print, which
+git writes to stderr as `remote: ` lines, is dropped, so a `HookDeclined` reaches the caller with no reason. Two new
+questions answer those lines beside the outcomes. They are new methods, so 1.1.0 (a new feature); questions 69 and
+69a are unchanged, and no signature changes.
+
+- **69b. `push_refs_with_messages(dir, remote: &str, pushes: &[RefPush], label: Option<&OperationLabel>) ->
+  PushReport`** (`VcsRemotes`). Question 69 with all its rules: the same run, checks, refusals before git runs,
+  outcomes and tracking refs. `PushReport { outcomes: Vec<PushOutcome>, remote_messages: Vec<String> }`, a plain
+  struct: `outcomes` is what question 69 answers, and `remote_messages` is what the remote printed (below).
+- **69c. `push_refs_atomic_with_messages(dir, remote: &str, pushes: &[RefPush], label: Option<&OperationLabel>) ->
+  PushReport`** (`VcsRemotes`). Question 69a with all its rules, answered as 69b.
+- **The remote's messages.** Git writes each line the remote sends on its message channel to stderr as `remote: `
+  and the line: what the remote's `pre-receive`, `update` and `post-receive` hooks print, on their stdout and stderr
+  alike, and the remote's own errors (`remote: error: hook declined to update <ref>`). `remote_messages` holds them
+  in order: git's stderr split at each line feed and each carriage return; each part that starts `remote:` kept,
+  with `remote:` and the one space after it removed, then a final `ESC [K` if present (git's clear-to-end-of-line,
+  which it prints only to a terminal) and the whitespace at its end (git pads each line with spaces, so a hook's own
+  trailing spaces go too); an empty line kept as `""`; bytes that are not UTF-8 replaced; and each URL's user part
+  masked as section 25 masks a failure's args (`scheme://***@host...`; creator #2382), so no secret reaches a caller.
+  Every other stderr line (git's own `error: failed to push some refs to ...`) is left out. Every report carries
+  them, a push accepted included (a `post-receive` hook's note). No pushes is an empty report with no run. A push
+  that answers `Failed` (a local `pre-push` hook, a remote that ended) carries git's stderr in its failure, as
+  today, and no report.
+- **One run path.** Question 69 answers 69b's `outcomes`, and 69a answers 69c's: the crate has one push run and
+  one reading of its output.
+- **A guard in the remote's `reference-transaction` hook is not on the message channel.** Checked on git 2.56,
+  against a path and a `file://` URL, atomic or not: a guard refusing in the `preparing` or the `prepared` phase
+  made the remote end. Git exited 128 with no porcelain line; stderr held the guard's own words with no `remote: `,
+  then `fatal: in 'prepared' phase, update aborted by the reference-transaction hook` and `fatal: the remote end
+  hung up unexpectedly`. Questions 69, 69a, 69b and 69c alike answer that `Failed`, the guard's words in its
+  message. `[remote rejected] (failed to update ref)` from such a guard (Orc-Wuji #35216) was not seen on 2.56;
+  where git prints it, it stays `Refused(Other("failed to update ref"))`, with whatever `remote: ` lines git
+  printed in `remote_messages`.
+
+Checked on git 2.56, a bare remote at a path, `push --porcelain`:
+- A `pre-receive` hook printing `first line`, an empty line, `with cr` CR `after cr`, `  indented   `, `on stderr`
+  (to its stderr) and `no newline at end` (no final line feed), then exiting 1: exit 1, stdout
+  `[remote rejected] (pre-receive hook declined)`; stderr `remote: first line` and eight spaces, `remote: ` alone,
+  `remote: with cr` and eight spaces then CR, `remote: after cr` and eight spaces, `remote:   indented` and eleven
+  spaces, `remote: on stderr` and eight spaces, `remote: no newline at end`, each but the CR one ended by a line
+  feed, then `error: failed to push some refs to '<remote>'`. `remote_messages`: `first line`, `""`, `with cr`,
+  `after cr`, `  indented`, `on stderr`, `no newline at end`.
+- An `update` hook declining one ref of two: that ref `[remote rejected] (hook declined)`, the other pushed, exit 1;
+  `remote_messages`: the hook's line, then `error: hook declined to update refs/heads/<ref>`.
+- A `post-receive` hook printing `accepted, thanks`, the push accepted, exit 0: `remote_messages`: `accepted,
+  thanks`.
+- The `reference-transaction` guard: as above.
+
+Tests: those four through 69b; a hook printing `https://u:p@h/r`, answered `https://***@h/r`; 69c with the
+`pre-receive` hook declining, every push refused, the same messages; and questions 69 and 69a answering the same
+outcomes as 69b and 69c.
