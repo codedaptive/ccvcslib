@@ -95,8 +95,6 @@ pub trait VcsRemotes {
         Err(VcsError::Unavailable)
     }
 
-    /// 69b. As 69, answering the outcomes with the remote's messages in order.
-    /// A system that cannot answer keeps this default, Unavailable.
     fn push_refs_with_messages(
         &self,
         _dir: &Path,
@@ -107,8 +105,6 @@ pub trait VcsRemotes {
         Err(VcsError::Unavailable)
     }
 
-    /// 69c. As 69a, answering the outcomes with the remote's messages in order.
-    /// A system that cannot answer keeps this default, Unavailable.
     fn push_refs_atomic_with_messages(
         &self,
         _dir: &Path,
