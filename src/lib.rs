@@ -423,9 +423,11 @@ mod push_check;
 mod ref_push;
 mod push_refusal;
 mod push_outcome;
+mod push_report;
 mod push_refs_args;
 mod push_record;
 mod read_push_records;
+mod read_remote_messages;
 mod git_push_refs;
 mod push_tracking_refs;
 mod ref_lock_paths;
@@ -473,6 +475,7 @@ pub use path_content::PathContent;
 pub use person::Person;
 pub use push_check::PushCheck;
 pub use push_outcome::PushOutcome;
+pub use push_report::PushReport;
 pub use push_refusal::PushRefusal;
 pub use ref_move::RefMove;
 pub use ref_push::RefPush;
@@ -942,6 +945,8 @@ mod push_refs_args_tests;
 mod push_record_tests;
 #[cfg(test)]
 mod read_push_records_tests;
+#[cfg(test)]
+mod read_remote_messages_tests;
 #[cfg(test)]
 mod git_push_refs_tests;
 #[cfg(test)]
