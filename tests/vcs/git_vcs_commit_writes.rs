@@ -102,7 +102,7 @@ fn commit_index_ignores_the_callers_git_identity_variables() {
 const HOOK_IDENTITY_CHILD: &str = "CCVCSLIB_HOOK_IDENTITY_CHILD";
 
 #[test]
-fn child_hook_identity_applies_to_replay_and_ref_writes_but_not_explicit_person_defaults() {
+fn child_hook_identity_reaches_replay_and_ref_writes_and_none_takes_config() {
     if std::env::var_os(HOOK_IDENTITY_CHILD).is_none() {
         return;
     }
@@ -137,7 +137,7 @@ fn child_hook_identity_applies_to_replay_and_ref_writes_but_not_explicit_person_
 fn hook_keeps_caller_identity_for_replay_and_ref_writes() {
     let date = format!("{CALLER_SECONDS} +0000");
     let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "git_vcs_commit_writes::child_hook_identity_applies_to_replay_and_ref_writes_but_not_explicit_person_defaults", "--test-threads=1"])
+        .args(["--exact", "git_vcs_commit_writes::child_hook_identity_reaches_replay_and_ref_writes_and_none_takes_config", "--test-threads=1"])
         .env(HOOK_IDENTITY_CHILD, "1")
         .env("GIT_AUTHOR_NAME", "Caller Author")
         .env("GIT_AUTHOR_EMAIL", "author@caller.invalid")
