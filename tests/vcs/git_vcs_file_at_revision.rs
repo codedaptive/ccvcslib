@@ -1,3 +1,4 @@
+// codechi:test zut
 //! `GitVcs::file_at_revision` against real git (Orc #9240): a file's text at a commit, the path relative to the asking
 //! folder. Each "no file there" answer git gives (the revision lacks the path, the file is only on disk, the path is
 //! under the asking folder's prefix twice) is None; invalid UTF-8 comes back as U+FFFD. Expected texts are the

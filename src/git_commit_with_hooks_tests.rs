@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit test that `git_commit_with_hooks` refuses before any git process starts; each refusal is covered by
 //! commit_tree_refusals_tests.rs.
 

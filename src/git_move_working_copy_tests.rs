@@ -1,3 +1,4 @@
+// codechi:test zut
 use super::git_move_working_copy::git_move_working_copy;
 use crate::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;

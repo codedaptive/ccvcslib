@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Runner-facing writes to real git repositories.
 
 use std::fs;

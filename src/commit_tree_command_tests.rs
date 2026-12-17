@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `commit_tree_command`, which builds one `git commit-tree` run's args and env without running git.
 
 use super::commit_tree_command::commit_tree_command;

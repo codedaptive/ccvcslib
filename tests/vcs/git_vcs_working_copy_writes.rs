@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Working-copy writes through `Vcs` against real git.
 
 use std::fs;

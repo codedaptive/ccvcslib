@@ -1,3 +1,4 @@
+// codechi:test zut
 use super::git_add_paths::git_add_paths;
 use crate::{GitEnvPolicy, VcsError};
 use std::path::Path;

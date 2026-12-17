@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::batch_check_missing::batch_check_missing;
 
 const A: &str = "8baef1b4abc478178b004d62031cf7fe6db6f903";

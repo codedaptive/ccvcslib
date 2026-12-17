@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::stdin_path_line::stdin_path_line;
 
 #[test]

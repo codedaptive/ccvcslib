@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::kind_of_mode::kind_of_mode;
 use crate::RevisionEntryKind;
 

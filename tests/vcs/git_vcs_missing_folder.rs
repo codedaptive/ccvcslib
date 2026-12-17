@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Git questions on missing paths, non-folders and existing folders outside a working copy.
 
 use std::path::{Path, PathBuf};

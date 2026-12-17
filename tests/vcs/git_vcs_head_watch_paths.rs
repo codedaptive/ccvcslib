@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Watch paths for HEAD moves, against real git repositories.
 //!
 //! Expected paths are joined to the test folder and never canonicalized: the answer is not made canonical (spec

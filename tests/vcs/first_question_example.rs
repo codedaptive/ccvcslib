@@ -1,3 +1,4 @@
+// codechi:test zut
 //! `GitVcs::revision` against real git: a full id for a commit, NotAWorkingCopy outside a working copy or for a
 //! missing folder, and Failed 128 in a repository with no commit.
 

@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::gitdir_first_line::gitdir_first_line;
 
 #[test]

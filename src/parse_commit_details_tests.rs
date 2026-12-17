@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::parse_commit_details::parse_commit_details;
 use crate::{CommitDetails, Person, Revision, VcsError};
 

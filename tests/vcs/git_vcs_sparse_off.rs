@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Sparse checkout removal through `Vcs` against real git.
 
 use std::fs;

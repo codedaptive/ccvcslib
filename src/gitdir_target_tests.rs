@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::gitdir_target::gitdir_target;
 
 macro_rules! target_case {

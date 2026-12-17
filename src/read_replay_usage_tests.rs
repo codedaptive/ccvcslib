@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `read_replay_usage` over `replay -h` exits and usage texts written as literals.
 
 use super::read_replay_usage::read_replay_usage;

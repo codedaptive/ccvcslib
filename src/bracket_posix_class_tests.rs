@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::bracket_posix_class::bracket_posix_class;
 
 /// A labelled case: the pattern, the index of the item's `[`, the byte asked about, and the expected answer.

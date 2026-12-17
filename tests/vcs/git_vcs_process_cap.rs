@@ -1,3 +1,4 @@
+// codechi:test zut
 //! The cross-process git cap, hook reentrancy, and the system version against real git.
 //! Cap tests use Unix shell hooks and filters, so they run only on Unix.
 

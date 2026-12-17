@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::is_usable_remote::is_usable_remote;
 
 #[test]

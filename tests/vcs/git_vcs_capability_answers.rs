@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Checks that the reads through `GitVcsUnder` answer as `GitVcs`'s do on a real repository, and that every other
 //! capability method answers through both something other than the default `Unavailable`.
 

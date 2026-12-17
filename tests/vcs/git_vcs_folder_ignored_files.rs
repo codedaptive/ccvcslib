@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Ignored files in an arbitrary folder compared with git's per-directory rules.
 
 use crate::test_repo::{git, TempDir};

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `git_commit_index`'s refusals, which answer before git runs.
 
 use super::git_commit_index::git_commit_index;

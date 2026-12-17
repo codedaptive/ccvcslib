@@ -1,3 +1,4 @@
+// codechi:test zut
 //! A detached, shared working copy at a named revision.
 
 use std::fs;

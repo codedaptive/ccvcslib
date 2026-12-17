@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `git_files_as_tree`'s refusals, which answer before git runs.
 
 use super::git_files_as_tree::git_files_as_tree;

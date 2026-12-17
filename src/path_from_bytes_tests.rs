@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Expected paths are written out by hand: on unix the name's own bytes; off unix a UTF-8 name is that path and any
 //! other bytes are Failed.
 

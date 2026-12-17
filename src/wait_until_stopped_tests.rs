@@ -1,3 +1,4 @@
+// codechi:test zut
 // `true` and `libc::waitpid` are Unix-only.
 #![cfg(unix)]
 

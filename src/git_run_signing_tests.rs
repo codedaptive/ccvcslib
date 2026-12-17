@@ -1,3 +1,4 @@
+// codechi:test zut
 //! The signing run's bound on a pipe held after git exits (section 27, step 6), against a real git.
 //! These integration tests live in src to reach the crate-private signing run and the thread-local shortened bounds.
 //! `kill(pid, 0)` requires unsafe: it probes whether the process holding git's pipes still exists.

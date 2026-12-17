@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Sparse-index answers against real git.
 
 use crate::git_fixture::git_out;

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `commit_tree_refusals`, which answers before any git process starts.
 
 use super::commit_tree_refusals::commit_tree_refusals;

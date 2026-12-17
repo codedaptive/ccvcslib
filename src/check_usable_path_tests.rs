@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::check_usable_path::check_usable_path;
 use crate::{VcsError, VcsFailure};
 

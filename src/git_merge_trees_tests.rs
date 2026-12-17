@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `git_merge_trees`' refusals, which answer before git runs.
 
 use super::git_merge_trees::git_merge_trees;

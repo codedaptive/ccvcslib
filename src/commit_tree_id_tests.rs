@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `commit_tree_id`, which reads the commit id out of a `git commit-tree` reply.
 
 use super::commit_tree_id::commit_tree_id;

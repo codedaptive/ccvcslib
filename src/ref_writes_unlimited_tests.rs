@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Ref writes outlast git's shortened stall and total bounds, but still honor a caller's deadline.
 //! These integration tests live in src to reach the crate-private, thread-local shortened bounds seam.
 

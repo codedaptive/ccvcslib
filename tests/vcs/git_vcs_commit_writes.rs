@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Stage-all, hook-free commit-index and tree commits with repository hooks in real git repositories.
 
 use std::fs;

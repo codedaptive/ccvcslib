@@ -1,3 +1,4 @@
+// codechi:test zut
 // Uses `unsafe` for libc's `waitpid`, to reap a child outside std so std's own wait fails, and `kill`, to probe a
 // process and to kill a test's process group, which std cannot signal.
 #[cfg(unix)]
