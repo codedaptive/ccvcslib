@@ -206,8 +206,9 @@ fn move_working_copy_moves_or_reports_every_blocker() {
         fs::write(repo.join("d/added"), "added\n").unwrap();
         let to = tree(&repo, &commit_all(&repo, "to"));
         git(&repo, &["reset", "--hard", &from_commit]);
+        fs::write(repo.join("keep"), "local keep\n").unwrap();
         match case {
-            "moved" => fs::write(repo.join("keep"), "local keep\n").unwrap(),
+            "moved" => {}
             "two blockers" | "subfolder" => {
                 fs::write(repo.join("d/changed"), "local change\n").unwrap();
                 fs::write(repo.join("d/added"), "untracked\n").unwrap();
