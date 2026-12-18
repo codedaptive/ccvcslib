@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! The whole index's paths, kinds, object ids and stages from real git.
 
 use std::fs;

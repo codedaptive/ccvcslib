@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! The controlled GitVcs surface against real repositories, hooks and slot locks.
 //! `kill(pid, 0)` requires unsafe: it probes whether the hook's child still exists.
 

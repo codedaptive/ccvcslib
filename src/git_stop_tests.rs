@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Real git and hook processes under a stopped call.
 //! `kill(pid, 0)` requires unsafe: it probes whether the hook's child still exists.
 

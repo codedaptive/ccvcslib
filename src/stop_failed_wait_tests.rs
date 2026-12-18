@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Real processes exercise failed waits; `kill` and `waitpid` require unsafe.
 // `sleep`, `sh`, `kill` and `waitpid` are Unix-specific.
 #![cfg(unix)]
