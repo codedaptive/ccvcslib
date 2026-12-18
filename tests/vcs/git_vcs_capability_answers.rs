@@ -254,6 +254,8 @@ fn remotes_answer() {
         fetch_ref(dir, "", "refs/heads/a", "refs/heads/b"),
         push_refs(dir, "", &pushes, None),
         push_refs_atomic(dir, "", &pushes, None),
+        push_refs_with_messages(dir, "", &pushes, None),
+        push_refs_atomic_with_messages(dir, "", &pushes, None),
     );
 }
 

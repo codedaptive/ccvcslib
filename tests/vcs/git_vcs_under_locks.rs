@@ -194,6 +194,32 @@ fn push_refs_atomic_names_tracking_lock() {
     stopped(answer, Stop::Cancelled, &[lock], "push_refs_atomic_names_tracking_lock");
 }
 
+#[cfg(unix)]
+#[test]
+fn push_refs_with_messages_names_tracking_lock() {
+    let tmp = TempDir::new("stop-push_refs_with_messages");
+    let (repo, marker, lock, push) = push_setup(&tmp);
+    let answer = stalled(&marker, |control| {
+        GitVcs::default().under(control).push_refs_with_messages(&repo, "origin", &[push], None)
+    });
+    assert!(marker.exists());
+    assert!(lock.exists());
+    stopped(answer, Stop::Cancelled, &[lock], "push_refs_with_messages_names_tracking_lock");
+}
+
+#[cfg(unix)]
+#[test]
+fn push_refs_atomic_with_messages_names_tracking_lock() {
+    let tmp = TempDir::new("stop-push_refs_atomic_with_messages");
+    let (repo, marker, lock, push) = push_setup(&tmp);
+    let answer = stalled(&marker, |control| {
+        GitVcs::default().under(control).push_refs_atomic_with_messages(&repo, "origin", &[push], None)
+    });
+    assert!(marker.exists());
+    assert!(lock.exists());
+    stopped(answer, Stop::Cancelled, &[lock], "push_refs_atomic_with_messages_names_tracking_lock");
+}
+
 // Sleeping clean filters need sh on Unix.
 #[cfg(unix)]
 #[test]
