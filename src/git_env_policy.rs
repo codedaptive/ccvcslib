@@ -17,8 +17,5 @@ pub enum GitEnvPolicy {
     /// `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`) stay. The fork's `gitEnv`, plus `GIT_PREFIX` and the four
     /// pathspec variables.
     Lifecycle,
-    /// The worktree hook's call: removes every `GIT_*` variable except `GIT_EXEC_PATH`, which some installs need
-    /// to run `rev-parse` at all; that takes in every Lifecycle name too. A fixed list would miss the next variable
-    /// git adds. The fork's `clearGitEnvironment`.
     Hook,
 }
