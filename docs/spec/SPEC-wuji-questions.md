@@ -38,6 +38,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 23 | v1.0.5 (creator #2298, for Orc-Jin): question 32's `for-each-ref` has no time limit (rule 7) (34) | this file |
 | 24 | v1.0.6 (creator #2323, for Orc-Wuji): question 62 refuses an untracked file at a path the move removes (35) | this file |
 | 25 | v1.1.0 (creator #2372, for Orc-Wuji): questions 69b and 69c, pushes that also answer the remote's messages (36) | this file |
+| 26 | v1.1.0 (creator #2394, for Wuji): under the hook policy, git keeps the caller's identity (37) | this file |
+| 27 | M20 (Bob 2026-12-17, creator #2404): the workspace of seven layer crates and their layer table (38) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -689,7 +691,7 @@ commit includes what a pre-commit hook stages, as git does.
     it does not stage is not, as with git. The hook's `git add` also writes the file it read into the store; `dir`'s own
     index is not written. What a hook writes beyond that is the hook's own doing.
   - **The hooks' environment.** The two hook runs give the hooks the environment below, not the library's reading
-    settings: the removal of inherited git variables every run gets, `GIT_TERMINAL_PROMPT=0`, `CCVCSLIB_GIT_SLOT`
+    settings: the removal of inherited git variables every run gets (section 37), `GIT_TERMINAL_PROMPT=0`, `CCVCSLIB_GIT_SLOT`
     (section 6.3), `GIT_INDEX_FILE` and the private index's own settings, and `GIT_EDITOR=:`, which is what
     `git commit -m` gives its hooks for a message given on its command line (checked on 2.56). They do not get `LC_ALL=C` (the
     caller's locale is kept: a hook's output is for a person), `GIT_OPTIONAL_LOCKS=0`, rule 9's variables or
@@ -1725,3 +1727,83 @@ Checked on git 2.56, a bare remote at a path, `push --porcelain`:
 Tests: those four through 69b; a hook printing `https://u:p@h/r`, answered `https://***@h/r`; 69c with the
 `pre-receive` hook declining, every push refused, the same messages; and questions 69 and 69a answering the same
 outcomes as 69b and 69c.
+
+## 37. Under the hook policy, git keeps the caller's identity (v1.1.0; creator #2394)
+
+Asked by Wuji (W-identity), through creator (#2394), Ccvcslib-Orc (#2395) and lib (#2397). `GitEnvPolicy` says which
+variables a git run removes from the environment it inherits, so git answers about the folder it runs in and not
+about a repository, store or config an inherited variable names. `Lifecycle` removes the variables that point git
+elsewhere or change how it reads (the repository and store redirects, discovery, injected config, `GIT_CONFIG`,
+`GIT_PREFIX` and the four pathspec variables). `Hook`, for a caller running inside a git hook, removes every
+`GIT_*` variable but `GIT_EXEC_PATH`, names compared without case. Until 1.1.0 that took the caller's identity too,
+so a harness that sets it committed as someone other than git would.
+
+- **`Hook` keeps four more:** `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and
+  `GIT_COMMITTER_EMAIL`, compared without case as `Hook` compares every name. They say who writes, not which
+  repository git reads, so the policy's purpose holds. Only those four: `GIT_AUTHOR_DATE`, `GIT_COMMITTER_DATE` and
+  every other `GIT_*` are still removed, so a date inherited from an outer git run never dates a new commit.
+  `Lifecycle` already kept all six.
+- **Every run under `Hook` keeps them**, so three answers change where the caller sets them: question 56's
+  `replay` writes its commits with that committer; a ref write (52, 53) records that identity in the reflog entry
+  git writes; and the hooks questions 74 and 91 run (`pre-commit`, `commit-msg`) see them.
+- **A question given a person is unchanged.** A run given a `Person` sets that role's name, email and date, and one
+  given `None` removes all three so git takes its configured identity; that run's own setting comes after the
+  policy, so neither depends on what the caller inherited.
+- `git_env_removed(GitEnvPolicy::Hook, names)` no longer names the four. No signature changes.
+
+Tests: under `Hook`, with the four and `GIT_COMMITTER_DATE` set in the caller's environment, question 56 replays
+with that committer's name and email and a date of now; a ref write's reflog entry names them; question 54 given
+`None` for both roles still commits with git's configured identity; `git_env_removed` names `GIT_COMMITTER_DATE`
+and none of the four, in any case.
+
+## 38. The workspace: seven layer crates (M20; Bob 2026-12-17, creator #2404)
+
+Bob chose (creator #2404) to make ccvcslib a workspace of layer crates under the house design rule (the fleet skill
+`house-design`; Bob's test clean-up brief of 2026-12-17), so an edit to one layer runs only that layer's tests, its
+contract suite and the end-to-end tests. M20's waves build it; until a wave lands, its files stay where they are.
+Callers keep using `ccvcslib` alone: its public paths, types and behaviour do not change.
+
+| Crate | Kind | Holds | May depend on |
+|---|---|---|---|
+| `ccvcslib-data` | data | the plain values the questions take and answer: `Revision`, the outcomes and refusals, `VcsError`, `VcsFailure`, `Person`, `RefPush`, `CallControl`, `GitEnvPolicy`, ... | nothing local |
+| `ccvcslib-text` | pure | functions with no I/O: git output parsers, input checks, masks, globs, path and text helpers | data |
+| `ccvcslib-api` | interface | `Vcs` and the five capability traits (section 12) with their blanket impls | data |
+| `ccvcslib-run-api` | interface | `GitRun`, the one way a question runs git; the request and reply values it takes and answers; its stand-in and its contract suite | data |
+| `ccvcslib-git-run` | implementation | `GitRun` with real processes: finding and starting git (section 29), the slots and the cap (section 6), the limits (section 1, rule 7), stopping (section 11), the Windows job | data, text, run-api |
+| `ccvcslib-questions` | logic | each question: its refusals before git runs, git's arguments, the run through `GitRun`, the answer read from the output | data, text, run-api |
+| `ccvcslib` | program | `GitVcs` and `GitVcsUnder`, which implement `Vcs` by giving each question the real runner; the re-exports of the public API; the end-to-end tests | every crate above |
+
+1. **Kinds and the dependency check.** Each crate states its kind in its manifest (`[package.metadata.ccvcslib]
+   kind = "data"`, `"pure"`, `"interface"`, `"logic"`, `"implementation"` or `"program"`). A test in `ccvcslib`
+   reads `cargo metadata` and refuses a local dependency the table does not allow. A dependency there before M20's
+   waves end is listed in an allowlist that only shrinks, and is empty when M20 is done.
+2. **The lowest crate.** A function lives in the lowest crate that covers its callers and is never copied.
+3. **Only the program joins.** Only `ccvcslib` depends on `ccvcslib-git-run`, and only it gives the real runner to
+   the questions.
+4. **`GitRun`.** Its methods are the crate's run entry points: one for each way a run differs in what it answers or
+   how it runs (a plain run answering git's reply; a run answering stdout and stderr both; a counted stream; the
+   signing run, section 27; a hook run, section 9; the lock paths, section 11). Runs that differ only in a default
+   (the limit, stdin, the environment, the policy) take it as a field of the request.
+   - **The stand-in** answers a scripted exit, stdout and stderr per request and records each request.
+   - **The contract suite** runs against `ccvcslib-git-run` (real git, zit) and against the stand-in (zut). It covers
+     the exit status; stdout and stderr byte for byte; stdin passed through; the environment set and removed
+     (section 37); a limit answering `Unavailable`; a deadline or cancel answering `Stopped`; and a git that cannot
+     start answering `Failed` (section 29).
+5. **Tests by kind.**
+   - `ccvcslib-data` and `ccvcslib-text` test their functions (zut).
+   - `ccvcslib-questions` tests each question on the stand-in (zut): the arguments sent and the answer read from
+     the scripted output.
+   - `ccvcslib-run-api` and `ccvcslib-git-run` run the contract suite.
+   - `ccvcslib` keeps the end-to-end tests (`tests/vcs`): each question once against real git where this spec
+     names a case checked on git, and the `Vcs` contract against `GitVcs`.
+   - Each crate has a `CONDITIONS.md`. Each public function gets one line per condition it must meet, and each line
+     names its test. A test with no condition is removed.
+6. **Publication.** Every crate is published on crates.io with `ccvcslib`'s version, all released under one tag
+   (`cargo publish --workspace`, which publishes in dependency order). The layer crates are published so that
+   `ccvcslib` can be. Their public items serve `ccvcslib` and promise nothing to anyone else: a caller depends on
+   `ccvcslib` only.
+7. **Jin.** `jin.toml` declares `[feedback] programs = ["ccvcslib"]` and `interfaces = ["ccvcslib-api",
+   "ccvcslib-run-api"]`.
+8. **Where a question lives** (section 1, rule 1) moves with the waves: its logic in `ccvcslib-questions`, its
+   parsers in `ccvcslib-text`, its answer types in `ccvcslib-data`, its integration tests in `ccvcslib`'s
+   `tests/vcs`.
