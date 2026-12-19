@@ -67,7 +67,7 @@ fn push_refs_atomic_with_messages_reports_pre_receive_decline() {
 }
 
 #[test]
-fn push_refs_with_messages_reports_reference_transaction_failure() {
+fn push_refs_family_reports_reference_transaction_failure() {
     for question in ["69", "69a", "69b", "69c"] {
         let tmp = TempDir::new("push-guard-messages");
         let (repo, bare, pushes) = setup(&tmp, Some(("reference-transaction", "#!/bin/sh\nif [ \"$1\" = prepared ]; then echo 'guard refused' >&2; exit 1; fi\n")), &["declined"]);
