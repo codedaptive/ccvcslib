@@ -4,7 +4,7 @@
 
 use super::{AddedLines, ChangedPath, Changes, ChangesSince, CheckedOut, CommitDetails, CommitSignature, Exclude};
 use super::{FetchOutcome, HookedCommit, HooksFolder, IndexEntry, IndexTreeOutcome, Listing, MergeOutcome};
-use super::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnRepository, Person, PushOutcome, RefMove};
+use super::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnRepository, Person, PushOutcome, PushReport, RefMove};
 use super::{RefPush, RefValue, ReplayOutcome, Revision, RevisionEntry, RevisionEntryKind, SeriesRange};
 use super::{SiblingWorkingCopy, SystemVersion, TrackedEntry, TreeEntry, TreeEntryAt, TreeWithPathsOutcome};
 use super::{GitVcsUnder, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles};
@@ -359,6 +359,26 @@ impl Vcs for GitVcsUnder {
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
         self.run(|vcs| Vcs::push_refs_atomic(vcs, dir, remote, pushes, label))
+    }
+
+    fn push_refs_with_messages(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        self.run(|vcs| Vcs::push_refs_with_messages(vcs, dir, remote, pushes, label))
+    }
+
+    fn push_refs_atomic_with_messages(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        self.run(|vcs| Vcs::push_refs_atomic_with_messages(vcs, dir, remote, pushes, label))
     }
 
     fn pack_store(&self, dir: &Path) -> Result<(), VcsError> {

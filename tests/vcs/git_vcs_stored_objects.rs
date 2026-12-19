@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Reads use the stored objects even when git has replacement refs, and a failed read carries no graft-file hint.
 
 use std::fs;

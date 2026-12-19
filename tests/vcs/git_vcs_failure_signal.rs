@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Failure details from real git and from requests refused before git runs.
 //!
 //! The Unix signal test uses libc to send SIGKILL to the identified git child.

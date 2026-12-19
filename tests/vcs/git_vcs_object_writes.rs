@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Object-only commits and trailer formatting against real git.
 
 use std::fs;

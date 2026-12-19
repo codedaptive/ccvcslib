@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Configuration keys' values with their scope and file, read through GitVcs with isolated git configuration.
 
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};

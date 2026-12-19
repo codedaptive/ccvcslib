@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! `GitVcs` against real git, questions 1, 2 and 9: the revision checked out, the paths that differ between two
 //! revisions, and how many revisions lie on either side of two. Expected answers come from plain git on the same
 //! fixture (`init_repo`: README.md and src/deep/sub/leaf.ts) or are written out by hand.

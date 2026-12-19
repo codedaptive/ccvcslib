@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Checks that the reads through `GitVcsUnder` answer as `GitVcs`'s do on a real repository, and that every other
 //! capability method answers through both something other than the default `Unavailable`.
 
@@ -254,6 +254,8 @@ fn remotes_answer() {
         fetch_ref(dir, "", "refs/heads/a", "refs/heads/b"),
         push_refs(dir, "", &pushes, None),
         push_refs_atomic(dir, "", &pushes, None),
+        push_refs_with_messages(dir, "", &pushes, None),
+        push_refs_atomic_with_messages(dir, "", &pushes, None),
     );
 }
 

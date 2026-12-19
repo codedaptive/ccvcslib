@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! File-kind settings read through GitVcs, with isolated git configuration and a real index.
 
 #![cfg(unix)]

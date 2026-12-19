@@ -1,12 +1,12 @@
-// codechi:test zut
+// codechi:test zit
 //! Stage-all, hook-free commit-index and tree commits with repository hooks in real git repositories.
 
 use std::fs;
-use ccvcslib::{GitVcs, Vcs};
+use ccvcslib::{GitEnvPolicy, GitVcs, MoveRefsOutcome, ReplayOutcome, Revision, Vcs};
 #[cfg(unix)]
-use ccvcslib::{CommitHook, HookedCommit, Person, Revision, VcsError};
-use crate::git_fixture::git_out;
-use crate::test_repo::{init_repo, TempDir};
+use ccvcslib::{CommitHook, HookedCommit, Person, VcsError};
+use crate::git_fixture::{commit_all, git_out};
+use crate::test_repo::{git, init_repo, TempDir};
 
 fn write_hook(path: &std::path::Path, script: &str) {
     fs::write(path, script).unwrap();
@@ -97,6 +97,58 @@ fn commit_index_ignores_the_callers_git_identity_variables() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
     assert!(stdout.contains("2 passed"), "{stdout}");
+}
+
+const HOOK_IDENTITY_CHILD: &str = "CCVCSLIB_HOOK_IDENTITY_CHILD";
+
+#[test]
+fn child_hook_identity_reaches_replay_and_ref_writes_and_none_takes_config() {
+    if std::env::var_os(HOOK_IDENTITY_CHILD).is_none() {
+        return;
+    }
+    let tmp = TempDir::new("hook-identity");
+    let repo = init_repo(&tmp.join("repo"));
+    git(&repo, &["config", "user.name", "Test User"]);
+    git(&repo, &["config", "user.email", "test@example.invalid"]);
+    let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    git(&repo, &["checkout", "-qb", "topic"]);
+    fs::write(repo.join("topic"), "topic\n").unwrap();
+    commit_all(&repo, "topic");
+    git(&repo, &["checkout", "-qb", "destination", &base.0]);
+    fs::write(repo.join("destination"), "destination\n").unwrap();
+    let head = Revision(commit_all(&repo, "destination"));
+    let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
+    let vcs = GitVcs { policy: GitEnvPolicy::Hook };
+    let before = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let outcome = vcs.replay_onto(&repo, &base, "refs/heads/topic", &head, &base).unwrap();
+    let ReplayOutcome::Moves(moves) = outcome else { panic!("expected replay moves: {outcome:?}") };
+    let replayed = moves[0].new.as_ref().unwrap();
+    let recorded = git_out(&repo, &["show", "-s", "--format=%cn <%ce>|%ct", &replayed.0]);
+    let (committer, date) = recorded.split_once('|').unwrap();
+    assert_eq!(committer, "Caller Committer <committer@caller.invalid>");
+    assert!(date.parse::<u64>().unwrap() >= before, "{recorded}");
+    assert_eq!(vcs.move_refs(&repo, &moves, None), Ok(MoveRefsOutcome::Moved));
+    assert_eq!(git_out(&repo, &["log", "-g", "-1", "--format=%gn <%ge>", "refs/heads/topic"]), "Caller Committer <committer@caller.invalid>");
+    let commit = vcs.commit_tree(&repo, &tree, &[head], "m", None, None).unwrap();
+    assert_eq!(git_out(&repo, &["show", "-s", "--format=%an <%ae>|%cn <%ce>", &commit.0]), "Test User <test@example.invalid>|Test User <test@example.invalid>");
+}
+
+#[test]
+fn hook_keeps_caller_identity_for_replay_and_ref_writes() {
+    let date = format!("{CALLER_SECONDS} +0000");
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "git_vcs_commit_writes::child_hook_identity_reaches_replay_and_ref_writes_and_none_takes_config", "--test-threads=1"])
+        .env(HOOK_IDENTITY_CHILD, "1")
+        .env("GIT_AUTHOR_NAME", "Caller Author")
+        .env("GIT_AUTHOR_EMAIL", "author@caller.invalid")
+        .env("GIT_AUTHOR_DATE", &date)
+        .env("GIT_COMMITTER_NAME", "Caller Committer")
+        .env("GIT_COMMITTER_EMAIL", "committer@caller.invalid")
+        .env("GIT_COMMITTER_DATE", &date)
+        .output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
+    assert!(stdout.contains("1 passed"), "{stdout}");
 }
 
 #[cfg(unix)]

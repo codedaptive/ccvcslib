@@ -11,15 +11,6 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// `git <args>` in `cwd`, stdin from `stdin`, stdout and stderr piped, with the inherited variables `git_env_removed`
-/// picks under `policy` removed, then the caller's `sets` pairs set (`git_spawn` and `git_run_signing` pass
-/// `git_env_sets`', `git_hook_run` its `HOOK_RUN_SETS`), then this
-/// run's own `env` applied in order: `(name, Some(value))` sets `name`, `(name, None)` removes it. Each step comes
-/// after the one before because a command keeps the last write per name: under Hook the removal takes every inherited
-/// `GIT_*` name, so a pair set before it would be erased, and `env` comes last so one run can fix or drop a name
-/// whatever the caller's environment or the policy left. The program is `git_program`'s, found once on absolute
-/// `PATH` entries only, never a git in the working folder; None when there is none. `git_spawn_sets` builds it after
-/// taking git's slot and sets the slot's token on it last.
 pub(crate) fn git_command<S: AsRef<OsStr>>(
     cwd: &Path,
     args: &[S],

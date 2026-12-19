@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Runner-facing reads from real git repositories.
 
 use std::fs;

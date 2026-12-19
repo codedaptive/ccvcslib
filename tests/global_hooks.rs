@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! No git hook runs in a repository the crate makes, stages or commits in with commit_index, even one the user's
 //! global config names (Orc-Temperare #18433, #18442 wording); commit_with_hooks runs the repository's hooks by
 //! design. Its own test binary: it points `GIT_CONFIG_GLOBAL` at a file for the whole process, which the vcs

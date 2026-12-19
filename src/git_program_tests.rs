@@ -1,4 +1,4 @@
-// codechi:test zut
+// codechi:test zit
 //! Unit tests of `git_on_path`: which `PATH` entries it looks in.
 
 use super::git_program::git_on_path;
