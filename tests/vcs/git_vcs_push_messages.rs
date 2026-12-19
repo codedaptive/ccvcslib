@@ -68,17 +68,19 @@ fn push_refs_atomic_with_messages_reports_pre_receive_decline() {
 
 #[test]
 fn push_refs_with_messages_reports_reference_transaction_failure() {
-    for legacy in [false, true] {
+    for question in ["69", "69a", "69b", "69c"] {
         let tmp = TempDir::new("push-guard-messages");
         let (repo, bare, pushes) = setup(&tmp, Some(("reference-transaction", "#!/bin/sh\nif [ \"$1\" = prepared ]; then echo 'guard refused' >&2; exit 1; fi\n")), &["declined"]);
-        let result = if legacy {
-            Vcs::push_refs(&GitVcs::default(), &repo, "origin", &pushes, None).map(|_| ())
-        } else {
-            Vcs::push_refs_with_messages(&GitVcs::default(), &repo, "origin", &pushes, None).map(|_| ())
+        let vcs = GitVcs::default();
+        let result = match question {
+            "69" => Vcs::push_refs(&vcs, &repo, "origin", &pushes, None).map(|_| ()),
+            "69a" => Vcs::push_refs_atomic(&vcs, &repo, "origin", &pushes, None).map(|_| ()),
+            "69b" => Vcs::push_refs_with_messages(&vcs, &repo, "origin", &pushes, None).map(|_| ()),
+            _ => Vcs::push_refs_atomic_with_messages(&vcs, &repo, "origin", &pushes, None).map(|_| ()),
         };
-        let Err(VcsError::Failed(failure)) = result else { panic!("expected guard failure, legacy={legacy}") };
-        assert_eq!(failure.exit_status, Some(128), "legacy={legacy}");
-        assert!(failure.message.contains("guard refused"), "legacy={legacy}: {}", failure.message);
-        assert_eq!(git_out(Path::new(&bare), &["for-each-ref", "--format=%(objectname)", "refs/heads/declined"]), "", "legacy={legacy}");
+        let Err(VcsError::Failed(failure)) = result else { panic!("expected guard failure, question {question}") };
+        assert_eq!(failure.exit_status, Some(128), "question {question}");
+        assert!(failure.message.contains("guard refused"), "question {question}: {}", failure.message);
+        assert_eq!(git_out(Path::new(&bare), &["for-each-ref", "--format=%(objectname)", "refs/heads/declined"]), "", "question {question}");
     }
 }
