@@ -6,12 +6,13 @@ third (1.1.1); the first number stays 1.
 
 ## 1.1.0 — 2026-12-19
 
-**Pushes that report git's per-ref messages, and a hook that keeps the caller's identity.**
+**Pushes that also answer what the remote printed, and a hook that keeps the caller's identity.**
 
 What changes:
 
-- New question 69b `push_refs_with_messages` and 69c `push_refs_atomic_with_messages` answer a `PushReport`: each
-  ref's outcome with the remote's message (spec section 36).
+- New question 69b `push_refs_with_messages` and 69c `push_refs_atomic_with_messages` answer a `PushReport`: the
+  per-ref `outcomes` that 69 and 69a answer, and beside them `remote_messages`, the lines the remote printed for the
+  whole push, in order and not tied to any ref (spec section 36).
 - `GitEnvPolicy::Hook` keeps the caller's four identity variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
   `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`); dates and every other `GIT_*` are still removed (spec section 37).
 - Every test declares its level; the git 2.46.0 floor tests run only on the floor build and fail on any other git.
