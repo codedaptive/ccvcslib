@@ -3,7 +3,7 @@
 # integration:: modules) its integration group between them.
 [[check]]
 id     = "ccvcslib-unit"
-run    = "cargo test --manifest-path Cargo.toml --lib -- --skip integration::"
+run    = "cargo test --manifest-path Cargo.toml --workspace --lib -- --skip integration::"
 covers = "package"
 level  = "unit"
 
@@ -19,7 +19,7 @@ tools  = ["git"]          # besides git, its tests start only POSIX base utiliti
 # apply to ccvcslib-zone's --test target and drop every test there.
 [[check]]
 id     = "ccvcslib-zone-lib"
-run    = "cargo test --manifest-path Cargo.toml --lib -- integration::"
+run    = "cargo test --manifest-path Cargo.toml --workspace --lib -- integration::"
 covers = "package"
 level  = "zone"
 tools  = ["git"]          # besides git, its tests start only POSIX base utilities and their own test binary

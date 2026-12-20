@@ -7,7 +7,7 @@ roots = ["."]
 
 [[zone]]
 name = "lib"
-paths = ["src", "tests", "examples", "Cargo.toml", "Cargo.lock"]
+paths = ["src", "crates", "tests", "examples", "Cargo.toml", "Cargo.lock"]
 
 [[zone]]
 name = "orc"
