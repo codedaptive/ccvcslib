@@ -41,6 +41,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 26 | v1.1.0 (creator #2394, for Wuji): under the hook policy, git keeps the caller's identity (37) | this file |
 | 27 | M20 (Bob 2026-12-17, creator #2404): the workspace of seven layer crates and their layer table (38) | this file |
 | 28 | M20 W2 (Orc #2701, lib #2700): a question's own file reads go through `GitFiles` in `ccvcslib-run-api` (38, rule 4a) | this file |
+| 29 | M20 W2-W3 (Coord-lib #2740, #2747, #2756, #2769, #2772): `GitRun`'s ten methods and the fields each honours, `GitFiles`' reads and writes, hidden accessors (38, rules 4, 4a, 6) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1782,21 +1783,44 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
 3. **Only the program joins.** Only `ccvcslib` depends on `ccvcslib-git-run`, and only it gives the real runner to
    the questions.
 4. **`GitRun`.** Its methods are the crate's run entry points: one for each way a run differs in what it answers or
-   how it runs (a plain run answering git's reply; a run answering stdout and stderr both; a counted stream; the
-   signing run, section 27; a hook run, section 9; the lock paths, section 11). Runs that differ only in a default
-   (the limit, stdin, the environment, the policy) take it as a field of the request.
+   how it runs. Runs that differ only in a default take it as a field of the one request (the folder, the arguments,
+   the policy, the environment, stdin, the limit and the `CallControl`). A field a method does not honour is
+   ignored, not refused.
+
+   | Method | What it is | Ignores |
+   |---|---|---|
+   | `reply` | a plain run answering git's reply | |
+   | `output` | a run answering stdout and stderr both | |
+   | `counted` | a counted stream | stdin |
+   | `signing` | the signing run (section 27) | the limit |
+   | `hook` | a hook run (section 9) | stdin, the limit |
+   | `no_config` | a run in a fresh run folder with no config | the limit |
+   | `lock_paths` | the lock paths (section 11) | |
+   | `locks_left_after` | the lock files a stopped call left, from the call's own state (section 11) | |
+   | `armed` | whether the thread's call scope is armed | |
+   | `program` | the git found once (section 29), or its `VcsError` | |
+
+   Each method keeps today's answer to an argument that is not UTF-8: `counted`, `hook` and `no_config` answer
+   `Failed`.
    - **The stand-in** answers a scripted exit, stdout and stderr per request and records each request.
    - **The contract suite** runs against `ccvcslib-git-run` (real git, zit) and against the stand-in (zut). It covers
      the exit status; stdout and stderr byte for byte; stdin passed through; the environment set and removed
      (section 37); a limit answering `Unavailable`; a deadline or cancel answering `Stopped`; and a git that cannot
      start answering `Failed` (section 29).
-4a. **`GitFiles`.** A question that reads the disk itself, not through git (a `.git` file or folder, a folder's
-   entries, a slot token, a path's kind), does it only through `GitFiles`, never with `std::fs` in
-   `ccvcslib-questions`. Its methods are the file operations those questions use today, one per kind of answer, and
-   each answers the same values and errors the inline call answers now, so no question's outcome changes.
-   - **The stand-in** answers scripted contents, entries and errors per path and records each path asked.
+4a. **`GitFiles`.** A question that touches the disk or the process itself, not through git (a `.git` file or
+   folder, a folder's entries, a slot token, a path's kind, a temporary index, a lock, a message file, the home
+   folder, an absolute path), does it only through `GitFiles`, never with `std::fs`, `std::env` or
+   `std::path::absolute` in `ccvcslib-questions`. Its methods are the operations those questions use today, and
+   each answers the same values and errors the inline call answers now, so no question's outcome changes:
+   - reads: `read_bytes`, `read_dir`, `kind(path, follow)` (`follow` false for a check that does not follow a
+     link), `exists` (follows links);
+   - writes: `write`, `copy`, `rename`, `create_new`, `remove_file`, `create_dir`, `remove_dir_all`, `temp_dir`;
+   - the process: `home` (`HOME`, then `USERPROFILE`), `absolute(path)` (against the process's folder).
+   - **The stand-in** answers scripted contents, entries, results and errors per path and records each call.
    - **The contract suite** runs against `ccvcslib-git-run` (a real temporary folder, zit) and against the stand-in
-     (zut): a file read byte for byte, a missing path, a folder's entries, a path's kind, and a read refused.
+     (zut): one row per method, each with its success and its refusal.
+   - Questions' composite runs and helpers (the temporary index and its run folder, the fill through an own index,
+     the commit message file, and the like) live in `ccvcslib-questions` over `GitRun` and `GitFiles`.
    - Until a question moves onto `GitFiles` in its wave, its inline reads stay and its edge is on rule 1's allowlist.
 5. **Tests by kind.**
    - `ccvcslib-data` and `ccvcslib-text` test their functions (zut).
@@ -1810,7 +1834,9 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
 6. **Publication.** Every crate is published on crates.io with `ccvcslib`'s version, all released under one tag
    (`cargo publish --workspace`, which publishes in dependency order). The layer crates are published so that
    `ccvcslib` can be. Their public items serve `ccvcslib` and promise nothing to anyone else: a caller depends on
-   `ccvcslib` only.
+   `ccvcslib` only. A field of a public value that another layer crate must read stays private to its crate, behind
+   a read-only accessor hidden from the docs (`CallControl::deadline_after` and `cancel_handle`); its builders stay
+   the only way to set it, and a caller cannot build the value by literal.
 7. **Jin.** `jin.toml` declares `[feedback] programs = ["ccvcslib"]` and `interfaces = ["ccvcslib-api",
    "ccvcslib-run-api"]`.
 8. **Where a question lives** (section 1, rule 1) moves with the waves: its logic in `ccvcslib-questions`, its
