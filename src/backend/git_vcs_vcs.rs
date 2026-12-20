@@ -392,7 +392,7 @@ impl Vcs for GitVcs {
 
     /// `git_hooks_folder`: the absolute folder git runs the hooks from, and the `core.hooksPath` value as written.
     fn hooks_folder(&self, dir: &Path) -> Result<HooksFolder, VcsError> {
-        git_hooks_folder(self.policy, dir)
+        git_hooks_folder(&ccvcslib_git_run::RealGitRun, self.policy, dir)
     }
 
     /// `git_message_trailers`: a message's trailers, read in an empty temporary folder with no configuration file.
@@ -651,7 +651,10 @@ impl Vcs for GitVcs {
         author: Option<Person>,
         committer: Option<Person>,
     ) -> Result<HookedCommit, VcsError> {
-        git_commit_with_hooks(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
+        git_commit_with_hooks(
+            &ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles,
+            self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref(),
+        )
     }
 
     /// `git_commit_with_hooks_signed_if_configured`: the bounded `commit.gpgsign` read, then `commit_with_hooks`' runs,
@@ -666,7 +669,10 @@ impl Vcs for GitVcs {
         committer: Option<Person>,
     ) -> Result<SignedHookedCommit, VcsError> {
         let (author, committer) = (author.as_ref(), committer.as_ref());
-        git_commit_with_hooks_signed_if_configured(self.policy, dir, tree, parents, message, author, committer)
+        git_commit_with_hooks_signed_if_configured(
+            &ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles,
+            self.policy, dir, tree, parents, message, author, committer,
+        )
     }
 
     /// `git_index_entries`: one bounded `ls-files -s -z --full-name -- :/`; answers Jin's runners.

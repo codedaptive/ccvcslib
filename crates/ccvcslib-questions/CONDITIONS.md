@@ -145,3 +145,54 @@
 - HookDeclined carries remote messages; successful and atomic reports also keep messages. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
 - Splits remote lines on CR and LF, keeping empty lines and indentation but not git diagnostics or padding. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
 - Masks URL credentials in messages. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+
+## git_hooks_folder
+- Requests the absolute hooks path then core.hooksPath with bounded read settings. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+- Returns the folder from git's answer line. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+- Exit 0 strips only one final LF from the setting. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+- A configured empty value stays present. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+- Exit 1 means unset. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+- Other exits keep git's error and status. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+- Rejects a non-UTF-8 setting. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
+
+## git_commit_with_hooks
+- Refuses a short tree id before any run. `commits/git_commit_with_hooks_tests.rs::git_commit_with_hooks_refuses_before_any_run`
+- Refuses a short parent id before any run. `commits/git_commit_with_hooks_tests.rs::git_commit_with_hooks_refuses_before_any_run`
+- Refuses an invalid author before any run. `commits/git_commit_with_hooks_tests.rs::git_commit_with_hooks_refuses_before_any_run`
+- Refuses an invalid committer before any run. `commits/git_commit_with_hooks_tests.rs::git_commit_with_hooks_refuses_before_any_run`
+- Refuses a NUL in the message before any run. `commits/git_commit_with_hooks_tests.rs::git_commit_with_hooks_refuses_before_any_run`
+- Returns the hook refusal without committing. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files`
+- Commits with the message commit-msg left. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_uses_edited_message_byte_for_byte`
+
+## git_commit_with_hooks_signed_if_configured
+- Refuses a short tree id before reading configuration. `commits/git_commit_with_hooks_signed_if_configured_tests.rs::git_commit_with_hooks_signed_if_configured_refuses_before_any_run`
+- Refuses a short parent id before reading configuration. `commits/git_commit_with_hooks_signed_if_configured_tests.rs::git_commit_with_hooks_signed_if_configured_refuses_before_any_run`
+- Refuses an invalid author before reading configuration. `commits/git_commit_with_hooks_signed_if_configured_tests.rs::git_commit_with_hooks_signed_if_configured_refuses_before_any_run`
+- Refuses an invalid committer before reading configuration. `commits/git_commit_with_hooks_signed_if_configured_tests.rs::git_commit_with_hooks_signed_if_configured_refuses_before_any_run`
+- Refuses a NUL in the message before reading configuration. `commits/git_commit_with_hooks_signed_if_configured_tests.rs::git_commit_with_hooks_signed_if_configured_refuses_before_any_run`
+- Invalid signing configuration fails before hooks. `tests/vcs/git_vcs_signed_commits.rs::commit_with_hooks_bad_boolean`
+- Signs the hooked tree and message when enabled. `tests/vcs/git_vcs_signed_commits.rs::commit_with_hooks_signed`
+- A refusal prevents signing. `tests/vcs/git_vcs_signed_commits.rs::commit_with_hooks_refused`
+- Reports a signer failure after hooks pass. `tests/vcs/git_vcs_signed_commits.rs::commit_with_hooks_signer_fails`
+
+## commit_with_hooks_run
+- Reports the refusing hook and its exit code. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
+- Includes stdout then stderr as lossy text on refusal. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
+- Reports signal termination in the refusal output. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files`
+- Skips commit-msg when pre-commit refuses. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files`
+- Leaves the working index unchanged. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files`
+- Removes the private message file. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files`
+- Preserves edits and trailing newlines from commit-msg. `commits/read_hooked_message_tests.rs::read_hooked_message_contract`
+- Starts hooks with the supplied tree. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_gives_hooks_the_given_tree_and_commits_what_pre_commit_stages`
+- Includes changes staged by pre-commit. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_gives_hooks_the_given_tree_and_commits_what_pre_commit_stages`
+- Excludes unstaged edits. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_gives_hooks_the_given_tree_and_commits_what_pre_commit_stages`
+- Reports unmerged entries instead of creating a commit. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_gives_hooks_the_given_tree_and_commits_what_pre_commit_stages`
+- Does not trigger post-index-change during private index writes. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_does_not_run_post_index_change`
+- Runs hooks in the bare repository directory. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_runs_hooks_in_bare_repository`
+- Sends the hook request with only the index pairs. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
+- Exit 0 permits the next step. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
+- No exit code fails with arguments and signal. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
+- Propagates runner errors. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
+- Reports a message read failure. `commits/read_hooked_message_tests.rs::read_hooked_message_contract`
+- Rejects a non-UTF-8 hooked message. `commits/read_hooked_message_tests.rs::read_hooked_message_contract`
+- Rejects NUL in the hooked message. `commits/read_hooked_message_tests.rs::read_hooked_message_contract`

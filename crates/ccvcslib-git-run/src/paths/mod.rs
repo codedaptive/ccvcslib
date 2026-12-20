@@ -22,4 +22,4 @@ pub use read_dot_git_entry::read_dot_git_entry;
 pub use read_ignore_level::read_ignore_level;
 pub use unhashed_content::unhashed_content;
 pub use walk_ignored_root::walk_ignored_root;
-pub(crate) use run_folder::RunFolder;
+pub use run_folder::RunFolder;
