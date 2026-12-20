@@ -14,6 +14,8 @@ mod git_file_kind_settings;
 mod git_config_origin;
 mod prefetch_missing_blobs;
 #[cfg(test)]
+mod prefetch_missing_blobs_tests;
+#[cfg(test)]
 mod optional_revision_reply_tests;
 #[cfg(test)]
 mod file_bytes_at_revision_reply_tests;

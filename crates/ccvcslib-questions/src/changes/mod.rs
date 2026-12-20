@@ -18,6 +18,12 @@ mod git_uncommitted_paths;
 mod staged_listing;
 mod git_index_entries;
 mod git_tracks_path;
+mod git_check_tree;
+#[cfg(test)]
+pub(crate) mod git_check_tree_tests;
+mod git_set_index_file;
+#[cfg(test)]
+mod git_set_index_file_tests;
 mod git_set_index;
 mod git_write_paths_from;
 #[cfg(test)]
@@ -48,3 +54,5 @@ pub use git_write_paths_from::git_write_paths_from;
 pub(crate) use exit_error_with_stdout::exit_error_with_stdout;
 pub(crate) use git_tracked_diff::git_tracked_diff;
 pub(crate) use staged_listing::staged_listing;
+pub(crate) use git_check_tree::git_check_tree;
+pub(crate) use git_set_index_file::git_set_index_file;
