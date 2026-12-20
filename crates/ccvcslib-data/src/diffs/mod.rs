@@ -1,0 +1,16 @@
+mod added_lines;
+mod change_kind;
+mod changed_path;
+mod changes;
+mod changes_since;
+mod working_copy_changes;
+mod line_range;
+mod uncommitted_path;
+pub use added_lines::AddedLines;
+pub use change_kind::ChangeKind;
+pub use changed_path::ChangedPath;
+pub use changes::Changes;
+pub use changes_since::ChangesSince;
+pub use line_range::LineRange;
+pub use uncommitted_path::UncommittedPath;
+pub use working_copy_changes::WorkingCopyChanges;

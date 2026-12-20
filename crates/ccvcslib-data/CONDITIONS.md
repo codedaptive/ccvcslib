@@ -9,6 +9,12 @@
 - Shares the supplied handle. `call_control_tests.rs::unit_call_control_builders_set_what_they_say`
 - Replaces a previous handle. `call_control_tests.rs::unit_call_control_builders_set_what_they_say`
 
+## CallControl::deadline_after
+- Returns the deadline the builder set; none by default. `call_control_tests.rs::unit_call_control_builders_set_what_they_say`
+
+## CallControl::cancel_handle
+- Returns the handle the builder kept; none by default. `call_control_tests.rs::unit_call_control_builders_set_what_they_say`
+
 ## CancelHandle::new
 - Starts uncancelled. `cancel_handle_tests.rs::unit_cancel_handle_is_seen_by_every_clone_and_thread`
 

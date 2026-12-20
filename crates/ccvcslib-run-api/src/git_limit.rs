@@ -1,4 +1,3 @@
-/// How long a git call may run. Crate-private: the question decides it, never a caller of the crate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GitLimit {
     Bounded,

@@ -12,3 +12,6 @@ kind = "interface"
 
 [dependencies]
 ccvcslib-data = { path = "../ccvcslib-data", version = "1.1.0" }
+
+[features]
+test-support = []

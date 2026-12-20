@@ -1,96 +1,11 @@
-mod git_vcs;
-mod git_vcs_default;
-mod git_vcs_hooks_dir;
-mod git_vcs_release_tags;
-mod git_vcs_vcs;
-mod git_vcs_under;
-mod git_vcs_under_fn;
-mod git_vcs_under_run;
-mod git_vcs_under_vcs;
-mod git_vcs_under_release_tags;
-mod git_vcs_under_hooks_dir;
+mod backend;
 #[cfg(test)]
-#[path = "git_mid_rewrite_tests.rs"]
-mod git_mid_rewrite_integration;
+mod interfaces;
 #[cfg(test)]
-#[path = "git_own_repository_tests.rs"]
-mod git_own_repository_integration;
+mod history;
 #[cfg(test)]
-mod vcs_tests;
-#[cfg(test)]
-mod vcs_hooks_tests;
-#[cfg(test)]
-mod vcs_reads_tests;
-#[cfg(test)]
-mod vcs_remotes_tests;
-#[cfg(test)]
-mod vcs_working_copies_tests;
-#[cfg(test)]
-mod vcs_writes_tests;
-#[cfg(test)]
-mod git_commit_details_tests;
-#[cfg(test)]
-mod git_commits_between_tests;
-#[cfg(test)]
-mod git_first_parent_line_tests;
-#[cfg(test)]
-mod git_is_ancestor_tests;
-#[cfg(test)]
-mod git_merge_base_tests;
-#[cfg(test)]
-mod git_change_identity_tests;
-#[cfg(test)]
-mod git_series_comparison_tests;
-#[cfg(test)]
-mod git_tree_entry_tests;
-#[cfg(test)]
-mod git_bytes_only_reached_by_tests;
-#[cfg(test)]
-mod git_is_valid_ref_name_tests;
-#[cfg(test)]
-mod git_ref_value_tests;
-#[cfg(test)]
-mod git_refs_under_tests;
-#[cfg(test)]
-mod git_remote_push_urls_tests;
-#[cfg(test)]
-mod git_remote_refs_tests;
-#[cfg(test)]
-mod git_make_working_copy_at_tests;
-#[cfg(test)]
-mod git_working_tree_diff_tests;
-#[cfg(test)]
-mod git_record_nested_repository_tests;
-#[cfg(test)]
-mod git_track_paths_with_kinds_tests;
-#[cfg(test)]
-mod git_copy_repository_at_tests;
-#[cfg(test)]
-mod git_changed_between_tests;
-#[cfg(test)]
-mod git_revision_distance_tests;
-#[cfg(test)]
-mod git_vcs_default_tests;
-#[cfg(test)]
-mod git_vcs_under_run_tests;
-#[cfg(test)]
-mod git_file_at_revision_tests;
-#[cfg(test)]
-mod git_file_bytes_at_revision_tests;
-#[cfg(test)]
-mod git_added_lines_tests;
-#[cfg(test)]
-mod git_listing_size_tests;
-#[cfg(test)]
-mod git_files_at_revision_tests;
-#[cfg(test)]
-mod git_stored_contents_tests;
-#[cfg(test)]
-#[path = "wait_bounded_tests.rs"]
-mod wait_bounded_integration;
-#[cfg(all(test, unix))]
-#[path = "ref_writes_unlimited_tests.rs"]
-mod ref_writes_unlimited_integration;
+mod repositories;
+
 pub use ccvcslib_data::AddedLines;
 pub use ccvcslib_data::CallControl;
 pub use ccvcslib_data::CancelHandle;
@@ -162,5 +77,5 @@ pub use ccvcslib_data::WorkTreeState;
 pub use ccvcslib_data::WorkingCopyChanges;
 pub use ccvcslib_data::WorkingCopyFiles;
 pub use ccvcslib_data::WorktreeLink;
-pub use git_vcs::GitVcs;
-pub use git_vcs_under::GitVcsUnder;
+pub use backend::GitVcs;
+pub use backend::GitVcsUnder;

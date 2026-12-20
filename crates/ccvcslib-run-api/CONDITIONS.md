@@ -1,0 +1,155 @@
+## GitRun::reply
+- deadline: Records the version Reply request with control present and returns scripted DeadlinePassed with no locks. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- cancel: Records the version Reply request with control present and returns scripted Cancelled with no locks. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- stall limit: Records the bounded stall Reply request and returns scripted Unavailable. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+
+## GitRun::output
+- stdin and stdout bytes: Records the Output request with NUL, invalid UTF-8 and the final newline in stdin and returns the scripted echo with empty stderr. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- fatal exit and stderr bytes: Records the rev-parse Output request and returns scripted exit 128 with the fatal diagnostic and empty stdout. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- environment set: Records the config Output request with the environment pairs in order and returns the scripted value. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- environment removed: Records the config Output request with GIT_CONFIG_COUNT removed after it was set and returns scripted exit 1 with empty streams. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- start failure: Records the oversized Output request and returns scripted Failed with the git startup diagnostic. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- start failure: Records the oversized argument and returns it in the scripted failure. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- start failure: Records the oversized Output request and returns a scripted failure without exit status or signal. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- start failure: Records the oversized Output request and returns a scripted failure with OS error 7 on Unix. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+
+## git_run_contract
+- Checks each recorded method and request against what was sent and checks the scripted answer returned. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- Checks the real GitRun implementation against the same rows. `real_git_run_tests.rs::real_git_run_meets_contract`
+
+## GitRunFixture::cwd
+- Supplies a working directory where the echo alias can run. `real_git_run_tests.rs::real_git_run_meets_contract`
+
+## GitRunFixture::runner
+- Supplies a runner that records the Output requests as sent and returns their scripted answers in order. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+
+## GitRunFixture::short_bounds
+- Runs the stall row with shortened bounds. `real_git_run_tests.rs::real_git_run_meets_contract`
+
+## GitFiles::read_bytes
+- file bytes: Returns NUL, invalid UTF-8 and the final newline unchanged. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- missing read: Returns NotFound for an absent file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- refused read: Returns PermissionDenied on Unix when the fixture can deny access. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::read_dir
+- folder entries: Returns both child paths regardless of enumeration order. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::kind
+- file: Identifies a regular file without following links. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- folder: Identifies a directory with following enabled. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- missing: Returns NotFound for an absent path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- link: Identifies a Unix symlink without following it. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- link target: Identifies the file behind a followed Unix symlink. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::exists
+- missing exists: Returns false for an absent path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- file exists: Returns true for a regular file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::home
+- home: Some returns the supplied home path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- home: None returns no path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## git_files_contract
+- Checks the scripted GitFiles implementation against the shared rows. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- Checks the real GitFiles implementation against the same rows. `real_git_files_tests.rs::real_git_files_meets_contract`
+
+## GitFilesFixture::root
+- Locates the directory containing the file and folder rows. `real_git_files_tests.rs::real_git_files_meets_contract`
+
+## GitFilesFixture::files
+- Provides the file, folder and link entries used by the suite. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFilesFixture::can_refuse
+- Enables the refused read row on Unix. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFilesFixture::with_home
+- Supplies a home path for the set row. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- Supplies no path for the unset row. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitRun::counted
+- Returns the scripted stdout byte count. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRun::signing
+- Returns the signing reply in sequence. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRun::hook
+- Returns the scripted hook exit status. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRun::no_config
+- Returns the configuration-free reply in sequence. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRun::lock_paths
+- Returns the scripted index lock path. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## ScriptedGitRun::new
+- Queues answers in order across different methods. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## ScriptedGitRun::asked
+- Records all seven methods in call order. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+- Preserves command arguments. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+- Preserves the lock request directory. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## ScriptedGitRun::signing
+- Names signing in the panic for a lock-path answer. `scripted_git_run_tests.rs::wrong_answer_kind_names_the_method`
+
+## ScriptedGitRun::hook
+- Names hook in the panic for an exhausted script. `scripted_git_run_tests.rs::missing_answer_names_the_method`
+
+## ScriptedGitFiles::new
+- Makes the supplied path entries available. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- Uses the optional home path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## ScriptedGitFiles::asked
+- Records repeated and missing paths in request order. `scripted_git_files_tests.rs::asked_records_only_requested_paths_in_order`
+- Omits implicit link target lookups. `scripted_git_files_tests.rs::asked_records_only_requested_paths_in_order`
+
+## ScriptedGitFiles::kind
+- A refused file still has file kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
+- A link to a refused file resolves to file kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
+- An unfollowed broken link has link kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
+- Following a broken link returns NotFound. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
+- A missing path returns NotFound without following links. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
+
+## scripted_output
+- Preserves exit codes 0, 1, 42, 128 and 255. `scripted_output_tests.rs::scripted_output_preserves_code_and_both_streams`
+- Preserves binary stdout. `scripted_output_tests.rs::scripted_output_preserves_code_and_both_streams`
+- Preserves stderr including its newline. `scripted_output_tests.rs::scripted_output_preserves_code_and_both_streams`
+
+## reply_bytes
+- Returns successful output byte for byte. `reply_bytes_tests.rs::a_success_is_its_bytes_untouched`
+- Preserves Unavailable. `reply_bytes_tests.rs::failures_use_error_mapping`
+- Maps a not-a-repository exit 128 to NotAWorkingCopy. `reply_bytes_tests.rs::failures_use_error_mapping`
+- Returns trimmed stderr with status 2 for an ordinary failure. `reply_bytes_tests.rs::failures_use_error_mapping`
+
+## reply_text
+- Replaces invalid UTF-8. `reply_text_tests.rs::unit_a_success_is_lossy_utf8_without_trimming`
+- Keeps surrounding whitespace. `reply_text_tests.rs::unit_a_success_is_lossy_utf8_without_trimming`
+- Preserves Unavailable. `reply_text_tests.rs::unit_a_failures_use_error_mapping`
+- Maps a not-a-repository exit 128 to NotAWorkingCopy. `reply_text_tests.rs::unit_a_failures_use_error_mapping`
+- Returns trimmed stderr with status 2 for an ordinary failure. `reply_text_tests.rs::unit_a_failures_use_error_mapping`
+
+## reply_line
+- Preserves Unavailable. `reply_line_tests.rs::a_failed_reply_keeps_its_error`
+- Maps a not-a-repository exit 128 to NotAWorkingCopy. `reply_line_tests.rs::a_failed_reply_keeps_its_error`
+- Trims surrounding whitespace. `reply_line_tests.rs::a_one_line_answer_is_trimmed`
+- Rejects empty and whitespace-only answers. `reply_line_tests.rs::a_blank_answer_is_an_empty_answer_failure`
+
+## reply_error
+- Recognizes the not-a-repository diagnostic at status 128 regardless of case. `reply_error_tests.rs::unit_a_status_128_not_a_repository_is_case_insensitive`
+- The same diagnostic at status 1 or without a status remains a failure. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
+- Other status 128 diagnostics retain their status and trimmed message. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
+- A signal termination retains the signal and arguments without an exit code. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
+- Keeps a failure without inventing an exit code. `reply_error_tests.rs::a_failed_reply_preserves_the_failure_without_an_exit_code`
+- Preserves Unavailable. `reply_error_tests.rs::unit_a_unavailable_and_not_a_working_copy_are_preserved`
+- Preserves NotAWorkingCopy. `reply_error_tests.rs::unit_a_unavailable_and_not_a_working_copy_are_preserved`
+- Maps an empty successful reply to an empty answer failure. `reply_error_tests.rs::unit_a_success_used_as_error_means_empty_answer`
+
+## reply_utf8_line
+- Rejects invalid UTF-8. `reply_utf8_line_tests.rs::an_answer_that_is_not_utf8_is_a_failure`
+- Strips only the last of consecutive line feeds. `reply_utf8_line_tests.rs::only_one_trailing_line_feed_is_stripped`
+- Accepts a line without a line feed. `reply_utf8_line_tests.rs::only_one_trailing_line_feed_is_stripped`
+- Keeps spaces even when they are the entire answer. `reply_utf8_line_tests.rs::only_one_trailing_line_feed_is_stripped`
+- Rejects a lone line feed. `reply_utf8_line_tests.rs::only_one_trailing_line_feed_is_stripped`
+- Maps the repository diagnostic at status 128 to NotAWorkingCopy. `reply_utf8_line_tests.rs::outside_a_repository_is_not_a_working_copy`
+- Returns trimmed stderr with exit status 1. `reply_utf8_line_tests.rs::another_exit_is_failed_with_stderr_trimmed`
+- Preserves Unavailable. `reply_utf8_line_tests.rs::an_unavailable_git_stays_unavailable`
