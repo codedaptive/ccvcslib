@@ -20,6 +20,8 @@ mod git_move_refusal_paths;
 mod git_make_empty_working_copy;
 mod git_remove_working_copy;
 #[cfg(test)]
+mod git_record_nested_repository_tests;
+#[cfg(test)]
 mod git_move_working_copy_tests;
 #[cfg(test)]
 mod git_move_refusal_paths_tests;

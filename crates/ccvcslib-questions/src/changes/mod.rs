@@ -31,6 +31,10 @@ mod git_write_paths_from;
 #[cfg(test)]
 mod git_uncommitted_paths_tests;
 #[cfg(test)]
+mod git_stage_all_tests;
+#[cfg(test)]
+mod git_track_paths_with_kinds_tests;
+#[cfg(test)]
 mod exit_error_with_stdout_tests;
 #[cfg(test)]
 mod git_added_lines_tests;
