@@ -54,7 +54,7 @@ impl GitFilesFixture for Directory {
             return;
         }
         let mut child = Command::new(std::env::current_exe().expect("test binary"));
-        child.args(["--exact", "real_git_files_tests::real_git_files_meets_contract", "--test-threads=1"]);
+        child.args(["--exact", "real_git_files::git_files_tests::real_git_files_meets_contract", "--test-threads=1"]);
         child.env(CHILD, row).env_remove("USERPROFILE").env_remove("HOME");
         if let Some(path) = home {
             child.env("HOME", path);

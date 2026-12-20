@@ -15,16 +15,16 @@
 
 ## git_run_contract
 - Checks each recorded method and request against what was sent and checks the scripted answer returned. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
-- Checks the real GitRun implementation against the same rows. `real_git_run_tests.rs::real_git_run_meets_contract`
+- Checks the real GitRun implementation against the same rows. `git_run_tests.rs::real_git_run_meets_contract`
 
 ## GitRunFixture::cwd
-- Supplies a working directory where the echo alias can run. `real_git_run_tests.rs::real_git_run_meets_contract`
+- Supplies a working directory where the echo alias can run. `git_run_tests.rs::real_git_run_meets_contract`
 
 ## GitRunFixture::runner
 - Supplies a runner that records the Output requests as sent and returns their scripted answers in order. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
 
 ## GitRunFixture::short_bounds
-- Runs the stall row with shortened bounds. `real_git_run_tests.rs::real_git_run_meets_contract`
+- Runs the stall row with shortened bounds. `git_run_tests.rs::real_git_run_meets_contract`
 
 ## GitFiles::read_bytes
 - file bytes: Returns NUL, invalid UTF-8 and the final newline unchanged. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
@@ -51,10 +51,10 @@
 
 ## git_files_contract
 - Checks the scripted GitFiles implementation against the shared rows. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
-- Checks the real GitFiles implementation against the same rows. `real_git_files_tests.rs::real_git_files_meets_contract`
+- Checks the real GitFiles implementation against the same rows. `git_files_tests.rs::real_git_files_meets_contract`
 
 ## GitFilesFixture::root
-- Locates the directory containing the file and folder rows. `real_git_files_tests.rs::real_git_files_meets_contract`
+- Locates the directory containing the file and folder rows. `git_files_tests.rs::real_git_files_meets_contract`
 
 ## GitFilesFixture::files
 - Provides the file, folder and link entries used by the suite. `git_files_contract_tests.rs::scripted_git_files_meets_contract`

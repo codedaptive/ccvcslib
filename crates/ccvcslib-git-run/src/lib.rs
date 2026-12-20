@@ -21,10 +21,6 @@ mod real_git_run;
 mod run_under;
 #[cfg(test)]
 mod run_under_tests;
-#[cfg(test)]
-mod real_git_run_tests;
-#[cfg(test)]
-mod real_git_files_tests;
 pub use real_git_files::RealGitFiles;
 pub use real_git_run::RealGitRun;
 pub use run_under::run_under;
