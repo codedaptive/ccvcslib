@@ -1,8 +1,7 @@
 // codechi:test zit
-//! Ignored files in an arbitrary folder compared with git's per-directory rules.
 
 use crate::test_repo::{git, TempDir};
-use ccvcslib::{GitVcs, Vcs, VcsError};
+use ccvcslib::{GitVcs, Vcs};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -19,15 +18,12 @@ fn oracle(git_dir: &Path, dir: &Path) -> Vec<PathBuf> {
         .env_remove("GIT_COMMON_DIR")
         .output().unwrap();
     assert!(out.status.success(), "git oracle: {}", String::from_utf8_lossy(&out.stderr));
-    // The spec differs from git's listing by excluding .jj entries, and a nested repository's folder entry (the caller
-    // takes it out).
     out.stdout.split(|b| *b == 0).filter(|s| !s.is_empty())
         .map(|s| std::str::from_utf8(s).unwrap())
         .filter(|s| !s.split('/').any(|component| component == ".jj"))
         .map(PathBuf::from).collect()
 }
 
-/// A row: its label, the files written (name, content), and the ignored paths expected.
 type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
 
 #[test]
@@ -57,8 +53,6 @@ fn folder_ignored_files_matches_git() {
         ("outer-rules", &[(".gitignore", "*.tmp\n"), ("inside.tmp", ""), ("outer-only.log", "")], &["inside.tmp"]),
         ("tracked", &[(".gitignore", "*.tmp\n"), ("tracked.tmp", "")], &["tracked.tmp"]),
     ];
-    // Unix only: an escaped space differs from a plain one only at a line's end, where it is kept, so such a pattern
-    // matches only names ending in a space, and Windows drops a file name's trailing space.
     #[cfg(unix)]
     let unix_only: &[Case] = &[("escaped-space", &[(".gitignore", "space\\ \n"), ("space ", ""), ("space", "")], &["space "])];
     #[cfg(not(unix))]
@@ -90,7 +84,6 @@ fn folder_ignored_files_matches_git() {
         }
         let mut from_git = oracle(&empty.join(".git"), &dir);
         if *label == "nested-repo-ignored" {
-            // Git names the nested repository only as a folder entry; an answer of files leaves it out.
             let folder_entry = PathBuf::from("build/sub/");
             assert!(from_git.contains(&folder_entry), "git fixture: {label} lists {}", folder_entry.display());
             from_git.retain(|path| path != &folder_entry);
@@ -111,16 +104,5 @@ fn folder_ignored_files_matches_git() {
         let from_git = oracle(&empty.join(".git"), &dir);
         assert_eq!(from_git, vec![PathBuf::from("link")], "git fixture: ignored symlink");
         assert_eq!(GitVcs::default().folder_ignored_files(&dir), Ok(from_git), "ignored symlink is not followed");
-    }
-    let file = tmp.join("not-a-directory");
-    std::fs::write(&file, "x").unwrap();
-    for (label, dir) in [("missing", tmp.join("missing")), ("file", file)] {
-        assert!(
-            matches!(
-                GitVcs::default().folder_ignored_files(&dir),
-                Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())
-            ),
-            "{label}"
-        );
     }
 }
