@@ -20,7 +20,7 @@ pub fn git_replay_onto(
 ) -> Result<ReplayOutcome, VcsError> {
     [base, onto, attributes_from].into_iter().try_for_each(check_full_revision_id)?;
     check_full_ref_name(tip_ref)?;
-    let ref_action = match git_replay_usage(policy, dir)? {
+    let ref_action = match git_replay_usage(&ccvcslib_git_run::RealGitRun, policy, dir)? {
         ReplayUsage::Missing => return Err(VcsError::Failed("this git has no replay command".into())),
         ReplayUsage::Present { ref_action } => ref_action,
     };

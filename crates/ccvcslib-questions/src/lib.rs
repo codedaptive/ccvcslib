@@ -40,6 +40,7 @@ pub(crate) use changes::git_tracked_diff;
 pub(crate) use changes::staged_listing;
 pub(crate) use commits::commit_tree_as_configured;
 pub(crate) use commits::commit_tree_id;
+pub(crate) use commits::fixed_diff_request;
 pub(crate) use commits::git_commit_gpgsign;
 pub(crate) use ignore::rule_files_reply;
 pub(crate) use reads::file_bytes_at_revision_reply;

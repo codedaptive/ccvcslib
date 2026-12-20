@@ -1,5 +1,9 @@
 mod git_mid_rewrite;
 mod git_can_replay;
+#[cfg(test)]
+mod git_can_replay_tests;
+#[cfg(test)]
+mod git_replay_usage_tests;
 mod git_replay_onto;
 mod git_replay_usage;
 mod read_replay;

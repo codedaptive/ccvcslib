@@ -1,3 +1,29 @@
+mod fixed_diff_request;
+pub(crate) use fixed_diff_request::fixed_diff_request;
+#[cfg(test)]
+mod fixed_diff_request_tests;
+#[cfg(test)]
+mod git_change_identity_tests;
+#[cfg(test)]
+mod git_commit_details_tests;
+#[cfg(test)]
+mod git_commit_signature_tests;
+#[cfg(test)]
+mod git_commits_between_tests;
+#[cfg(test)]
+mod git_common_ancestor_tests;
+#[cfg(test)]
+mod git_first_parent_line_tests;
+#[cfg(test)]
+mod git_is_ancestor_tests;
+#[cfg(test)]
+mod git_merge_base_tests;
+#[cfg(test)]
+mod git_message_trailers_tests;
+#[cfg(test)]
+mod git_revision_distance_tests;
+#[cfg(test)]
+mod git_series_comparison_tests;
 mod git_common_ancestor;
 mod git_revision_distance;
 mod git_commit_index;

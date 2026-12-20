@@ -1,0 +1,37 @@
+// codechi:test zut
+use crate::git_series_comparison;
+use ccvcslib_data::{GitEnvPolicy::Lifecycle, Revision, SeriesRange, VcsError};
+use ccvcslib_run_api::{GitAsked, GitLimit, GitReply, GitScripted, ScriptedGitRun};
+use std::path::Path;
+
+#[test]
+fn git_series_comparison_requests_and_answers() {
+    let range = |base: &str, tip: &str| SeriesRange { base: Revision(base.into()), tip: Revision(tip.into()) };
+    let ids = ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+               "cccccccccccccccccccccccccccccccccccccccc", "dddddddddddddddddddddddddddddddddddddddd"];
+    let ask = |run: &ScriptedGitRun, [a, b, c, d]: [&str; 4]| {
+        git_series_comparison(run, Lifecycle, Path::new("repo"), range(a, b), range(c, d))
+    };
+    for i in 0..4 {
+        let mut invalid = ids;
+        invalid[i] = "abcd";
+        let run = ScriptedGitRun::new(vec![]);
+        assert_eq!(ask(&run, invalid), Err(VcsError::Failed("not a revision id".into())));
+        assert!(run.asked().is_empty());
+    }
+    for (reply, expected) in [
+        (GitReply::Ok(b"1: \xff\n".to_vec()), Ok("1: \u{fffd}\n".into())),
+        (GitReply::Exit { status: Some(128), args: vec![], stderr: "bad".into(), signal: None }, Err(Some(128))),
+    ] {
+        let run = ScriptedGitRun::new(vec![GitScripted::Reply(Ok(reply))]);
+        assert_eq!(ask(&run, ids).map_err(|e| match e { VcsError::Failed(f) => f.exit_status, _ => panic!() }), expected);
+        let [GitAsked::Reply(req)] = &run.asked()[..] else { panic!() };
+        assert_eq!(req.args[12..], ["range-diff", "--no-color", "--end-of-options",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "cccccccccccccccccccccccccccccccccccccccc..dddddddddddddddddddddddddddddddddddddddd"]);
+        assert_eq!(req.env.len(), 7);
+        assert!(!req.env.iter().any(|(k, _)| k == "GIT_ATTR_SOURCE"));
+        assert_eq!(req.limit, GitLimit::Bounded);
+        assert_eq!(req.stdin, None);
+    }
+}

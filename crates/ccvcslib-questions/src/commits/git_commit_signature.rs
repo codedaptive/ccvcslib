@@ -1,8 +1,5 @@
-//! `git_commit_signature`: the verdict git gives a commit's signature, with its signer and key.
-//!
-//! No sibling unit tests: it runs git, which a unit test may not; its reads (`parse_commit_signature`,
-//! `has_signature_header`) have their own; it is proved by tests/vcs/git_vcs_commit_signature.rs.
-
+use ccvcslib_run_api::GitRun;
+use crate::git_request;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::commit_object;
 use ccvcslib_text::exit_signal;
@@ -11,8 +8,6 @@ use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_run_api::GitReply;
-use ccvcslib_git_run::git_run_output;
-use ccvcslib_git_run::git_run_with_input;
 use ccvcslib_text::has_signature_header;
 use ccvcslib_text::masked_args;
 use ccvcslib_text::parse_commit_signature;
@@ -29,8 +24,8 @@ use std::path::Path;
 /// commit and for a signed one it cannot check, so on `N` the batch's object decides through `has_signature_header`:
 /// a `gpgsig` or `gpgsig-sha256` header makes it CannotCheck with the log's stderr, none makes it Unsigned.
 /// `--no-show-signature` keeps a `log.showSignature` setting from printing verification text into stdout; the
-/// trailing `--` keeps a file named like the id from making the id ambiguous. The log runs through `git_run_output`
-/// rather than `git_run_with_input`, which drops stderr on exit 0, where git writes what CannotCheck carries; a
+/// trailing `--` keeps a file named like the id from making the id ambiguous. The log runs through `GitRun::output`
+/// rather than `GitRun::reply`, which drops stderr on exit 0, where git writes what CannotCheck carries; a
 /// non-zero exit is read by `reply_error`, so a log git cannot answer is Failed with git's message, exit status, args
 /// and signal, or NotAWorkingCopy when git says "not a git repository".
 /// `commit` must be a full id (`is_full_revision_id`), else Failed("not a revision id") before git runs. Both runs
@@ -38,6 +33,7 @@ use std::path::Path;
 /// the commit is the stored one, never a replace ref's or a graft's, and `GIT_READ_ENV`, so on git 2.44 and later a
 /// partial clone fetches nothing (rule 6).
 pub fn git_commit_signature(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     commit: &Revision,
@@ -46,7 +42,7 @@ pub fn git_commit_signature(
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
     let input = format!("{}\n", commit.0);
     let batch_args = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch"]].concat();
-    let reply = git_run_with_input(dir, &batch_args, policy, &env, Some(input.as_bytes()), GitLimit::Bounded);
+    let reply = run.reply(&git_request(dir, &batch_args, policy, &env, Some(input.as_bytes()), GitLimit::Bounded))?;
     let batch = reply_bytes(reply)?;
     let object = commit_object(&batch, commit)?;
     let log = [
@@ -60,7 +56,7 @@ pub fn git_commit_signature(
         "--",
     ];
     let args = [GIT_READ_CONFIG.as_slice(), &log].concat();
-    let output = git_run_output(dir, &args, policy, &env, None, GitLimit::Bounded)?;
+    let output = run.output(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     if !output.status.success() {
         let (status, signal) = (output.status.code(), exit_signal(&output.status));

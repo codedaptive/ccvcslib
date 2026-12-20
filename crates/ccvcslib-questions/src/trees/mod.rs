@@ -1,4 +1,6 @@
 mod git_tree_entry;
+#[cfg(test)]
+mod git_tree_entry_tests;
 mod git_write_blob;
 mod git_merge_trees;
 mod read_merge_tree;
