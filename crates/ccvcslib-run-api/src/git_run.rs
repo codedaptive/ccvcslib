@@ -11,4 +11,7 @@ pub trait GitRun {
     fn hook(&self, request: &GitRequest) -> Result<Output, VcsError>;
     fn no_config(&self, request: &GitRequest) -> Result<GitReply, VcsError>;
     fn lock_paths(&self, request: &GitLockPathsRequest) -> Result<Vec<PathBuf>, VcsError>;
+    fn armed(&self) -> bool;
+    fn locks_left_after<T>(&self, locks: &[PathBuf], run: impl FnOnce() -> T) -> (T, Vec<PathBuf>);
+    fn program(&self) -> Result<PathBuf, VcsError>;
 }

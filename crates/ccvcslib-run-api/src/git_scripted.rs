@@ -9,4 +9,7 @@ pub enum GitScripted {
     Output(Result<Output, VcsError>),
     Counted(Result<(ExitStatus, u64, Vec<u8>), VcsError>),
     LockPaths(Result<Vec<PathBuf>, VcsError>),
+    Armed(bool),
+    LocksLeft(Vec<PathBuf>),
+    Program(Result<PathBuf, VcsError>),
 }

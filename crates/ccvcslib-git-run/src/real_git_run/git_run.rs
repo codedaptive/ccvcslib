@@ -1,5 +1,5 @@
 use super::RealGitRun;
-use crate::git_hook_run;
+use crate::{git_hook_run, git_program, locks_noted_after, CallScope};
 use crate::{
     git_run_counted, git_run_lock_paths_full, git_run_no_config, git_run_output, git_run_signing,
     git_run_with_input, run_under,
@@ -27,6 +27,18 @@ fn text_args(request: &GitRequest) -> Result<Vec<&str>, VcsError> {
 }
 
 impl GitRun for RealGitRun {
+    fn armed(&self) -> bool {
+        CallScope::armed()
+    }
+
+    fn locks_left_after<T>(&self, locks: &[PathBuf], run: impl FnOnce() -> T) -> (T, Vec<PathBuf>) {
+        locks_noted_after(locks, run)
+    }
+
+    fn program(&self) -> Result<PathBuf, VcsError> {
+        git_program().ok_or(VcsError::Unavailable)
+    }
+
     fn reply(&self, request: &GitRequest) -> Result<GitReply, VcsError> {
         controlled(&request.control, || {
             Ok(git_run_with_input(

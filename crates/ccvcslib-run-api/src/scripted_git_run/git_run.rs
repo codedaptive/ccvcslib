@@ -53,4 +53,25 @@ impl GitRun for ScriptedGitRun {
             _ => panic!("lock_paths: missing or wrong scripted answer"),
         }
     }
+
+    fn armed(&self) -> bool {
+        match self.next(GitAsked::Armed) {
+            Some(GitScripted::Armed(answer)) => answer,
+            _ => panic!("armed: missing or wrong scripted answer"),
+        }
+    }
+
+    fn locks_left_after<T>(&self, locks: &[PathBuf], run: impl FnOnce() -> T) -> (T, Vec<PathBuf>) {
+        match self.next(GitAsked::LocksLeftAfter(locks.to_vec())) {
+            Some(GitScripted::LocksLeft(paths)) => (run(), paths),
+            _ => panic!("locks_left_after: missing or wrong scripted answer"),
+        }
+    }
+
+    fn program(&self) -> Result<PathBuf, VcsError> {
+        match self.next(GitAsked::Program) {
+            Some(GitScripted::Program(answer)) => answer,
+            _ => panic!("program: missing or wrong scripted answer"),
+        }
+    }
 }
