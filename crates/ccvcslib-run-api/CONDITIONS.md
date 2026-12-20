@@ -85,7 +85,8 @@
 - Queues answers in order across different methods. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
 
 ## ScriptedGitRun::asked
-- Records all seven methods in call order. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+- Records all ten methods and the nested reply in call order. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+- Consumes the lock answer before a nested reply and records the watched paths. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
 - Preserves command arguments. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
 - Preserves the lock request directory. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
 
@@ -100,8 +101,19 @@
 - Uses the optional home path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## ScriptedGitFiles::asked
-- Records repeated and missing paths in request order. `scripted_git_files_tests.rs::asked_records_only_requested_paths_in_order`
+- Records typed calls, repeated and missing paths, and home in request order. `scripted_git_files_tests.rs::asked_records_only_requested_paths_in_order`
 - Omits implicit link target lookups. `scripted_git_files_tests.rs::asked_records_only_requested_paths_in_order`
+- Records writes, refused writes and removes, and folder renames with their reads in call order. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
+
+## ScriptedGitFiles::write
+- Lists a new file once in its parent directory. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
+- Returns the refused path's error kind. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
+
+## ScriptedGitFiles::remove_file
+- Returns the refused path's error kind. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
+
+## ScriptedGitFiles::rename
+- Moves a folder's descendants to the new path. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
 
 ## ScriptedGitFiles::kind
 - A refused file still has file kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`

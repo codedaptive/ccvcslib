@@ -1,5 +1,5 @@
 // codechi:test zut
-use crate::{GitFiles, PathKind, ScriptedGitFiles, ScriptedPath};
+use crate::{GitFiles, GitFilesAsked, PathKind, ScriptedGitFiles, ScriptedPath};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,53 @@ fn asked_records_only_requested_paths_in_order() {
     files.kind(Path::new("alias"), true).unwrap();
     assert!(files.exists(Path::new("a")));
     assert!(!files.exists(Path::new("missing")));
-    assert_eq!(files.asked(), ["a", "dir", "alias", "a", "missing"].map(PathBuf::from));
+    assert_eq!(files.home(), None);
+    use GitFilesAsked::*;
+    assert_eq!(files.asked(), vec![
+        ReadBytes("a".into()), ReadDir("dir".into()), Kind("alias".into(), true),
+        Exists("a".into()), Exists("missing".into()), Home,
+    ]);
+}
+
+#[test]
+fn scripted_tree_updates_and_records_operations() {
+    use GitFilesAsked::*;
+    for row in ["write listed", "refused", "rename folder"] {
+        let root = PathBuf::from("root");
+        let folder = root.join("folder");
+        let child = folder.join("child");
+        let refused = root.join("refused");
+        let files = ScriptedGitFiles::new(vec![
+            (root.clone(), ScriptedPath::Folder(vec![folder.clone(), refused.clone()])),
+            (folder.clone(), ScriptedPath::Folder(vec![child.clone()])),
+            (child.clone(), ScriptedPath::File(b"old".to_vec())),
+            (refused.clone(), ScriptedPath::Refused(ErrorKind::PermissionDenied)),
+        ], None);
+        match row {
+            "write listed" => {
+                let new = folder.join("new");
+                files.write(&new, b"value").unwrap();
+                let mut entries = files.read_dir(&folder).unwrap();
+                entries.sort();
+                assert_eq!(entries, vec![child, new.clone()], "{row}");
+                assert_eq!(files.asked(), vec![Write(new, b"value".to_vec()), ReadDir(folder)], "{row}");
+            }
+            "refused" => {
+                assert_eq!(files.write(&refused, b"x").unwrap_err().kind(), ErrorKind::PermissionDenied, "{row}");
+                assert_eq!(files.remove_file(&refused).unwrap_err().kind(), ErrorKind::PermissionDenied, "{row}");
+                assert_eq!(files.asked(), vec![Write(refused.clone(), b"x".to_vec()), RemoveFile(refused)], "{row}");
+            }
+            "rename folder" => {
+                let moved = root.join("moved");
+                let moved_child = moved.join("child");
+                files.rename(&folder, &moved).unwrap();
+                assert_eq!(files.read_bytes(&moved_child).unwrap(), b"old", "{row}");
+                assert!(!files.exists(&child), "{row}");
+                assert_eq!(files.asked(), vec![Rename(folder, moved), ReadBytes(moved_child), Exists(child)], "{row}");
+            }
+            _ => unreachable!(),
+        }
+    }
 }
 
 #[test]

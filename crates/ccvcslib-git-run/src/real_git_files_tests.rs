@@ -30,6 +30,14 @@ impl GitFilesFixture for Directory {
         RealGitFiles
     }
 
+    fn temp_dir(&self) -> PathBuf {
+        std::env::temp_dir()
+    }
+
+    fn cwd(&self) -> PathBuf {
+        std::env::current_dir().unwrap()
+    }
+
     #[cfg(unix)]
     fn can_refuse(&self) -> bool {
         use std::os::unix::fs::MetadataExt;

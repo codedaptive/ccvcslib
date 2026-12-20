@@ -25,6 +25,10 @@ fn asked_records_each_method_and_request_in_answer_order() {
         GitScripted::Output(Ok(scripted_output(5, &[], &[]))),
         GitScripted::Reply(Ok(GitReply::Ok(vec![6]))),
         GitScripted::LockPaths(Ok(vec!["index.lock".into()])),
+        GitScripted::Armed(true),
+        GitScripted::LocksLeft(vec!["index.lock".into()]),
+        GitScripted::Reply(Ok(GitReply::Ok(vec![8]))),
+        GitScripted::Program(Ok(Path::new("git").to_path_buf())),
     ]);
     assert_eq!(run.reply(&request("status")).unwrap(), GitReply::Ok(vec![1]));
     assert_eq!(run.output(&request("diff")).unwrap().status.code(), Some(2));
@@ -43,15 +47,22 @@ fn asked_records_each_method_and_request_in_answer_order() {
         control: None,
     };
     assert_eq!(run.lock_paths(&locks).unwrap(), [Path::new("index.lock")]);
+    assert!(run.armed());
+    let watched = vec![Path::new("index.lock").to_path_buf()];
+    let result = run.locks_left_after(&watched, || run.reply(&request("nested")));
+    assert_eq!(result, (Ok(GitReply::Ok(vec![8])), watched.clone()));
+    assert_eq!(run.program().unwrap(), Path::new("git"));
     use GitAsked::*;
     let calls = run.asked();
-    let [Reply(a), Output(b), Counted(c), Signing(d), Hook(e), NoConfig(f), LockPaths(g)] = calls.as_slice() else {
+    let [Reply(a), Output(b), Counted(c), Signing(d), Hook(e), NoConfig(f), LockPaths(g), Armed, LocksLeftAfter(h), Reply(i), Program] = calls.as_slice() else {
         panic!("unexpected calls: {calls:?}");
     };
     for (call, arg) in [(a, "status"), (b, "diff"), (c, "ls-files"), (d, "commit-tree"), (e, "hook"), (f, "config")] {
         assert_eq!(call.args, [arg]);
     }
     assert_eq!(g.dir, Path::new("repo"));
+    assert_eq!(*h, watched);
+    assert_eq!(i.args, ["nested"]);
 }
 
 #[test]

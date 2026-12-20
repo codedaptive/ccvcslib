@@ -1,13 +1,13 @@
 // codechi:test zit
-use crate::{stop_test_repo, RealGitRun, ShortenedGitBoundsReset, TempDir, SHORTENED_GIT_BOUNDS};
-use ccvcslib_data::{CallControl, GitEnvPolicy};
+use crate::{stop_test_repo, CallScope, RealGitRun, ShortenedGitBoundsReset, TempDir, SHORTENED_GIT_BOUNDS};
+use ccvcslib_data::{CallControl, CancelHandle, GitEnvPolicy};
 #[cfg(unix)]
 use ccvcslib_data::VcsError;
 use ccvcslib_run_api::{
     git_run_contract, GitAsked, GitLimit, GitLockPathsRequest, GitReply, GitRequest, GitRun, GitRunFixture, GitScripted,
 };
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 struct Repository(TempDir);
@@ -31,6 +31,18 @@ impl GitRunFixture for Repository {
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.set(Some((Duration::from_millis(200), Duration::from_secs(2))));
         check();
+    }
+
+    fn under(&self, control: &CallControl, check: impl FnOnce()) -> Option<Vec<PathBuf>> {
+        let scope = CallScope::enter(control);
+        check();
+        Some(scope.locks_left())
+    }
+
+    fn leave_lock(&self, lock: &Path, stop: &CancelHandle) {
+        std::fs::write(lock, []).unwrap();
+        stop.cancel();
+        CallScope::check();
     }
 }
 
