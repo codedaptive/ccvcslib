@@ -179,6 +179,7 @@
 - Reports a signer failure after hooks pass. `tests/vcs/git_vcs_signed_commits.rs::commit_with_hooks_signer_fails`
 
 ## commit_with_hooks_run
+- Creates separate temporary folders for the index and message, writes the supplied message and removes both folders on return. `commits/commit_with_hooks_run_tests.rs::hooks_use_private_index_and_message_folders`
 - Reports the refusing hook and its exit code. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
 - Includes stdout then stderr as lossy text on refusal. `commits/commit_hook_refusal_tests.rs::commit_hook_refusal_contract`
 - Reports signal termination in the refusal output. `tests/vcs/git_vcs_commit_writes.rs::commit_with_hooks_outcomes_preserve_working_copy_and_remove_temporary_files`
@@ -212,6 +213,7 @@
 - Valid IDs: requests no-renames name-status, parses deletion and addition, and maps a repository error. `changes/git_changed_between_tests.rs::changed_between_requests_and_answers`
 
 ## git_changes
+- Revision: copies the index named by git, uses the copy for both diff passes and removes its folder. `changes/git_changes_tests.rs::changes_uses_one_private_index_for_both_passes`
 - Invalid revision ID: refuses before any request. `changes/git_changes_tests.rs::changes_resolves_parent_before_status_and_optional_patch`
 - LastRevision: absent parent answers None; lookup or status failure propagates; empty status skips the patch; patch failure preserves paths; successful patch preserves text. `changes/git_changes_tests.rs::changes_resolves_parent_before_status_and_optional_patch`
 

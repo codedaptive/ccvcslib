@@ -35,20 +35,21 @@ pub fn git_move_refs(
         GitReply::Ok(_) => Ok(MoveRefsOutcome::Moved),
         unknown @ (GitReply::Failed(_) | GitReply::Exit { signal: Some(_), .. }) => Err(reply_error(unknown)),
         refused => match reply_error(refused) {
-            refusal @ VcsError::Failed(_) => stale_or_refusal(policy, dir, moves, refusal),
+            refusal @ VcsError::Failed(_) => stale_or_refusal(run, policy, dir, moves, refusal),
             error => Err(error),
         },
     }
 }
 
 fn stale_or_refusal(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     moves: &[RefMove],
     refusal: VcsError,
 ) -> Result<MoveRefsOutcome, VcsError> {
     for movement in moves {
-        let current = git_ref_value(&ccvcslib_git_run::RealGitRun, policy, dir, &movement.name, &[])?;
+        let current = git_ref_value(run, policy, dir, &movement.name, &[])?;
         if !is_at_expected(&movement.expected, current.as_ref()) {
             return Ok(MoveRefsOutcome::Stale { name: movement.name.clone() });
         }

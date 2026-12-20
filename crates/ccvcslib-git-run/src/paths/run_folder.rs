@@ -4,4 +4,4 @@ mod drop;
 mod make;
 mod path;
 
-pub struct RunFolder(PathBuf);
+pub(crate) struct RunFolder(PathBuf);

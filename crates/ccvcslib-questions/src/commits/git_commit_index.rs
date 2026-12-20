@@ -50,7 +50,7 @@ pub fn git_commit_index(
         let error = exit_error_with_stdout(output.status.code(), &output.stdout, &output.stderr);
         return Err(run_failure(error, &args, &output.status));
     }
-    git_revision(&ccvcslib_git_run::RealGitRun, policy, dir, &[])
+    git_revision(run, policy, dir, &[])
 }
 
 fn head_refs(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<String>, VcsError> {

@@ -151,9 +151,8 @@ impl Vcs for GitVcs {
         git_changed_between(&RealGitRun, self.policy, dir, from, to)
     }
 
-    /// `git_changes`; No Tensile call site today (S-121).
     fn changes(&self, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
-        git_changes(&RealGitRun, self.policy, dir, since)
+        git_changes(&RealGitRun, &ccvcslib_git_run::RealGitFiles, self.policy, dir, since)
     }
 
     /// `git_dirty_paths`; No Tensile call site today.

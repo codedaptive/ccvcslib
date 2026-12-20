@@ -4,7 +4,7 @@ use ccvcslib_data::VcsError;
 use ccvcslib_run_api::GitFiles;
 
 impl RunFolder {
-    pub fn make() -> Result<RunFolder, VcsError> {
+    pub(crate) fn make() -> Result<RunFolder, VcsError> {
         loop {
             let path = RealGitFiles.fresh_name(&std::env::temp_dir(), "ccvcslib-run");
             match std::fs::create_dir(&path) {

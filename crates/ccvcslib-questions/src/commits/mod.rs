@@ -82,6 +82,8 @@ pub(crate) use commit_tree_id::commit_tree_id;
 pub(crate) use git_commit_gpgsign::git_commit_gpgsign;
 
 mod commit_with_hooks_run;
+#[cfg(test)]
+mod commit_with_hooks_run_tests;
 mod commit_hook_refusal;
 mod read_hooked_message;
 #[cfg(test)]
