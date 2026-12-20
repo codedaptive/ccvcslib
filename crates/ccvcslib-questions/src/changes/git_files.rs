@@ -15,7 +15,7 @@ use std::path::Path;
 /// Either listing failing is the error.
 pub fn git_files(policy: GitEnvPolicy, dir: &Path) -> Result<WorkingCopyFiles, VcsError> {
     let mut files = WorkingCopyFiles::default();
-    for (path, is_gitlink, is_skip_worktree) in parse_staged_entries(&staged_listing(policy, dir)?) {
+    for (path, is_gitlink, is_skip_worktree) in parse_staged_entries(&staged_listing(&ccvcslib_git_run::RealGitRun, policy, dir)?) {
         if is_gitlink {
             files.nested.push(path);
         } else if !is_skip_worktree || dir.join(&path).exists() {

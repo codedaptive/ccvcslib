@@ -1,10 +1,9 @@
-//! `git_changes`: the paths changed below a folder since a starting point, and their zero-context patch.
-
+use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_ENV;
 use crate::git_resolve_revision;
-use ccvcslib_git_run::git_run_with_input;
+use crate::git_request;
 use ccvcslib_text::is_revision_id;
 use ccvcslib_text::parse_changes_status;
 use ccvcslib_run_api::reply_text;
@@ -31,22 +30,22 @@ use std::path::Path;
 /// failure is Err. `LastRevision` compares two commits, not the working tree, and runs with no copy. Both passes run
 /// with `GIT_ENV_STORED` and without `GIT_READ_CONFIG`: git's refresh of the copy is what leaves out a file whose stat
 /// data alone changed, which with `diff.autoRefreshIndex` off git would list as changed.
-pub fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
+pub fn git_changes(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
     let (range, temp) = match since {
         ChangesSince::Revision(id) if is_revision_id(&id.0) => {
             (id.0.as_str(), Some(TempIndex::seeded(policy, dir, &GIT_READ_ENV)?))
         }
         ChangesSince::Revision(_) => return Err(VcsError::Failed("not a revision id".into())),
-        ChangesSince::LastRevision => match git_resolve_revision(policy, dir, "HEAD~1")? {
+        ChangesSince::LastRevision => match git_resolve_revision(run, policy, dir, "HEAD~1")? {
             Some(_) => ("HEAD~1...HEAD", None),
             None => return Ok(None),
         },
     };
     let env: Vec<_> = temp.iter().flat_map(TempIndex::env).chain(GIT_ENV_STORED).chain(GIT_READ_ENV).collect();
-    let run = |args: &[&str]| git_run_with_input(dir, args, policy, &env, None, GitLimit::Bounded);
+    let diff = |args: &[&str]| run.reply(&git_request(dir, args, policy, &env, None, GitLimit::Bounded));
     let status =
         ["-c", "core.quotePath=false", "diff", "--name-status", "--find-renames", "--relative", "-z", range, "--"];
-    let paths = parse_changes_status(&reply_text(run(&status))?);
+    let paths = parse_changes_status(&reply_text(diff(&status)?)?);
     if paths.is_empty() {
         return Ok(Some(Changes { paths, patch: Some(String::new()) }));
     }
@@ -55,21 +54,16 @@ pub fn git_changes(policy: GitEnvPolicy, dir: &Path, since: &ChangesSince) -> Re
         "core.quotePath=false",
         "diff",
         "--unified=0",
-        // `diff.interHunkContext` would merge nearby hunks with unchanged lines between them, widening the ranges
-        // past the edit.
         "--inter-hunk-context=0",
         "--no-color",
         "--no-ext-diff",
-        // A textconv filter rewrites the text git compares, so its line numbers need not be the file's.
         "--no-textconv",
         "--find-renames",
         "--relative",
-        // `diff.mnemonicPrefix`, `diff.noprefix` and `diff.srcPrefix`/`dstPrefix` change the `---`/`+++` headers;
-        // readers of the patch expect exactly `b/` on `+++`.
         "--src-prefix=a/",
         "--dst-prefix=b/",
         range,
         "--",
     ];
-    Ok(Some(Changes { paths, patch: reply_text(run(&patch)).ok() }))
+    Ok(Some(Changes { paths, patch: reply_text(diff(&patch)?).ok() }))
 }

@@ -29,6 +29,36 @@ mod git_write_paths_from;
 #[cfg(test)]
 mod exit_error_with_stdout_tests;
 #[cfg(test)]
+mod git_added_lines_tests;
+#[cfg(test)]
+mod git_changed_between_tests;
+#[cfg(test)]
+mod git_changes_tests;
+#[cfg(test)]
+mod git_dirty_paths_tests;
+#[cfg(test)]
+mod git_index_entries_tests;
+#[cfg(test)]
+mod git_tracked_changes_tests;
+#[cfg(test)]
+mod git_tracked_diff_tests;
+#[cfg(test)]
+mod git_tracked_entries_tests;
+#[cfg(test)]
+mod git_tracks_path_tests;
+#[cfg(test)]
+mod git_uncommitted_diff_tests;
+#[cfg(test)]
+mod git_uncommitted_diff_as_stored_tests;
+#[cfg(test)]
+mod git_untracked_entries_tests;
+#[cfg(test)]
+mod git_working_copy_changes_tests;
+#[cfg(test)]
+mod git_working_tree_diff_tests;
+#[cfg(test)]
+mod staged_listing_tests;
+#[cfg(test)]
 mod git_set_index_tests;
 #[cfg(test)]
 mod git_write_paths_from_tests;

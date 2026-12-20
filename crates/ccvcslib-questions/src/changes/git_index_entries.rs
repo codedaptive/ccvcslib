@@ -1,13 +1,9 @@
-//! `git_index_entries`: every entry of the git index, with its mode's kind, object id and merge stage.
-//!
-//! No sibling unit tests: it runs git, which a unit test may not; its parse (`parse_index_entries`) has its own; it is
-//! proved by tests/vcs/git_vcs_index_entries.rs.
-
+use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_git_run::git_run_with_input;
+use crate::git_request;
 use ccvcslib_text::parse_index_entries;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, IndexEntry, VcsError};
@@ -22,10 +18,10 @@ use std::path::Path;
 /// stored ones, and `GIT_READ_ENV`, so a partial clone fetches nothing; `GIT_OPTIONAL_LOCKS=0` comes from the policy
 /// (`git_env_sets`), which also removes (`git_env_removes`) an inherited `GIT_LITERAL_PATHSPECS`, which would make git
 /// read `:/` as a file name.
-pub fn git_index_entries(policy: GitEnvPolicy, dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
+pub fn git_index_entries(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
     let command = ["ls-files", "-s", "-z", "--full-name", "--", ":/"];
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let reply = git_run_with_input(dir, &args, policy, &env, None, GitLimit::Bounded);
+    let reply = run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     parse_index_entries(&reply_bytes(reply)?)
 }
