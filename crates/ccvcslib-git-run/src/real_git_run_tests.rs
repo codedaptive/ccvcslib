@@ -101,7 +101,11 @@ fn real_git_run_other_entry_points() {
                 assert_eq!(RealGitRun.signing(&req), Ok(GitReply::Ok(expected)), "{name}");
             }
             "missing hook" => {
-                let result = RealGitRun.hook(&request(&["hook", "run", "--ignore-missing", "pre-commit"]));
+                let hooks = repo.cwd().join(".git").join("empty-hooks");
+                std::fs::create_dir(&hooks).unwrap();
+                let result = RealGitRun.hook(&request(&[
+                    "-c", &format!("core.hooksPath={}", hooks.display()), "hook", "run", "--ignore-missing", "pre-commit",
+                ]));
                 let output = result.unwrap_or_else(|error| panic!("{name}: {error:?}"));
                 assert_eq!(output.status.code(), Some(0), "{name}");
                 assert_eq!(output.stdout, b"", "{name}");

@@ -4,10 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-#[path = "../../crates/ccvcslib-git-run/src/test_support/test_temp_dir.rs"]
-mod test_temp_dir;
-
-pub use test_temp_dir::TempDir;
+pub use ccvcslib_git_run::TempDir;
 
 /// Runs git in `cwd` with a fixed identity and no signing, so a commit never depends on the developer's config.
 /// Git's automatic maintenance and gc are off for these commands, so no background `maintenance run --auto` holds a

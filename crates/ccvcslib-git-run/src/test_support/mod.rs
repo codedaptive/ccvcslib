@@ -6,6 +6,8 @@ mod shortened_git_bounds_reset;
 mod shortened_git_bounds_reset_tests;
 #[cfg(any(test, feature = "test-support"))]
 mod test_temp_dir;
+#[cfg(test)]
+mod test_temp_dir_tests;
 #[cfg(all(any(test, feature = "test-support"), any(unix, windows)))]
 mod stop_test_repo;
 #[cfg(all(any(test, feature = "test-support"), any(unix, windows)))]

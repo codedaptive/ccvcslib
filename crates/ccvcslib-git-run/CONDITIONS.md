@@ -97,6 +97,7 @@
 - Skips empty and relative PATH entries. `git_program_tests.rs::skips_empty_and_relative_entries_and_takes_the_first_absolute_one`
 - Chooses the first matching absolute entry. `git_program_tests.rs::skips_empty_and_relative_entries_and_takes_the_first_absolute_one`
 - Finds nothing if only a relative entry supplies git. `git_program_tests.rs::a_git_only_in_a_relative_entry_is_not_found`
+- Searches PATH again when the cached git file is gone. `git_program_tests.rs::git_program_searches_path_again_when_the_kept_file_is_gone`
 
 ## git_run
 - Keeps the line ending on successful rev-parse output. `git_run_tests.rs::a_successful_call_is_its_untrimmed_stdout`
@@ -333,6 +334,9 @@
 
 ## TempDir::join
 - Locates a child beneath the temporary directory. `read_dot_git_entry_tests.rs::directory_is_a_folder`
+
+## TempDir::drop
+- Removes the folder and its contents. `test_temp_dir_tests.rs::drop_removes_the_folder_and_its_contents`
 
 ## RealGitRun::hook (through git_hook_run)
 - A hook run of a missing hook with --ignore-missing exits 0 with empty stdout. `real_git_run_tests.rs::real_git_run_other_entry_points`
