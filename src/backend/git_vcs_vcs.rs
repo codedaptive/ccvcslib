@@ -1,6 +1,7 @@
 //! `GitVcs`'s `Vcs` impl: each question delegated to its git function under the instance's policy.
 //! Past the charter's 150 lines because it is one impl of one trait, each method one line of delegation.
 
+use ccvcslib_git_run::{RealGitFiles, RealGitRun};
 use ccvcslib_questions::git_add_paths;
 use ccvcslib_questions::git_added_lines;
 use ccvcslib_questions::git_choose_paths;
@@ -137,7 +138,7 @@ impl Vcs for GitVcs {
 
     /// `git_make_working_copy_at`; Tensile's runners ask it when they make a scratch checkout.
     fn make_working_copy_at(&self, dir: &Path, revision: &Revision, into: &Path) -> Result<(), VcsError> {
-        git_make_working_copy_at(self.policy, dir, revision, into)
+        git_make_working_copy_at(&RealGitRun, &RealGitFiles, self.policy, dir, revision, into)
     }
 
     /// `git_resolve_revision`; Tensile's runners, receipts and cli ask it (S-121).
@@ -274,7 +275,7 @@ impl Vcs for GitVcs {
 
     /// `git_make_repository`; no time limit; answers Tensile's runners making a sealed copy and its submodules.
     fn make_repository(&self, dir: &Path) -> Result<(), VcsError> {
-        git_make_repository(self.policy, dir)
+        git_make_repository(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     /// `git_record_nested_repository`; no time limit; answers Tensile's runners recording a submodule.
@@ -290,7 +291,7 @@ impl Vcs for GitVcs {
 
     /// `git_copy_repository_at`; no time limit; answers Tensile's runners copying a submodule.
     fn copy_repository_at(&self, dir: &Path, revision: &Revision, into: &Path) -> Result<(), VcsError> {
-        git_copy_repository_at(self.policy, dir, revision, into)
+        git_copy_repository_at(&RealGitRun, &RealGitFiles, self.policy, dir, revision, into)
     }
 
     /// `git_untracked_entries`; no time limit; answers Tensile's runners' listings and its build id's untracked files.
@@ -503,29 +504,24 @@ impl Vcs for GitVcs {
         revision: &Revision,
         branch: Option<&str>,
     ) -> Result<(), VcsError> {
-        git_make_empty_working_copy(self.policy, dir, into, revision, branch)
+        git_make_empty_working_copy(&RealGitRun, &RealGitFiles, self.policy, dir, into, revision, branch)
     }
 
-    /// `git_choose_paths`: `sparse-checkout set --cone`, the index path read, and `read-tree -m -u HEAD` only with no
-    /// index.
     fn choose_paths(&self, dir: &Path, paths: &[String]) -> Result<(), VcsError> {
-        git_choose_paths(self.policy, dir, paths)
+        git_choose_paths(&RealGitRun, &RealGitFiles, self.policy, dir, paths)
     }
 
-    /// `git_add_paths`: one `sparse-checkout add` run.
     fn add_paths(&self, dir: &Path, paths: &[String]) -> Result<(), VcsError> {
-        git_add_paths(self.policy, dir, paths)
+        git_add_paths(&RealGitRun, self.policy, dir, paths)
     }
 
     /// `git_remove_working_copy`: one `worktree remove` run, `--force` only when even with changes.
     fn remove_working_copy(&self, dir: &Path, copy: &Path, even_with_changes: bool) -> Result<(), VcsError> {
-        git_remove_working_copy(self.policy, dir, copy, even_with_changes)
+        git_remove_working_copy(&RealGitRun, &RealGitFiles, self.policy, dir, copy, even_with_changes)
     }
 
-    /// `git_sparse_off`: rev-parse --git-path index, the fill with no index file, else the whole-copy check (the
-    /// sparse setting, then `git_is_sparse`), then `sparse-checkout disable` unless the copy is whole.
     fn sparse_off(&self, dir: &Path) -> Result<(), VcsError> {
-        git_sparse_off(self.policy, dir)
+        git_sparse_off(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     /// `git_fetch_ref`: one forced `fetch` of one refspec, writing no other ref; the network write with no time limit.
@@ -607,7 +603,7 @@ impl Vcs for GitVcs {
     /// `git_move_working_copy`: two tree checks, a refresh, a dry-run check and `read-tree -m -u`; when git refuses,
     /// three reads list every path in the way.
     fn move_working_copy(&self, dir: &Path, from: &Revision, to: &Revision) -> Result<MoveOutcome, VcsError> {
-        git_move_working_copy(self.policy, dir, from, to)
+        git_move_working_copy(&RealGitRun, self.policy, dir, from, to)
     }
 
     /// `git_message_with_trailers`: trailers added in an empty temporary folder with no configuration file.
@@ -623,20 +619,20 @@ impl Vcs for GitVcs {
     /// `git_set_index`: the tree check, `read-tree --reset`, the sparse setting read and, on a partial copy, the
     /// skip-worktree marks on entries outside the cone whose files are absent from disk.
     fn set_index(&self, dir: &Path, tree: &Revision) -> Result<(), VcsError> {
-        git_set_index(self.policy, dir, tree)
+        git_set_index(&RealGitRun, self.policy, dir, tree)
     }
 
     /// `git_write_paths_from`: the tree check, one `ls-tree` that refuses a path `tree` lacks, the prefetch of the
     /// paths' blobs a partial clone lacks, found with lazy fetch off (`prefetch_missing_blobs`), then one
     /// `restore --overlay` of the named paths from `tree`.
     fn write_paths_from(&self, dir: &Path, tree: &Revision, paths: &[String]) -> Result<(), VcsError> {
-        git_write_paths_from(self.policy, dir, tree, paths)
+        git_write_paths_from(&RealGitRun, self.policy, dir, tree, paths)
     }
 
     /// `git_fill_working_copy`: `read-tree --reset --no-sparse-checkout HEAD`, then
     /// `checkout-index -a -f -u --ignore-skip-worktree-bits`.
     fn fill_working_copy(&self, dir: &Path) -> Result<(), VcsError> {
-        git_fill_working_copy(self.policy, dir)
+        git_fill_working_copy(&RealGitRun, self.policy, dir)
     }
 
     /// `git_system_version`: one bounded `git version`, read against the write floor 2.46.0.
