@@ -5,6 +5,12 @@ use std::sync::Mutex;
 
 impl ScriptedGitFiles {
     pub fn new(paths: Vec<(PathBuf, ScriptedPath)>, home: Option<PathBuf>) -> Self {
-        Self { paths: paths.into_iter().collect(), home, asked: Mutex::default() }
+        Self {
+            paths: Mutex::new(paths.into_iter().collect()),
+            home,
+            temp_dir: "temp".into(),
+            cwd: "cwd".into(),
+            asked: Mutex::default(),
+        }
     }
 }

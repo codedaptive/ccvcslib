@@ -36,6 +36,41 @@
 - home: Some returns the supplied home path. `git_files_tests.rs::real_git_files_meets_contract`
 - home: None returns no path. `git_files_tests.rs::real_git_files_meets_contract`
 
+## RealGitFiles::write
+- Preserves binary bytes and the final newline. `git_files_tests.rs::real_git_files_meets_contract`
+- A missing parent returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::copy
+- Copies all four bytes and returns four. `git_files_tests.rs::real_git_files_meets_contract`
+- A missing source returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::rename
+- Moves the bytes and removes the source. `git_files_tests.rs::real_git_files_meets_contract`
+- A missing source returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::create_new
+- Creates an empty file. `git_files_tests.rs::real_git_files_meets_contract`
+- A second creation returns AlreadyExists. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::remove_file
+- Removes the file. `git_files_tests.rs::real_git_files_meets_contract`
+- A second removal returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::create_dir
+- Creates a path of folder kind. `git_files_tests.rs::real_git_files_meets_contract`
+- A second creation returns AlreadyExists. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::remove_dir_all
+- Removes the folder and its child. `git_files_tests.rs::real_git_files_meets_contract`
+- A second removal returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::temp_dir
+- Returns the system temporary directory. `git_files_tests.rs::real_git_files_meets_contract`
+
+## RealGitFiles::absolute
+- Resolves a relative path against the working directory. `git_files_tests.rs::real_git_files_meets_contract`
+- An empty path returns InvalidInput. `git_files_tests.rs::real_git_files_meets_contract`
+
 ## CallScope::enter
 - An inner control temporarily replaces the outer deadline. `call_scope_tests.rs::unit_call_scope_drop_restores_the_outer_call`
 - Starts with no locks. `call_scope_tests.rs::unit_call_scope_note_locks_left_keeps_each_call_its_own_list`
@@ -85,13 +120,26 @@
 - Noted locks do not change an unstopped success. `run_under_tests.rs::unit_run_under_maps_each_stop`
 - Leaves no stop active after returning. `run_under_tests.rs::unit_run_under_maps_each_stop`
 
-## locks_left_after
-- Returns the result of the wrapped operation. `locks_left_after_tests.rs::unit_locks_left_after_names_new_locks_of_a_stopped_run`
-- Records newly created locks in supplied order when the run stops. `locks_left_after_tests.rs::unit_locks_left_after_names_new_locks_of_a_stopped_run`
-- Omits pre-existing or absent locks. `locks_left_after_tests.rs::unit_locks_left_after_names_new_locks_of_a_stopped_run`
-- Omits locks when unarmed or not stopped. `locks_left_after_tests.rs::unit_locks_left_after_names_new_locks_of_a_stopped_run`
-- Omits locks if already stopped on entry. `locks_left_after_tests.rs::unit_locks_left_after_names_new_locks_of_a_stopped_run`
-- Leaves the files in place. `locks_left_after_tests.rs::unit_locks_left_after_names_new_locks_of_a_stopped_run`
+## RealGitRun::armed
+- unarmed: Default control leaves the scope unarmed. `git_run_tests.rs::real_git_run_meets_contract`
+- armed: A deadline arms the scope. `git_run_tests.rs::real_git_run_meets_contract`
+
+## RealGitRun::locks_left_after
+- no locks left: Returns the closure's value with no paths and notes none. `git_run_tests.rs::real_git_run_meets_contract`
+- lock left: Returns the new lock with the closure's value. `git_run_tests.rs::real_git_run_meets_contract`
+- stopped call notes it: The cancelled scope records the new lock. `git_run_tests.rs::real_git_run_meets_contract`
+
+## RealGitRun::program
+- program: Answers an absolute path with file stem git. `git_run_tests.rs::real_git_run_meets_contract`
+
+## locks_noted_after
+- Returns the result of the wrapped operation. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
+- Answers the paths it noted. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
+- Records newly created locks in supplied order when the run stops. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
+- Omits pre-existing or absent locks. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
+- Omits locks when unarmed or not stopped. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
+- Omits locks if already stopped on entry. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
+- Leaves the files in place. `locks_noted_after_tests.rs::unit_locks_noted_after_names_new_locks_of_a_stopped_run`
 
 ## git_program
 - Skips empty and relative PATH entries. `git_program_tests.rs::skips_empty_and_relative_entries_and_takes_the_first_absolute_one`

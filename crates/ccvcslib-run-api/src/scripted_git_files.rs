@@ -1,4 +1,4 @@
-use crate::ScriptedPath;
+use crate::{GitFilesAsked, ScriptedPath};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -7,9 +7,17 @@ mod asked;
 mod git_files;
 mod lookup;
 mod new;
+mod record;
+mod tree;
+mod with_cwd;
+mod with_temp_dir;
+
+type Tree = HashMap<PathBuf, ScriptedPath>;
 
 pub struct ScriptedGitFiles {
-    paths: HashMap<PathBuf, ScriptedPath>,
+    paths: Mutex<Tree>,
+    temp_dir: PathBuf,
+    cwd: PathBuf,
     home: Option<PathBuf>,
-    asked: Mutex<Vec<PathBuf>>,
+    asked: Mutex<Vec<GitFilesAsked>>,
 }

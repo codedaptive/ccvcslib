@@ -13,6 +13,26 @@
 - start failure: Records the oversized Output request and returns a scripted failure without exit status or signal. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
 - start failure: Records the oversized Output request and returns a scripted failure with OS error 7 on Unix. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
 
+## GitRun::armed
+- unarmed: Records Armed and answers false with default control. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- armed: Records Armed and answers true with a deadline. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- Consumes the armed answer between lock discovery and lock watching. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRun::locks_left_after
+- no locks left: Records the watched path and returns the closure's value with no paths. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- lock left: Records the watched path and returns it with the closure's value. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- A nested reply supplies the closure's value alongside the scripted locks. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRun::program
+- program: Records Program and answers an absolute path with file stem git. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- Returns the scripted relative path unchanged. `scripted_git_run_tests.rs::asked_records_each_method_and_request_in_answer_order`
+
+## GitRunFixture::under
+- Runs the check with the supplied control and returns the locks noted in that scope. `git_run_tests.rs::real_git_run_meets_contract`
+
+## GitRunFixture::leave_lock
+- Creates the watched lock and stops the call before the closure returns. `git_run_tests.rs::real_git_run_meets_contract`
+
 ## git_run_contract
 - Checks each recorded method and request against what was sent and checks the scripted answer returned. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
 - Checks the real GitRun implementation against the same rows. `git_run_tests.rs::real_git_run_meets_contract`
@@ -49,6 +69,41 @@
 - home: Some returns the supplied home path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - home: None returns no path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
+## GitFiles::write
+- Preserves binary bytes and the final newline. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A missing parent returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::copy
+- Copies all four bytes and returns four. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A missing source returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::rename
+- Moves the bytes and removes the source. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A missing source returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::create_new
+- Creates an empty file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A second creation returns AlreadyExists. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::remove_file
+- Removes the file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A second removal returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::create_dir
+- Creates a path of folder kind. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A second creation returns AlreadyExists. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::remove_dir_all
+- Removes the folder and its child. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A second removal returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::temp_dir
+- Returns the fixture's temporary directory. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFiles::absolute
+- Resolves a relative path against the working directory. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- An empty path returns InvalidInput. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
 ## git_files_contract
 - Checks the scripted GitFiles implementation against the shared rows. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - Checks the real GitFiles implementation against the same rows. `git_files_tests.rs::real_git_files_meets_contract`
@@ -58,6 +113,12 @@
 
 ## GitFilesFixture::files
 - Provides the file, folder and link entries used by the suite. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFilesFixture::temp_dir
+- Supplies the expected temporary directory. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## GitFilesFixture::cwd
+- Supplies the base for relative paths. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFilesFixture::can_refuse
 - Enables the refused read row on Unix. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
@@ -99,6 +160,12 @@
 ## ScriptedGitFiles::new
 - Makes the supplied path entries available. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - Uses the optional home path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## ScriptedGitFiles::with_temp_dir
+- Overrides the temporary directory returned by temp_dir. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
+## ScriptedGitFiles::with_cwd
+- Overrides the working directory used by absolute. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## ScriptedGitFiles::asked
 - Records typed calls, repeated and missing paths, and home in request order. `scripted_git_files_tests.rs::asked_records_only_requested_paths_in_order`
