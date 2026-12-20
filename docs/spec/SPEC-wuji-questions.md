@@ -42,6 +42,9 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 27 | M20 (Bob 2026-12-17, creator #2404): the workspace of seven layer crates and their layer table (38) | this file |
 | 28 | M20 W2 (Orc #2701, lib #2700): a question's own file reads go through `GitFiles` in `ccvcslib-run-api` (38, rule 4a) | this file |
 | 29 | M20 W2-W3 (Coord-lib #2740, #2747, #2756, #2769, #2772): `GitRun`'s ten methods and the fields each honours, `GitFiles`' reads and writes, hidden accessors (38, rules 4, 4a, 6) | this file |
+| 30 | Bob 2026-12-20 (creator #2816, Orc #2817, for Ting): a folder's lineage, its layers from the origin down (93, 93a) (39) | this file |
+| 31 | Designer-Ting's amendments (#2828, Orc #2829): changes against the layer above, a parent and a trunk the repo names, the lineage's watch paths (93b), blob ids (39) | this file |
+| 32 | Orc-Wuji #2837 (Orc #2838): setting and removing a branch's recorded parent and the trunk (94, 95) (39) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1842,3 +1845,79 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
 8. **Where a question lives** (section 1, rule 1) moves with the waves: its logic in `ccvcslib-questions`, its
    parsers in `ccvcslib-text`, its answer types in `ccvcslib-data`, its integration tests in `ccvcslib`'s
    `tests/vcs`.
+
+## 39. A folder's lineage (Bob 2026-12-20, creator #2816; for Ting)
+
+Asked by Bob through creator (#2816) and Ccvcslib-Orc (#2817), for Ting's layered index (Bob's overlay brief of
+2026-12-20): Ting keeps one store per layer and walks the chain from the nearest layer out, so it asks for a
+folder's layers in one form, whatever the backend. Three new questions on `VcsReads`, so a new feature. They are
+built in `ccvcslib-questions` over `GitRun` and `GitFiles` from the start (section 38).
+
+- **93. `lineage(dir) -> Lineage`** (`VcsReads`). `Lineage` is `Flat` or `Layers(Vec<Layer>)`.
+  - **`Flat`:** `dir` is a folder that no repository holds: no layers, no parent, one plain store. A `dir` that
+    does not exist answers `NotAWorkingCopy` (section 26).
+  - **`Layers`:** ordered from the origin down; the last layer is `dir`'s own (its `HEAD`). `depth` is the number of
+    layers above `dir`'s own, `layers.len() - 1`, and is a method on `Lineage` (`Flat` has depth 0).
+  - **`Layer { branch: Option<String>, commit: Revision, base: Option<Revision>, changes: Vec<LayerChange> }`:**
+    `branch` is the local branch's short name (`None` for a detached `HEAD`); `commit` is its tip; `base` is the
+    merge base of `commit` and the layer above's `commit` (`None` for the origin, and when the two share no
+    history); `changes` are the paths whose content differs between the layer above's `commit` and this `commit`,
+    as the two trees stand (Designer-Ting #2828): laid over the layer above, they give this layer's tree, also
+    when this layer is behind the one above. `base` stays, so a caller can tell a layer behind the one above.
+  - **`LayerChange { path: String, kind: Added | Modified | Deleted, blob: Option<Revision> }`:** `path` as
+    `ChangedPath.path` holds it, with section 15's rules for every path git stores; a rename is a `Deleted` and an
+    `Added` (no rename detection); a type change is `Modified`. `blob` is the object id of the path's content in
+    this `commit` (`Added` and `Modified`; `None` for `Deleted`), as question 76 answers an id. The origin's
+    `changes` are empty: Ting holds the origin whole.
+  - **The layer above** a layer whose branch is `b` is the first of these that names a local branch that exists:
+    1. `branch.<b>.ccvcslibParent`, a local branch's short name: the parent the tool that made `b` recorded;
+    2. `b`'s upstream when it is local (`branch.<b>.remote` is `.` and `branch.<b>.merge` names
+       `refs/heads/<p>`);
+    3. the trunk, `ccvcslib.trunk` (a local branch's short name), when `b` is not the trunk.
+    A detached `HEAD` has only 3. The chain stops at a layer with none, or when a branch comes round again; with
+    none of the three set, the answer is one layer, depth 0. The keys are read from the repository's config as
+    git reads it. The crate decides no team's naming: the repository or the tool that makes its branches sets
+    the keys (`git config branch.<b>.ccvcslibParent <p>`, `git config ccvcslib.trunk <t>`), and git ignores them,
+    so they move no ref and change no pull or push.
+  - **Committed state only.** Edits not committed are not in any layer.
+  - **Runs:** reading the config and the refs, one `merge-base` and one `diff-tree -r --no-renames -z` (full ids)
+    per layer below the origin. `Flat` and the missing folder run no git that writes anything.
+- **93a. `lineage_along(dir, above: &[&str]) -> Lineage`** (`VcsReads`). The same answer, with the layers above
+  `dir`'s own named by the caller, origin first, as local branch names, instead of read from the upstreams. `dir`'s
+  own layer is still its `HEAD`. Refused before git runs: an empty name, or a name `check-ref-format --branch`
+  refuses. A name that is no local branch answers `Failed` with git's exit code and first line. An empty `above`
+  answers one layer.
+- **93b. `lineage_watch_paths(dir) -> Vec<PathBuf>`** (`VcsReads`). The paths to watch so that any change that can
+  change `lineage(dir)` changes one of them, as question 86 answers for HEAD and with its rules (where the files
+  are, each backend, every path given exists when read, a change does not always mean the lineage changed, ask
+  again after any change): question 86's answer for `dir`, then the common dir's `config` and, when present, the
+  own git dir's `config.worktree`, then for each branch in the chain (and the trunk, when set) the path question
+  86 gives for the branch HEAD names. `Flat` answers no paths.
+- **Checked on git:** 93 and 93a on a chain develop -> zone -> request with `ccvcslibParent` set, with upstreams
+  set, with only `ccvcslib.trunk` set, with none set, a detached `HEAD`, a deleted and a renamed path, a zone
+  behind develop (its `changes` restore develop's newer files to the zone's content; its `base` is older than
+  develop's tip), each path of 93b changing when a branch in the chain gets a commit or a key is set, a
+  folder outside any repository (`Flat`), and a sparse request folder (its `changes` include paths it does not
+  hold).
+- **Setting the keys** (Orc-Wuji #2837, Orc #2838). A tool that makes its branches records the parent and the trunk
+  through two questions named for those keys alone. The crate gives no general config write: a caller-named key
+  could set one that makes git run a program (`core.fsmonitor`, `core.hooksPath`, an alias), which no question
+  should open.
+  - **94. `set_branch_parent(dir, branch: &str, parent: Option<&str>) -> bool`** (`VcsWrites`). `Some(p)` sets
+    `branch.<branch>.ccvcslibParent` to `p`; `None` removes it. Answers whether the config changed: `false` when the
+    key already held `p`, or when `None` found no key.
+  - **95. `set_trunk(dir, trunk: Option<&str>) -> bool`** (`VcsWrites`). The same for `ccvcslib.trunk`.
+  - **Where.** The repository's own config only (`git config --local`, the common dir's `config`, so every linked
+    working copy sees it); never the worktree, global or system config.
+  - **Refused before git runs:** a `branch`, `parent` or `trunk` that is empty, starts with `-`, or holds a NUL, a
+    line break or a space is `Failed("not a branch name")`; then a name `git check-ref-format --branch` refuses is
+    `Failed` with its first line. The branches need not exist: `lineage` skips a parent that names none.
+  - **The runs.** Bounded (section 1, rule 7). Read the key (`git config --local --get`; exit 1 is no key); when
+    the value differs, set it (`git config --local <key> <value>`) or remove it (`git config --local --unset
+    <key>`). After a removal, when no key is left in its section (`branch "<branch>"` or `ccvcslib`, read from
+    `git config --local --list --name-only -z`), the section is removed (`git config --local --remove-section`), so
+    no empty `[branch "<b>"]` is left behind. Another git holding the config's lock is `Failed` with git's exit
+    code and first line; the caller may ask again.
+  - **Checked on git:** set, set the same value again (`false`), change, remove, remove again (`false`), the empty
+    section removed while a section holding another key (an upstream) is kept, a branch name with a `/` and a `.`,
+    asked from a linked working copy (the common config changes), and the lock held.
