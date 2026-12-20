@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::changes::git_check_tree_tests::*;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use ccvcslib_run_api::{GitAsked, GitScripted, ScriptedGitRun};
