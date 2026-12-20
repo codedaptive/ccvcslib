@@ -1,4 +1,6 @@
 mod git_nested_repositories;
+#[cfg(test)]
+mod git_nested_repositories_tests;
 mod git_own_repository;
 mod git_shared_store;
 mod git_top_level;
@@ -35,6 +37,16 @@ mod git_make_working_copy_at_tests;
 mod git_copy_repository_at_tests;
 #[cfg(test)]
 mod git_make_repository_tests;
+#[cfg(test)]
+mod git_checked_out_tests;
+#[cfg(test)]
+mod git_own_store_tests;
+#[cfg(test)]
+mod git_shared_store_tests;
+#[cfg(test)]
+mod git_sibling_working_copies_tests;
+#[cfg(test)]
+mod git_working_copy_root_tests;
 pub use git_checked_out::git_checked_out;
 pub use git_copy_repository_at::git_copy_repository_at;
 pub use git_fill_working_copy::git_fill_working_copy;

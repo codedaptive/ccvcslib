@@ -1,10 +1,9 @@
-//! `git_stored_contents`: the bytes of stored objects named by id.
-
+use crate::git_request;
+use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_git_run::git_run_with_input;
 use ccvcslib_text::is_revision_id;
 use ccvcslib_text::parse_object_batch;
 use ccvcslib_run_api::reply_bytes;
@@ -18,7 +17,7 @@ use std::path::Path;
 /// read runs; `GIT_ENV_STORED`, so each object's bytes are the stored ones, never a replace ref's; and `GIT_READ_ENV`,
 /// so in a partial clone an absent object is not fetched: git prints `<id> missing` for it, as for an id with no
 /// object, and the answer is Failed. Tensile's receipts read stored files' bytes through it.
-pub fn git_stored_contents(policy: GitEnvPolicy, dir: &Path, ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
+pub fn git_stored_contents(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -28,6 +27,6 @@ pub fn git_stored_contents(policy: GitEnvPolicy, dir: &Path, ids: &[String]) -> 
     let input: Vec<u8> = ids.iter().flat_map(|id| [id.as_bytes(), b"\n"]).flatten().copied().collect();
     let args = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch"]].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let reply = git_run_with_input(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited);
+    let reply = run.reply(&git_request(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited))?;
     parse_object_batch(&reply_bytes(reply)?, ids.len())
 }

@@ -1,9 +1,8 @@
-//! `git_ref_value`: the id one full ref points at.
-
+use crate::git_request;
+use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
-use ccvcslib_git_run::git_run_with_input;
 use crate::ref_value_reply;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
@@ -15,6 +14,7 @@ use std::path::Path;
 /// and `GIT_ENV_STORED`, so the id is the stored one, then `env` as the run's own variables: question `ref_value` (a
 /// read) passes `GIT_READ_ENV`; `git_put_on_branch` and `git_move_refs` (writes) pass none.
 pub fn git_ref_value(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     name: &str,
@@ -25,5 +25,5 @@ pub fn git_ref_value(
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["show-ref", "--verify", "--end-of-options", name]].concat();
     let env = [GIT_ENV_STORED.as_slice(), env].concat();
-    ref_value_reply(git_run_with_input(dir, &args, policy, &env, None, GitLimit::Bounded), name)
+    ref_value_reply(run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?, name)
 }

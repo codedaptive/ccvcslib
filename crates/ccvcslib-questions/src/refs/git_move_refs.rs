@@ -60,7 +60,7 @@ fn stale_or_refusal(
     refusal: VcsError,
 ) -> Result<MoveRefsOutcome, VcsError> {
     for movement in moves {
-        let current = git_ref_value(policy, dir, &movement.name, &[])?;
+        let current = git_ref_value(&ccvcslib_git_run::RealGitRun, policy, dir, &movement.name, &[])?;
         if !is_at_expected(&movement.expected, current.as_ref()) {
             return Ok(MoveRefsOutcome::Stale { name: movement.name.clone() });
         }

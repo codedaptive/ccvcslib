@@ -28,7 +28,7 @@ pub fn git_put_on_branch(
 ) -> Result<(), VcsError> {
     let label = label_env(label)?;
     check_full_ref_name(branch)?;
-    if git_ref_value(policy, dir, branch, &[])?.is_none() {
+    if git_ref_value(&ccvcslib_git_run::RealGitRun, policy, dir, branch, &[])?.is_none() {
         return Err(VcsError::Failed(format!("no such ref: {branch}").into()));
     }
     let env: Vec<_> = GIT_ENV_STORED.into_iter().chain(label).collect();

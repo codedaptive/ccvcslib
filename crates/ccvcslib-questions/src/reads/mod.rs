@@ -3,6 +3,8 @@ mod git_file_bytes_at_revision;
 mod git_file_at_revision;
 mod git_files_at_revision;
 mod git_resolve_revision;
+#[cfg(test)]
+mod git_resolve_revision_tests;
 mod git_revision;
 mod git_stored_contents;
 mod optional_revision_reply;
@@ -19,6 +21,24 @@ mod prefetch_missing_blobs_tests;
 mod optional_revision_reply_tests;
 #[cfg(test)]
 mod file_bytes_at_revision_reply_tests;
+#[cfg(test)]
+mod git_bytes_only_reached_by_tests;
+#[cfg(test)]
+mod git_file_at_revision_tests;
+#[cfg(test)]
+mod git_file_bytes_at_revision_tests;
+#[cfg(test)]
+mod git_file_kind_settings_tests;
+#[cfg(test)]
+mod git_files_at_revision_tests;
+#[cfg(test)]
+mod git_listing_size_tests;
+#[cfg(test)]
+mod git_revision_tests;
+#[cfg(test)]
+mod git_stored_contents_tests;
+#[cfg(test)]
+mod git_system_version_tests;
 pub use git_bytes_only_reached_by::git_bytes_only_reached_by;
 pub use git_config_origin::git_config_origin;
 pub use git_file_at_revision::git_file_at_revision;

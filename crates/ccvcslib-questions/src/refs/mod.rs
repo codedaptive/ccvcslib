@@ -14,6 +14,12 @@ mod release_tags_reply_tests;
 mod git_move_refs_tests;
 #[cfg(test)]
 mod git_put_on_branch_tests;
+#[cfg(test)]
+mod git_is_valid_ref_name_tests;
+#[cfg(test)]
+mod git_ref_value_tests;
+#[cfg(test)]
+mod git_refs_under_tests;
 pub use git_head_watch_paths::git_head_watch_paths;
 pub use git_is_valid_ref_name::git_is_valid_ref_name;
 pub use git_move_refs::git_move_refs;

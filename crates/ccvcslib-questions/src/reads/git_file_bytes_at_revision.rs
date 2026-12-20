@@ -1,7 +1,6 @@
-//! `git_file_bytes_at_revision`: a file's bytes at a commit.
-
+use crate::read_request;
+use ccvcslib_run_api::GitRun;
 use crate::file_bytes_at_revision_reply;
-use ccvcslib_git_run::git_run;
 use ccvcslib_text::is_option_like;
 use ccvcslib_text::is_revision_id;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
@@ -12,6 +11,7 @@ use std::path::Path;
 /// path `is_option_like` is then None without running git. `core.quotePath=false` as the fork's runner
 /// (4fdda779 src/extensions/queries/shared/git.ts) sets it. `git_file_at_revision` reads its text through this.
 pub fn git_file_bytes_at_revision(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     revision: &Revision,
@@ -24,5 +24,5 @@ pub fn git_file_bytes_at_revision(
         return Ok(None);
     }
     let object = format!("{}:./{path}", revision.0);
-    file_bytes_at_revision_reply(git_run(dir, &["-c", "core.quotePath=false", "show", &object], policy))
+    file_bytes_at_revision_reply(run.reply(&read_request(dir, &["-c", "core.quotePath=false", "show", &object], policy))?)
 }

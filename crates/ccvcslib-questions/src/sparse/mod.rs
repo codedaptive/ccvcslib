@@ -10,6 +10,8 @@ mod git_choose_paths_tests;
 mod git_add_paths_tests;
 #[cfg(test)]
 mod git_sparse_off_tests;
+#[cfg(test)]
+mod git_partial_paths_tests;
 pub use git_add_paths::git_add_paths;
 pub use git_choose_paths::git_choose_paths;
 pub use git_is_sparse::git_is_sparse;

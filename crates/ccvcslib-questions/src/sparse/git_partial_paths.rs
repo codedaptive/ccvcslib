@@ -1,10 +1,5 @@
-//! `git_partial_paths`: the cone folders a partial (sparse) working copy holds.
-
-use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
-use ccvcslib_text::GIT_READ_CONFIG;
-use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_git_run::git_run_with_input;
+use crate::read_request;
+use ccvcslib_run_api::GitRun;
 use ccvcslib_text::parse_partial_paths;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
@@ -17,10 +12,10 @@ use std::path::{Path, PathBuf};
 /// git's own error on the first run (`this worktree is not sparse`, exit 128), Failed with its exit code; outside a
 /// working copy NotAWorkingCopy. Both bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) and then the
 /// cone `-c` before the subcommand, `GIT_ENV_STORED` and `GIT_READ_ENV`.
-pub fn git_partial_paths(policy: GitEnvPolicy, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+pub fn git_partial_paths(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
     let list = |cone: &str| {
-        let args = [GIT_READ_CONFIG.as_slice(), &["-c", cone, "sparse-checkout", "list"]].concat();
-        reply_bytes(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))
+        let args = ["-c", cone, "sparse-checkout", "list"];
+        reply_bytes(run.reply(&read_request(dir, &args, policy))?)
     };
     let cone = list("core.sparseCheckoutCone=true")?;
     parse_partial_paths(&cone, &list("core.sparseCheckoutCone=false")?)

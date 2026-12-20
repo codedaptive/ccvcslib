@@ -72,7 +72,7 @@ pub fn git_commit_index(
         let error = exit_error_with_stdout(output.status.code(), &output.stdout, &output.stderr);
         return Err(run_failure(error, &args, &output.status));
     }
-    git_revision(policy, dir, &[])
+    git_revision(&ccvcslib_git_run::RealGitRun, policy, dir, &[])
 }
 
 /// HEAD, then the branch HEAD names when the call is armed and HEAD names one; HEAD alone for an unarmed call. The

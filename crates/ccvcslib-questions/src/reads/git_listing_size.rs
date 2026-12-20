@@ -1,12 +1,11 @@
-//! `git_listing_size`: how many characters a listing git prints for a person holds.
-
+use crate::git_request;
+use ccvcslib_run_api::GitRun;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::exit_signal;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_run_api::GitReply;
-use ccvcslib_git_run::git_run_counted;
 use ccvcslib_text::is_option_like;
 use ccvcslib_text::masked_args;
 use ccvcslib_run_api::reply_error;
@@ -21,7 +20,7 @@ const PLAIN: [&str; 5] = ["--no-pager", "-c", "color.ui=never", GIT_READ_CONFIG[
 /// The status run's command. `color.status` outranks `color.ui` and status has no `--no-color`, so it is set too.
 const STATUS: [&str; 4] = ["-c", "color.status=never", "status", "--long"];
 
-/// The characters `listing` prints in `dir`, counted by `git_run_counted` as git writes them:
+/// The characters `listing` prints in `dir`, counted by `GitRun::counted` as git writes them:
 /// - LogWithPatches: `log -p --no-color --no-ext-diff --end-of-options <base>..<tip> -- <paths>`;
 /// - Diff: `diff --no-color --no-ext-diff --end-of-options <from> <to> -- <paths>`;
 /// - DiffToWorkingCopy: `diff --no-color --no-ext-diff HEAD -- <paths>`;
@@ -32,18 +31,18 @@ const STATUS: [&str; 4] = ["-c", "color.status=never", "status", "--long"];
 /// plain git prints. Every revision must be a full id (`is_full_revision_id`), else Failed("not a revision id"), and a
 /// path starting with `-` or holding a NUL is Failed("not a usable path"), both before git runs. Exit 0 is the count;
 /// any other exit is `reply_error`'s reading of git's exit code, stderr, args and signal (NotAWorkingCopy outside a
-/// repository, else Failed); `git_run_counted`'s error is the answer (NotAWorkingCopy when `dir` does not exist or is
+/// repository, else Failed); `GitRun::counted`'s error is the answer (NotAWorkingCopy when `dir` does not exist or is
 /// not a folder, Unavailable, or Failed when git cannot be started, its output could not be read or its wait failed).
 /// Bounded, with
 /// `GIT_READ_ENV`. The index stays
 /// byte-identical: `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`) and `diff.autoRefreshIndex=false` (`GIT_READ_CONFIG`, in
 /// `PLAIN`) together keep diff and status from writing a refreshed one; optional locks off alone still lets a diff
 /// against the working copy rewrite it.
-pub fn git_listing_size(policy: GitEnvPolicy, dir: &Path, listing: Listing) -> Result<u64, VcsError> {
+pub fn git_listing_size(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, listing: Listing) -> Result<u64, VcsError> {
     let args = listing_args(&listing)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let env = [[("GIT_LITERAL_PATHSPECS", Some("1"))].as_slice(), &GIT_READ_ENV].concat();
-    let (status, count, stderr) = git_run_counted(dir, &args, policy, &env, GitLimit::Bounded)?;
+    let (status, count, stderr) = run.counted(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     if status.success() {
         return Ok(count);
     }

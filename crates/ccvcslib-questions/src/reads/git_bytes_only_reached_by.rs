@@ -1,10 +1,5 @@
-//! `git_bytes_only_reached_by`: the disk bytes of the objects only the given refs reach.
-
-use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
-use ccvcslib_text::GIT_READ_CONFIG;
-use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_git_run::git_run_with_input;
+use crate::read_request;
+use ccvcslib_run_api::GitRun;
 use ccvcslib_run_api::reply_line;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use std::path::Path;
@@ -23,7 +18,7 @@ const REFUSED: [&str; 10] = ["..", "@{", "^", "~", ":", "?", "*", "[", "\\", "\0
 /// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, `GIT_ENV_STORED` and `GIT_READ_ENV`, so
 /// the objects
 /// reached are the stored ones.
-pub fn git_bytes_only_reached_by(policy: GitEnvPolicy, dir: &Path, refs: &[String]) -> Result<u64, VcsError> {
+pub fn git_bytes_only_reached_by(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, refs: &[String]) -> Result<u64, VcsError> {
     if refs.is_empty() {
         return Ok(0);
     }
@@ -36,12 +31,12 @@ pub fn git_bytes_only_reached_by(policy: GitEnvPolicy, dir: &Path, refs: &[Strin
         }
     }
     let excludes: Vec<String> = refs.iter().map(|name| format!("--exclude={name}")).collect();
-    let mut args = [GIT_READ_CONFIG.as_slice(), &["rev-list", "--objects", "--disk-usage", "--not"]].concat();
+    let mut args = vec!["rev-list", "--objects", "--disk-usage", "--not"];
     args.extend(excludes.iter().map(String::as_str));
     args.extend(["--all", "--not", "--end-of-options"]);
     args.extend(refs.iter().map(String::as_str));
     args.push("--");
-    let line = reply_line(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))?;
+    let line = reply_line(run.reply(&read_request(dir, &args, policy))?)?;
     if !line.bytes().all(|c| c.is_ascii_digit()) {
         return Err(VcsError::Failed(format!("not a byte count: {line:?}").into()));
     }
