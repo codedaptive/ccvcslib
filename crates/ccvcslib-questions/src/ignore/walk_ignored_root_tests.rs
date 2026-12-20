@@ -18,7 +18,7 @@ fn rooted_walk() {
         (false, "link\n", vec!["link"]),
         (false, "", vec![]),
         (true, "out/\nsub/\n", vec!["out"]),
-        (true, "repo/\nsub/\n", vec!["out/sub", "repo"]),
+        (true, "repo/\nsub/\n", vec!["out/repo", "out/sub", "repo"]),
         (true, "*.o\nlink\n", vec![]),
     ] {
         let files = ScriptedGitFiles::new(vec![
