@@ -21,7 +21,7 @@ pub fn git_commit_with_hooks(
     commit_tree_refusals(tree, parents, message, author, committer)?;
     match commit_with_hooks_run(run, files, policy, dir, tree, message)? {
         HooksRun::Hooked { tree, message } => {
-            let commit = git_commit_tree(policy, dir, &tree, parents, &message, author, committer)?;
+            let commit = git_commit_tree(&ccvcslib_git_run::RealGitRun, policy, dir, &tree, parents, &message, author, committer)?;
             Ok(HookedCommit::Committed { commit, message })
         }
         HooksRun::Refused { hook, exit, output } => Ok(HookedCommit::Refused { hook, exit, output }),

@@ -1,32 +1,24 @@
-//! `git_pack_store`: question 70, packing the repository's store with git's gc maintenance.
-//!
-//! No sibling unit tests: it only runs git, refusing nothing before; its ZITs are `pack_store_*` in
-//! `tests/vcs/git_vcs_remote_writes.rs`.
-
-use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
-use ccvcslib_run_api::GitReply;
-use ccvcslib_git_run::git_run_lock_paths;
-use ccvcslib_git_run::git_run_with_input;
-use ccvcslib_git_run::locks_left_after;
-use ccvcslib_run_api::reply_error;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
+use ccvcslib_run_api::{GitLimit, GitLockPathsRequest, GitReply, GitRun, reply_error};
+use ccvcslib_text::GIT_ENV_STORED;
+use crate::git_request;
 use std::path::Path;
 
-/// `git maintenance run --task=gc` in `dir`: runs the gc task now, whatever the store holds (the auto thresholds
-/// apply only with `--auto`, which is not given), with `GIT_ENV_STORED` and no time limit (`GitLimit::Unlimited`, spec 5.3): packing takes as long as the store needs.
-/// Exit 0 is Ok, including when another maintenance run holds its lock, where git skips quietly (spec
-/// 70); any other reply is `reply_error`'s.
-/// Lock paths: `<common>/packed-refs.lock`, which the gc task's `pack-refs --all --prune` takes to write packed-refs,
-/// named by `locks_left_after` around the run. The loose ref locks taken while pruning and the reflog locks are not
-/// named: they are not of refs it moves or creates.
-pub fn git_pack_store(policy: GitEnvPolicy, dir: &Path) -> Result<(), VcsError> {
+pub fn git_pack_store(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<(), VcsError> {
     let args = ["maintenance", "run", "--task=gc"];
-    // Asked for the ref `packed-refs`, `git_run_lock_paths` gives `<common>/packed-refs.lock` as both that ref's lock
-    // and the packed-refs lock every ref adds, once: the one lock this run writes a ref through.
-    let locks = git_run_lock_paths(policy, dir, false, &["packed-refs".to_string()], false, false)?;
-    let run = || git_run_with_input(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
-    match locks_left_after(&locks, run) {
+    let locks = run.lock_paths(&GitLockPathsRequest {
+        policy,
+        dir: dir.to_path_buf(),
+        index: false,
+        refs: vec!["packed-refs".into()],
+        shallow: false,
+        config: false,
+        config_worktree: false,
+        control: None,
+    })?;
+    let request = git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
+    let (reply, _) = run.locks_left_after(&locks, || run.reply(&request));
+    match reply? {
         GitReply::Ok(_) => Ok(()),
         reply => Err(reply_error(reply)),
     }

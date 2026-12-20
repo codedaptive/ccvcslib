@@ -6,6 +6,8 @@ mod read_push_records;
 mod git_push_refs;
 mod git_pack_store;
 #[cfg(test)]
+mod git_pack_store_tests;
+#[cfg(test)]
 mod classify_fetch_ref_tests;
 #[cfg(test)]
 mod git_fetch_ref_tests;

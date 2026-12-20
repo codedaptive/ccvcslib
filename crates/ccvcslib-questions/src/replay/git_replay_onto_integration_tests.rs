@@ -56,7 +56,7 @@ fn stalled_replay_answers_past_the_stall_and_past_the_cap() {
         let result = {
             let _reset = ShortenedGitBoundsReset;
             SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(cap)))));
-            git_replay_onto(GitEnvPolicy::Lifecycle, &dir.path, &base, "refs/heads/topic", &onto, &base)
+            git_replay_onto(&ccvcslib_git_run::RealGitRun, GitEnvPolicy::Lifecycle, &dir.path, &base, "refs/heads/topic", &onto, &base)
         };
         assert!(marker.exists(), "{name}: merge driver did not run");
         let Ok(ReplayOutcome::Moves(moves)) = result else {

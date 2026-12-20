@@ -20,11 +20,11 @@ pub fn git_commit_with_hooks_signed_if_configured(
     committer: Option<&Person>,
 ) -> Result<SignedHookedCommit, VcsError> {
     commit_tree_refusals(tree, parents, message, author, committer)?;
-    let sign = git_commit_gpgsign(policy, dir)?;
+    let sign = git_commit_gpgsign(run, policy, dir)?;
     match commit_with_hooks_run(run, files, policy, dir, tree, message)? {
         HooksRun::Refused { hook, exit, output } => Ok(SignedHookedCommit::Refused { hook, exit, output }),
         HooksRun::Hooked { tree, message } => {
-            match commit_tree_as_configured(policy, dir, &tree, parents, &message, author, committer, sign)? {
+            match commit_tree_as_configured(run, policy, dir, &tree, parents, &message, author, committer, sign)? {
                 SignedCommitOutcome::Committed { commit, signed } => {
                     Ok(SignedHookedCommit::Committed { commit, message, signed })
                 }
