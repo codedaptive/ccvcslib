@@ -3,7 +3,6 @@ use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_run_api::GitReply;
-use super::hook_request;
 use ccvcslib_run_api::GitRun;
 use ccvcslib_run_api::reply_error;
 use ccvcslib_run_api::reply_utf8_line;
@@ -14,7 +13,7 @@ pub fn git_hooks_folder(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> 
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
     let read = |command: &[&str]| {
         let args = [GIT_READ_CONFIG.as_slice(), command].concat();
-        run.reply(&hook_request(policy, dir, &args, &env, GitLimit::Bounded))
+        run.reply(&crate::git_request(dir, &args, policy, &env, None, GitLimit::Bounded))
     };
     let folder = reply_utf8_line(read(&["rev-parse", "--path-format=absolute", "--git-path", "hooks"])?)?;
     let configured = configured_reply(read(&["config", "--get", "core.hooksPath"])?)?;

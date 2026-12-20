@@ -1,4 +1,4 @@
-use super::request;
+use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitRun;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
@@ -20,6 +20,8 @@ pub fn git_remote_push_urls(
     }
     let command = ["remote", "get-url", "--push", "--all", "--end-of-options", remote];
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
-    let reply = run.reply(&request(policy, dir, args, &GIT_READ_ENV, GitLimit::Bounded))?;
+    let reply = run.reply(&crate::git_request(
+        dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded,
+    ))?;
     parse_push_urls(&reply_bytes(reply)?)
 }

@@ -67,25 +67,3 @@ mod git_hooks_folder_tests;
 pub(crate) use commit_hook_refusal::commit_hook_refusal;
 pub(crate) use commit_with_hooks_run::commit_with_hooks_run;
 pub(crate) use read_hooked_message::read_hooked_message;
-
-use ccvcslib_data::GitEnvPolicy;
-use ccvcslib_run_api::{GitLimit, GitRequest};
-use std::path::Path;
-
-fn hook_request(
-    policy: GitEnvPolicy,
-    dir: &Path,
-    args: &[&str],
-    env: &[(&str, Option<&str>)],
-    limit: GitLimit,
-) -> GitRequest {
-    GitRequest {
-        cwd: dir.to_path_buf(),
-        args: args.iter().map(Into::into).collect(),
-        policy,
-        env: env.iter().map(|&(key, value)| (key.to_owned(), value.map(str::to_owned))).collect(),
-        stdin: None,
-        limit,
-        control: None,
-    }
-}

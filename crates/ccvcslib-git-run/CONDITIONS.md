@@ -251,17 +251,6 @@
 - Finds the same index from a subfolder. `tests/vcs/git_vcs_tree_writes.rs::index_as_tree_reads_staged_not_working_copy_from_any_folder`
 - Leaves the source index unchanged. `tests/vcs/git_vcs_tree_writes.rs::index_as_tree_reads_staged_not_working_copy_from_any_folder`
 
-## git_check_tree
-- Rejects a short id as not a revision id. `git_check_tree_tests.rs::git_check_tree_refuses_a_short_id_before_any_run`
-- Accepts a full tree id. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
-- Rejects a commit id as not a tree id. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
-
-## git_set_index_file
-- Replaces the index with the requested tree. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
-- Leaves working files unchanged. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
-- Leaves HEAD unchanged. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
-- Keeps skipped entries outside the cone. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
-
 ## is_partial_copy
 - Distinguishes a full copy from a sparse checkout for index replacement. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
 

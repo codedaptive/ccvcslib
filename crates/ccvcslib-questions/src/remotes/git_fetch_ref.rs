@@ -1,5 +1,5 @@
 use ccvcslib_run_api::GitLockPathsRequest;
-use super::request;
+use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitRun;
 use crate::classify_fetch_ref;
 use ccvcslib_text::fetch_ref_args;
@@ -26,7 +26,7 @@ pub fn git_fetch_ref(
         config_worktree: false,
         control: None,
     })?;
-    let req = request(policy, dir, args, &[], GitLimit::Unlimited);
+    let req = crate::git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
     let (reply, _) = run.locks_left_after(&locks, || run.reply(&req));
     classify_fetch_ref(reply?, remote_ref)
 }

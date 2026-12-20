@@ -1,4 +1,3 @@
-use super::hook_request;
 use ccvcslib_data::{CommitHook, GitEnvPolicy, HooksRun, VcsError};
 use ccvcslib_run_api::{GitLimit, GitRun};
 use ccvcslib_text::run_failure;
@@ -12,7 +11,7 @@ pub(crate) fn commit_hook_refusal(
     args: &[&str],
     index_env: &[(&str, Option<&str>)],
 ) -> Result<Option<HooksRun>, VcsError> {
-    let output = run.hook(&hook_request(policy, dir, args, index_env, GitLimit::Unlimited))?;
+    let output = run.hook(&crate::git_request(dir, args, policy, index_env, None, GitLimit::Unlimited))?;
     match output.status.code() {
         Some(0) => Ok(None),
         Some(exit) => {
