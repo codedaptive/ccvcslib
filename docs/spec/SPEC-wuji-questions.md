@@ -40,6 +40,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 25 | v1.1.0 (creator #2372, for Orc-Wuji): questions 69b and 69c, pushes that also answer the remote's messages (36) | this file |
 | 26 | v1.1.0 (creator #2394, for Wuji): under the hook policy, git keeps the caller's identity (37) | this file |
 | 27 | M20 (Bob 2026-12-17, creator #2404): the workspace of seven layer crates and their layer table (38) | this file |
+| 28 | M20 W2 (Orc #2701, lib #2700): a question's own file reads go through `GitFiles` in `ccvcslib-run-api` (38, rule 4a) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1768,9 +1769,9 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
 | `ccvcslib-data` | data | the plain values the questions take and answer: `Revision`, the outcomes and refusals, `VcsError`, `VcsFailure`, `Person`, `RefPush`, `CallControl`, `GitEnvPolicy`, ... | nothing local |
 | `ccvcslib-text` | pure | functions with no I/O: git output parsers, input checks, masks, globs, path and text helpers | data |
 | `ccvcslib-api` | interface | `Vcs` and the five capability traits (section 12) with their blanket impls | data |
-| `ccvcslib-run-api` | interface | `GitRun`, the one way a question runs git; the request and reply values it takes and answers; its stand-in and its contract suite | data |
-| `ccvcslib-git-run` | implementation | `GitRun` with real processes: finding and starting git (section 29), the slots and the cap (section 6), the limits (section 1, rule 7), stopping (section 11), the Windows job | data, text, run-api |
-| `ccvcslib-questions` | logic | each question: its refusals before git runs, git's arguments, the run through `GitRun`, the answer read from the output | data, text, run-api |
+| `ccvcslib-run-api` | interface | `GitRun`, the one way a question runs git, and `GitFiles`, the one way a question reads the disk itself (rule 4a); the request and reply values they take and answer; their stand-ins and their contract suites | data |
+| `ccvcslib-git-run` | implementation | `GitFiles` with the real file system; `GitRun` with real processes: finding and starting git (section 29), the slots and the cap (section 6), the limits (section 1, rule 7), stopping (section 11), the Windows job | data, text, run-api |
+| `ccvcslib-questions` | logic | each question: its refusals before git runs, git's arguments, the run through `GitRun`, any file it reads through `GitFiles`, the answer read from the output | data, text, run-api |
 | `ccvcslib` | program | `GitVcs` and `GitVcsUnder`, which implement `Vcs` by giving each question the real runner; the re-exports of the public API; the end-to-end tests | every crate above |
 
 1. **Kinds and the dependency check.** Each crate states its kind in its manifest (`[package.metadata.ccvcslib]
@@ -1789,11 +1790,19 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
      the exit status; stdout and stderr byte for byte; stdin passed through; the environment set and removed
      (section 37); a limit answering `Unavailable`; a deadline or cancel answering `Stopped`; and a git that cannot
      start answering `Failed` (section 29).
+4a. **`GitFiles`.** A question that reads the disk itself, not through git (a `.git` file or folder, a folder's
+   entries, a slot token, a path's kind), does it only through `GitFiles`, never with `std::fs` in
+   `ccvcslib-questions`. Its methods are the file operations those questions use today, one per kind of answer, and
+   each answers the same values and errors the inline call answers now, so no question's outcome changes.
+   - **The stand-in** answers scripted contents, entries and errors per path and records each path asked.
+   - **The contract suite** runs against `ccvcslib-git-run` (a real temporary folder, zit) and against the stand-in
+     (zut): a file read byte for byte, a missing path, a folder's entries, a path's kind, and a read refused.
+   - Until a question moves onto `GitFiles` in its wave, its inline reads stay and its edge is on rule 1's allowlist.
 5. **Tests by kind.**
    - `ccvcslib-data` and `ccvcslib-text` test their functions (zut).
    - `ccvcslib-questions` tests each question on the stand-in (zut): the arguments sent and the answer read from
      the scripted output.
-   - `ccvcslib-run-api` and `ccvcslib-git-run` run the contract suite.
+   - `ccvcslib-run-api` and `ccvcslib-git-run` run the contract suites of `GitRun` and `GitFiles`.
    - `ccvcslib` keeps the end-to-end tests (`tests/vcs`): each question once against real git where this spec
      names a case checked on git, and the `Vcs` contract against `GitVcs`.
    - Each crate has a `CONDITIONS.md`. Each public function gets one line per condition it must meet, and each line
