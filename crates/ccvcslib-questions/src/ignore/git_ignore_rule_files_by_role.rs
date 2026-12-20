@@ -1,4 +1,4 @@
-use super::read_request;
+use crate::read_request;
 use ccvcslib_run_api::{GitFiles, GitRun};
 use ccvcslib_text::common_dir;
 use ccvcslib_text::info_exclude_file;
@@ -12,7 +12,7 @@ pub fn git_ignore_rule_files_by_role(
     dir: &Path,
 ) -> Result<Vec<IgnoreRuleFile>, VcsError> {
     let excludes = exclude_entries(files, dir);
-    let reply = run.reply(&read_request(policy, dir, &["config", "--get", "core.excludesFile"]))?;
+    let reply = run.reply(&read_request(dir, &["config", "--get", "core.excludesFile"], policy))?;
     match rule_files_reply(reply, files.home().as_deref()) {
         Ok(configured) => {
             let configured = configured.into_iter().map(|path| IgnoreRuleFile { path, role: IgnoreRole::ExcludesFile });

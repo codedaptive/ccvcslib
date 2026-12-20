@@ -308,7 +308,6 @@
 - Provides an existing writable directory for the file fixture. `git_files_tests.rs::real_git_files_meets_contract`
 
 ## TempDir::join
-- Locates a child beneath the temporary directory. `read_dot_git_entry_tests.rs::directory_is_a_folder`
 
 ## TempDir::drop
 - Removes the folder and its contents. `test_temp_dir_tests.rs::drop_removes_the_folder_and_its_contents`

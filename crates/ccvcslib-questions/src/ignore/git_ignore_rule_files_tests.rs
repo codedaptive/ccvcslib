@@ -1,5 +1,5 @@
 // codechi:test zut
-use super::{assert_read, git_ignore_rule_files};
+use super::{assert_read::assert_read, git_ignore_rule_files};
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use ccvcslib_run_api::{GitFilesAsked::*, GitReply, GitScripted, ScriptedGitFiles, ScriptedGitRun, ScriptedPath::*};
 use std::path::Path;

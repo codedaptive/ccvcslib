@@ -166,9 +166,8 @@ impl Vcs for GitVcs {
         git_tracked_changes(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_files`; Tensile's cli asks it.
     fn files(&self, dir: &Path) -> Result<WorkingCopyFiles, VcsError> {
-        git_files(self.policy, dir)
+        git_files(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     fn is_ignored(&self, dir: &Path, path: &Path) -> Result<bool, VcsError> {

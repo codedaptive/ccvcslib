@@ -4,6 +4,8 @@ mod git_changed_between;
 mod git_changes;
 mod git_dirty_paths;
 mod git_files;
+#[cfg(test)]
+mod git_files_tests;
 mod git_tracked_entries;
 mod git_track_paths_with_kinds;
 mod git_stage_all;

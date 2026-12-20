@@ -1,14 +1,7 @@
-use ccvcslib_text::common_dir;
-use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::{GitLimit, GitRequest, GitRun};
-use ccvcslib_text::GIT_READ_CONFIG;
-use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_text::index_has_skip_worktree;
-use crate::own_git_dir;
-use ccvcslib_run_api::reply_bytes;
-use ccvcslib_text::repository_hash_length;
+use crate::{own_git_dir, read_request};
 use ccvcslib_data::{GitEnvPolicy, VcsError};
-use ccvcslib_run_api::GitFiles;
+use ccvcslib_run_api::{reply_bytes, GitFiles, GitRun};
+use ccvcslib_text::{common_dir, index_has_skip_worktree, repository_hash_length};
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -32,16 +25,6 @@ fn file_answer(files: &impl GitFiles, git_dir: &Path, index: &[u8]) -> Option<bo
 }
 
 fn git_read(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<bool, VcsError> {
-    let args = [GIT_READ_CONFIG.as_slice(), &["ls-files", "-t", "-z", "--", ":/"]].concat();
-    let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let stdout = reply_bytes(run.reply(&GitRequest {
-        cwd: dir.into(),
-        args: args.into_iter().map(Into::into).collect(),
-        policy,
-        env: env.into_iter().map(|(key, value)| (key.into(), value.map(Into::into))).collect(),
-        stdin: None,
-        limit: GitLimit::Bounded,
-        control: None,
-    })?)?;
+    let stdout = reply_bytes(run.reply(&read_request(dir, &["ls-files", "-t", "-z", "--", ":/"], policy))?)?;
     Ok(stdout.split(|&byte| byte == 0).any(|record| record.starts_with(b"S ")))
 }

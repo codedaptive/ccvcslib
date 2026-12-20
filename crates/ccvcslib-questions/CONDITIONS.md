@@ -247,6 +247,15 @@
 - Invalid base: refuses before git runs. `changes/git_working_tree_diff_tests.rs::working_tree_diff_requests_and_answers`
 - Valid base: asks for unlimited binary diff, preserves bytes and maps a repository error. `changes/git_working_tree_diff_tests.rs::working_tree_diff_requests_and_answers`
 
+## git_files
+- Lists gitlinks as nested repositories. `changes/git_files_tests.rs::files_requests_and_answers`
+- Lists ordinary staged entries as tracked. `changes/git_files_tests.rs::files_requests_and_answers`
+- Drops a missing skip-worktree file. `changes/git_files_tests.rs::files_requests_and_answers`
+- Keeps a present skip-worktree file. `changes/git_files_tests.rs::files_requests_and_answers`
+- Splits untracked names on NUL and drops empty entries. `changes/git_files_tests.rs::files_requests_and_answers`
+- Returns a staged listing failure without asking for untracked files. `changes/git_files_tests.rs::files_requests_and_answers`
+- Returns an untracked listing failure instead of a partial answer. `changes/git_files_tests.rs::files_requests_and_answers`
+
 ## staged_listing
 - Recursive listing: success stops after one request; failure retries without recursion and uses the second answer or error. `changes/staged_listing_tests.rs::staged_listing_retries_without_recursion`
 
