@@ -11,10 +11,6 @@ mod git_ref_value_tests;
 #[cfg(test)]
 mod git_refs_under_tests;
 #[cfg(test)]
-mod git_remote_push_urls_tests;
-#[cfg(test)]
-mod git_remote_refs_tests;
-#[cfg(test)]
 mod git_make_working_copy_at_tests;
 #[cfg(test)]
 mod git_working_tree_diff_tests;

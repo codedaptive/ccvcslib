@@ -101,3 +101,47 @@
 ## git_sparse_off
 - Requests index, config and worktree config locks and propagates a lock read failure. `sparse/git_sparse_off_tests.rs::git_sparse_off_requests`
 - Sends the bounded rev-parse index read with the stored environment and propagates its failure before file access. `sparse/git_sparse_off_tests.rs::git_sparse_off_requests`
+
+## git_remote_refs
+- Refuses empty, dash-led and NUL-containing remotes before any run. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
+- Refuses a dash-led pattern before any run. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
+- Sends patterns in order on an unlimited stored-object read. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
+- Without patterns keeps all refs including HEAD in git order. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
+- Drops peeled lines with or without patterns, keeping the tag id. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
+- An unknown remote fails with exit 128. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
+
+## git_remote_push_urls
+- Refuses empty, dash-led and NUL-containing remotes before any run. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
+- Requests all push URLs in one bounded configuration read without lazy fetching. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
+- Returns resolved URLs in git order. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
+- Keeps the remote name when git reports it instead of a URL. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
+- An unknown remote fails with exit 2. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
+
+## git_fetch_ref
+- Refuses empty, dash-led and NUL-containing remotes before lock discovery. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+- Refuses incomplete source or destination names before lock discovery. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+- Requests destination and shallow locks and monitors them around the fetch. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+- Forces only the requested ref without a time limit and answers Fetched. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+- The missing remote ref answers MissingSource without another write. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+- Other exit 128 failures keep git's error. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+
+## git_push_refs
+- No pushes skips all validation and runs and answers an empty report. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Refuses invalid labels before a run; passes allowed labels only to push. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Refuses empty, dash-led and NUL-containing remotes before a run. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Refuses refspec syntax in a ref before a run. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Refuses a duplicate ref by name before a run. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Refuses deletion without At under either other check before a run. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Unarmed calls skip config and lock discovery. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Armed calls read bounded config then monitor the mapped tracking locks. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- One unlimited porcelain push uses the remote name or path as given. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- FastForwardOnly sends no lease and recognizes NotFastForward. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- MustNotExist sends an empty lease and recognizes Stale. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- At deletion sends the expected id and an empty source, and may be Stale. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Reports Pushed, UpToDate and refusals in request order even on nonzero exit. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Atomic push uses --atomic and preserves atomic push failed beside the cause. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Unsupported atomic push fails without retry. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Local hook failure keeps stderr rather than returning a report. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- HookDeclined carries remote messages; successful and atomic reports also keep messages. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Splits remote lines on CR and LF, keeping empty lines and indentation but not git diagnostics or padding. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
+- Masks URL credentials in messages. `remotes/git_push_refs_tests.rs::git_push_refs_contract`

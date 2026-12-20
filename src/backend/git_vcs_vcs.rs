@@ -402,12 +402,12 @@ impl Vcs for GitVcs {
 
     /// `git_remote_refs`; the network read with no time limit.
     fn remote_refs(&self, dir: &Path, remote: &str, patterns: &[String]) -> Result<Vec<RefValue>, VcsError> {
-        git_remote_refs(self.policy, dir, remote, patterns)
+        git_remote_refs(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote, patterns)
     }
 
     /// `git_remote_push_urls`: a remote's push URLs as git resolves them.
     fn remote_push_urls(&self, dir: &Path, remote: &str) -> Result<Vec<String>, VcsError> {
-        git_remote_push_urls(self.policy, dir, remote)
+        git_remote_push_urls(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote)
     }
 
     /// `git_bytes_only_reached_by`: the disk bytes of the objects only the given refs reach.
@@ -526,7 +526,7 @@ impl Vcs for GitVcs {
 
     /// `git_fetch_ref`: one forced `fetch` of one refspec, writing no other ref; the network write with no time limit.
     fn fetch_ref(&self, dir: &Path, remote: &str, remote_ref: &str, local_ref: &str) -> Result<FetchOutcome, VcsError> {
-        git_fetch_ref(self.policy, dir, remote, remote_ref, local_ref)
+        git_fetch_ref(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote, remote_ref, local_ref)
     }
 
     fn push_refs(
@@ -536,7 +536,7 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, label, false).map(|report| report.outcomes)
+        git_push_refs(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote, pushes, label, false).map(|report| report.outcomes)
     }
 
     fn push_refs_atomic(
@@ -546,7 +546,7 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, label, true).map(|report| report.outcomes)
+        git_push_refs(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote, pushes, label, true).map(|report| report.outcomes)
     }
 
     fn push_refs_with_messages(
@@ -556,7 +556,7 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<PushReport, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, label, false)
+        git_push_refs(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote, pushes, label, false)
     }
 
     fn push_refs_atomic_with_messages(
@@ -566,7 +566,7 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<PushReport, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, label, true)
+        git_push_refs(&ccvcslib_git_run::RealGitRun, self.policy, dir, remote, pushes, label, true)
     }
 
     /// `git_pack_store`: one `maintenance run --task=gc` with no time limit.
