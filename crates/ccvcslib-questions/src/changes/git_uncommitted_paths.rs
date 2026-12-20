@@ -21,7 +21,7 @@ pub fn git_uncommitted_paths(policy: GitEnvPolicy, dir: &Path) -> Result<Vec<Unc
     if paths.is_empty() {
         return Ok(Vec::new());
     }
-    let top = git_top_level(policy, dir, &GIT_READ_ENV)?;
+    let top = git_top_level(&ccvcslib_git_run::RealGitRun, policy, dir, &GIT_READ_ENV)?;
     let contents = path_contents_at(policy, &top, &paths.iter().map(Vec::as_slice).collect::<Vec<_>>())?;
     let mut entries: Vec<UncommittedPath> =
         paths.into_iter().zip(contents).map(|(path, content)| UncommittedPath { path, content }).collect();

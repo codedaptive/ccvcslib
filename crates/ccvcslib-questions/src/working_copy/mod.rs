@@ -20,9 +20,21 @@ mod git_remove_working_copy;
 #[cfg(test)]
 mod git_move_working_copy_tests;
 #[cfg(test)]
+mod git_move_refusal_paths_tests;
+#[cfg(test)]
+mod git_fill_working_copy_tests;
+#[cfg(test)]
 mod git_make_empty_working_copy_tests;
 #[cfg(test)]
 mod git_remove_working_copy_tests;
+#[cfg(test)]
+mod git_top_level_tests;
+#[cfg(test)]
+mod git_make_working_copy_at_tests;
+#[cfg(test)]
+mod git_copy_repository_at_tests;
+#[cfg(test)]
+mod git_make_repository_tests;
 pub use git_checked_out::git_checked_out;
 pub use git_copy_repository_at::git_copy_repository_at;
 pub use git_fill_working_copy::git_fill_working_copy;
