@@ -10,13 +10,17 @@ mod replay;
 mod changes;
 mod git_request;
 mod git_lock_request;
+mod read_request;
 #[cfg(test)]
 mod git_request_tests;
 #[cfg(test)]
 mod git_lock_request_tests;
+#[cfg(test)]
+mod read_request_tests;
 
 pub(crate) use git_request::git_request;
 pub(crate) use git_lock_request::git_lock_request;
+pub(crate) use read_request::read_request;
 
 pub use reads::*;
 pub use refs::*;
