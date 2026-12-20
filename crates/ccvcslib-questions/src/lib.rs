@@ -56,3 +56,5 @@ pub(crate) use replay::read_replay_usage;
 pub(crate) use trees::read_merge_tree;
 pub(crate) use working_copy::git_move_refusal_paths;
 pub(crate) use working_copy::git_top_level;
+pub(crate) use working_copy::own_git_dir;
+pub(crate) use working_copy::read_dot_git_entry;

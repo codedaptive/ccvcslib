@@ -405,3 +405,219 @@
 ## git_partial_paths
 - cone listing: Requests forced cone mode then raw patterns, reads ordered folders and empty cones and rejects identical nonempty output as non-cone. `sparse/git_partial_paths_tests.rs::partial_paths_requests_and_answers`
 - failures: Stops after a failed first request and preserves errors from either run. `sparse/git_partial_paths_tests.rs::partial_paths_requests_and_answers`
+
+## unhashed_content
+- Reports Missing for an absent path. `unhashed_content_tests.rs::classifies_without_following_links`
+- Reports Folder for a directory. `unhashed_content_tests.rs::classifies_without_following_links`
+- Leaves a regular file for hashing. `unhashed_content_tests.rs::classifies_without_following_links`
+- Leaves a symlink to a folder for hashing. `unhashed_content_tests.rs::classifies_without_following_links`
+- Leaves a dangling symlink for hashing. `unhashed_content_tests.rs::classifies_without_following_links`
+
+## path_contents_at
+- Runs no git for empty input. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+- Skips hashing when all paths are missing or folders. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+- Batches files and links as C-quoted stdin in one bounded read at the top. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+- Interleaves ids, Missing and Folder in input order. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+- Fails on the wrong id count. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+- Fails the whole answer on a hash failure. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+- Off Unix refuses invalid UTF-8 before hashing. `path_contents_at_tests.rs::batches_only_paths_needing_hashes`
+
+## git_config_origin
+- Refuses a leading dash before git. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Refuses NUL before git. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Refuses LF before git. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Refuses CR before git. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Reads scope, origin and value with bounded config and no injected -c. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Returns an absolute origin without a second read. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Preserves empty and multiline values. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Reads all four file scopes. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Joins relative origins to the top from a second bounded read under the same policy. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Uses the absolute directory for exit 128 requiring a work tree. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Uses the absolute directory for exit 128 outside a repository. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Reports other top-level failures. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Rejects an empty top level. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Returns None for silent exit 1. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Reports exit 1 with stderr. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Reports other config exits. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Returns NotAWorkingCopy for a missing directory. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Rejects incomplete records. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Rejects unknown scopes. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Rejects non-file origins. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Rejects non-UTF-8 values. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Rejects non-UTF-8 paths. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+
+## git_uncommitted_paths
+- Asks bounded NUL-delimited status for all paths under the directory without renames. `git_uncommitted_paths_tests.rs::reads_status_before_looking_up_the_top`
+- Stops on clean status with no further reads. `git_uncommitted_paths_tests.rs::reads_status_before_looking_up_the_top`
+- Reports NotAWorkingCopy outside a repository. `git_uncommitted_paths_tests.rs::reads_status_before_looking_up_the_top`
+- Propagates other status failures. `git_uncommitted_paths_tests.rs::reads_status_before_looking_up_the_top`
+
+## read_dot_git_entry
+- Classifies a .git directory as Folder. `read_dot_git_entry_tests.rs::reads_entry`
+- Preserves pointer text including whitespace and extra lines. `read_dot_git_entry_tests.rs::reads_entry`
+- Replaces invalid UTF-8 in pointers. `read_dot_git_entry_tests.rs::reads_entry`
+- Uses one replacement character for a truncated sequence. `read_dot_git_entry_tests.rs::reads_entry`
+- Reports a missing entry as Absent. `read_dot_git_entry_tests.rs::reads_entry`
+- Reports an unreadable file as Absent. `read_dot_git_entry_tests.rs::reads_entry`
+
+## own_git_dir
+- Locates the index in a regular checkout. `own_git_dir_tests.rs::resolves_entry`
+- Resolves a linked worktree through its .git pointer. `own_git_dir_tests.rs::resolves_entry`
+- Returns no folder for a missing entry. `own_git_dir_tests.rs::resolves_entry`
+- Returns no folder for a pointer without a target. `own_git_dir_tests.rs::resolves_entry`
+
+## git_own_repository
+- A missing or dangling entry is None. `git_own_repository_tests.rs::classifies_entry`
+- A folder is Embedded, including through a link. `git_own_repository_tests.rs::classifies_entry`
+- Follows a link to a pointer file. `git_own_repository_tests.rs::classifies_entry`
+- Unreadable pointers and text without a target are Embedded. `git_own_repository_tests.rs::classifies_entry`
+- Submodule pointers alone are Embedded. `git_own_repository_tests.rs::classifies_entry`
+- A .git/worktrees/ target is OtherWorkingCopy. `git_own_repository_tests.rs::classifies_entry`
+- Requires a complete .git component and a separator after worktrees. `git_own_repository_tests.rs::classifies_entry`
+- Accepts exactly one nonempty module component before worktrees. `git_own_repository_tests.rs::classifies_entry`
+- Accepts Windows separators. `git_own_repository_tests.rs::classifies_entry`
+- Decodes invalid bytes lossily before parsing. `git_own_repository_tests.rs::classifies_entry`
+- Allows the target on the next line. `git_own_repository_tests.rs::classifies_entry`
+- A link to a device is None. `tests/vcs/git_vcs_working_copy_reads.rs::symlink_to_neither_file_nor_folder_is_none`
+
+## git_worktree_link
+- Checks presence without following links; missing is Absent. `git_worktree_link_tests.rs::locates_worktree`
+- A folder or link to one is Folder. `git_worktree_link_tests.rs::locates_worktree`
+- A dangling link is Unknown. `git_worktree_link_tests.rs::locates_worktree`
+- Unreadable files are Unknown. `git_worktree_link_tests.rs::locates_worktree`
+- Requires a target on the first gitdir line. `git_worktree_link_tests.rs::locates_worktree`
+- Resolves the admin folder by name even when removed. `git_worktree_link_tests.rs::locates_worktree`
+- Resolves the common folder relative to admin using the trimmed first line. `git_worktree_link_tests.rs::locates_worktree`
+- Missing, unreadable or empty commondir gives no common folder. `git_worktree_link_tests.rs::locates_worktree`
+
+## git_mid_rewrite
+- No entry or unreadable entry answers false. `git_mid_rewrite_tests.rs::checks_own_locks`
+- An unlocked git folder answers false. `git_mid_rewrite_tests.rs::checks_own_locks`
+- An index lock alone answers true. `git_mid_rewrite_tests.rs::checks_own_locks`
+- A HEAD lock alone answers true. `git_mid_rewrite_tests.rs::checks_own_locks`
+- Checks absolute targets with and without locks. `git_mid_rewrite_tests.rs::checks_own_locks`
+- Checks relative targets under the working copy. `git_mid_rewrite_tests.rs::checks_own_locks`
+- Accepts a target after a blank gitdir line. `git_mid_rewrite_tests.rs::checks_own_locks`
+- Uses lossy pointer text. `git_mid_rewrite_tests.rs::checks_own_locks`
+- Empty or invalid pointers never probe working copy locks. `git_mid_rewrite_tests.rs::checks_own_locks`
+- A missing target answers false. `git_mid_rewrite_tests.rs::checks_own_locks`
+
+## git_head_watch_paths
+- Absent .git fails with no .git of its own. `git_head_watch_paths_tests.rs::watches_head`
+- Unknown .git fails naming it. `git_head_watch_paths_tests.rs::watches_head`
+- Unreadable or invalid UTF-8 config fails naming it. `git_head_watch_paths_tests.rs::watches_head`
+- Unknown storage fails naming the value. `git_head_watch_paths_tests.rs::watches_head`
+- Missing config and explicit files storage use HEAD. `git_head_watch_paths_tests.rs::watches_head`
+- Missing, invalid or escaping HEAD fails naming it. `git_head_watch_paths_tests.rs::watches_head`
+- Detached HEAD is watched alone. `git_head_watch_paths_tests.rs::watches_head`
+- A dangling loose link is watched without following it. `git_head_watch_paths_tests.rs::watches_head`
+- A symbolic loose target is not read. `git_head_watch_paths_tests.rs::watches_head`
+- A missing loose ref selects its nearest existing folder. `git_head_watch_paths_tests.rs::watches_head`
+- Includes packed-refs last only when present for a branch. `git_head_watch_paths_tests.rs::watches_head`
+- A separate admin directory doubles as common. `git_head_watch_paths_tests.rs::watches_head`
+- Linked worktrees watch own HEAD and common branch refs. `git_head_watch_paths_tests.rs::watches_head`
+- Worktree, bisect and rewritten refs use the own directory. `git_head_watch_paths_tests.rs::watches_head`
+- Reftable watches own then common tables.list without duplicates. `git_head_watch_paths_tests.rs::watches_head`
+- Missing tables.list fails naming it. `git_head_watch_paths_tests.rs::watches_head`
+
+## git_is_sparse
+- No own entry falls back to one bounded whole-index read. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Missing index answers false without git. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Version 2 answers false without git. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Version 3 skip-worktree answers true without git. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Linked version 4 uses the common config for SHA-256. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Unreadable index or commondir falls back to git. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Invalid commondir, unreadable config or unknown hash falls back to git. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Short, unsupported or split indexes fall back to git. `git_is_sparse_tests.rs::reads_index_or_tags`
+- Only a NUL-delimited record tagged S answers true on fallback. `git_is_sparse_tests.rs::reads_index_or_tags`
+- A failed fallback propagates the reply error. `git_is_sparse_tests.rs::reads_index_or_tags`
+
+## git_sparse_leaves_out
+- Rejects invalid paths before any file read. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Requires an own git directory. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Reads the linked worktree’s own patterns without config. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Missing patterns answer false. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Unreadable patterns fail naming the file. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- The last matching positive pattern keeps a path. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- The last matching negative pattern leaves a path out. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- A path’s own decision precedes its ancestors. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- The nearest decided folder wins. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- A trailing slash asks about a folder. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Unmatched paths are left out. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Unanchored patterns match at depth; slashed patterns start at the top. `git_sparse_leaves_out_tests.rs::reads_patterns`
+- Cone and no-cone patterns use the same matcher. `git_sparse_leaves_out_tests.rs::reads_patterns`
+
+## git_ignore_rule_files
+- Asks for core.excludesFile with the bounded read configuration and policy. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
+- Lists the main or linked working copy’s own exclude before the home-expanded configured path. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
+- Without a local .git lists only the configured path. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
+- An unset key adds no path, with or without a local exclude. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
+- A failed configuration reply leaves the local exclude alone or fails without one. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
+- A runner error propagates even when a local exclude exists. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
+
+## git_ignore_rule_files_by_role
+- Asks for core.excludesFile with the bounded read configuration and policy. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+- Lists RepositoryExclude then ExcludesFile in a main working copy. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+- Lists WorkingCopyExclude first in a linked copy and resolves the common exclude from commondir. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+- An unreadable commondir supplies no RepositoryExclude. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+- Without a local .git lists only ExcludesFile. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+- A failed configuration reply leaves local excludes alone or fails without them. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+- A runner error propagates even when a local exclude exists. `src/ignore/git_ignore_rule_files_by_role_tests.rs::ordered_roles`
+
+## git_is_ignored
+- Runs bounded check-ignore -q on a relative path made absolute under the supplied folder. `src/ignore/git_is_ignored_tests.rs::check_path`
+- An absolute path stays absolute. `src/ignore/git_is_ignored_tests.rs::check_path`
+- Falls back to the joined path when absolute fails. `src/ignore/git_is_ignored_tests.rs::check_path`
+- Exit zero means ignored and exit one means visible. `src/ignore/git_is_ignored_tests.rs::check_path`
+- Other exits and runner failures return errors. `src/ignore/git_is_ignored_tests.rs::check_path`
+
+## git_ignored_folders
+- Asks ls-files for ignored entries with standard excludes, directory collapsing and NUL separators. `src/ignore/git_ignored_folders_tests.rs::listing`
+- Retains both a collapsed folder and its listed children in git order. `src/ignore/git_ignored_folders_tests.rs::listing`
+- The whole working directory is not an entry. `src/ignore/git_ignored_folders_tests.rs::listing`
+- Git and runner failures propagate. `src/ignore/git_ignored_folders_tests.rs::listing`
+
+## git_untracked_folders
+- Asks ls-files for other entries with standard excludes, directory collapsing and NUL separators. `src/ignore/git_untracked_folders_tests.rs::listing`
+- Keeps collapsed folders and loose files in git order. `src/ignore/git_untracked_folders_tests.rs::listing`
+- The whole working directory is not an entry. `src/ignore/git_untracked_folders_tests.rs::listing`
+- Git and runner failures propagate. `src/ignore/git_untracked_folders_tests.rs::listing`
+
+## git_folder_ignored_files
+- Uses subfolder rules for matching files relative to the root. `src/ignore/git_folder_ignored_files_tests.rs::local_rules`
+- An empty folder returns no files. `src/ignore/git_folder_ignored_files_tests.rs::local_rules`
+
+## git_folder_ignored_folders
+- Uses subfolder rules and stops before reading a matching folder. `src/ignore/git_folder_ignored_folders_tests.rs::local_rules`
+- An empty folder returns no folders. `src/ignore/git_folder_ignored_folders_tests.rs::local_rules`
+
+## folder_entries
+- Builds slash-separated relative paths for files and folders. `src/ignore/folder_entries_tests.rs::entries`
+- Skips .git and both file and folder forms of .jj. `src/ignore/folder_entries_tests.rs::entries`
+- Treats links as files without following them. `src/ignore/folder_entries_tests.rs::entries`
+- Names an unreadable folder or missing entry in Failed. `src/ignore/folder_entries_tests.rs::entries`
+
+## holds_git
+- Recognizes a nested .git directory. `src/ignore/holds_git_tests.rs::nested_repository`
+- Recognizes a linked worktree’s .git file. `src/ignore/holds_git_tests.rs::nested_repository`
+- Recognizes a dangling .git link without following it. `src/ignore/holds_git_tests.rs::nested_repository`
+- An absent .git does not stop descent. `src/ignore/holds_git_tests.rs::nested_repository`
+
+## read_ignore_level
+- Reads nested rules with the offset of their directory. `src/ignore/read_ignore_level_tests.rs::rules`
+- Preserves an escaped leading hash as a literal pattern. `src/ignore/read_ignore_level_tests.rs::rules`
+- Drops unescaped trailing spaces. `src/ignore/read_ignore_level_tests.rs::rules`
+- A missing .gitignore supplies no rules. `src/ignore/read_ignore_level_tests.rs::rules`
+- Other read failures name the .gitignore. `src/ignore/read_ignore_level_tests.rs::rules`
+
+## walk_ignored_root
+- Refuses a missing or non-folder root with Failed naming it. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Returns relative paths sorted by bytes. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Includes descendants of ignored folders in file mode. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Honors negation unless the parent is excluded. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Does not descend into nested repositories even under ignored folders. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Includes matching tracked files without reading the index. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Ignores rules outside the root and repository excludes. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Lists only the outermost excluded directory in folder mode. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Lists an ignored nested repository without descending into it. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+- Lists matching links as files and excludes links and files from folder results. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`

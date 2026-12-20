@@ -17,7 +17,7 @@ pub fn git_sparse_off(
     let index = dir.join(reply_utf8_line(reply(&index_read, GitLimit::Bounded)?)?);
     if !files.exists(&index) {
         git_fill_through_own_index(policy, dir, &index)?;
-    } else if !is_partial_copy(policy, dir, &GIT_ENV_STORED, &[], GitLimit::Bounded)? && !git_is_sparse(policy, dir)? {
+    } else if !is_partial_copy(policy, dir, &GIT_ENV_STORED, &[], GitLimit::Bounded)? && !git_is_sparse(run, files, policy, dir)? {
         return Ok(());
     }
     let (disabled, _) = run.locks_left_after(&locks, || reply(&["sparse-checkout", "disable"], GitLimit::Unlimited));

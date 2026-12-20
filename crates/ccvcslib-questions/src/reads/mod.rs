@@ -15,6 +15,13 @@ mod git_system_version;
 mod git_file_kind_settings;
 mod git_config_origin;
 mod prefetch_missing_blobs;
+mod unhashed_content;
+#[cfg(test)]
+mod git_config_origin_tests;
+#[cfg(test)]
+mod path_contents_at_tests;
+#[cfg(test)]
+mod unhashed_content_tests;
 #[cfg(test)]
 mod prefetch_missing_blobs_tests;
 #[cfg(test)]

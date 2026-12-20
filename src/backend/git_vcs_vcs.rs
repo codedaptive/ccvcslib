@@ -171,20 +171,16 @@ impl Vcs for GitVcs {
         git_files(self.policy, dir)
     }
 
-    /// `git_is_ignored`; No Tensile call site today.
     fn is_ignored(&self, dir: &Path, path: &Path) -> Result<bool, VcsError> {
-        git_is_ignored(self.policy, dir, path)
+        git_is_ignored(&RealGitRun, &RealGitFiles, self.policy, dir, path)
     }
 
-    /// `git_ignored_folders`; No Tensile call site today.
     fn ignored_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
-        git_ignored_folders(self.policy, dir)
+        git_ignored_folders(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_ignore_rule_files`: `<git dir>/info/exclude` (when `dir` has its own `.git`), then `core.excludesFile`;
-    /// No Tensile call site today.
     fn ignore_rule_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_ignore_rule_files(self.policy, dir)
+        git_ignore_rule_files(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     /// `git_nested_repositories`; No Tensile call site today.
@@ -192,14 +188,12 @@ impl Vcs for GitVcs {
         git_nested_repositories(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_own_repository`, from the file system alone; No Tensile call site today.
     fn own_repository(&self, dir: &Path) -> Result<OwnRepository, VcsError> {
-        Ok(git_own_repository(dir))
+        Ok(git_own_repository(&RealGitFiles, dir))
     }
 
-    /// `git_untracked_folders`; No Tensile call site today.
     fn untracked_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
-        git_untracked_folders(self.policy, dir)
+        git_untracked_folders(&RealGitRun, self.policy, dir)
     }
 
     /// `git_shared_store` (an answer that is not UTF-8 is Failed); No Tensile call site today.
@@ -227,14 +221,12 @@ impl Vcs for GitVcs {
         git_common_ancestor(&RealGitRun, self.policy, dir, name)
     }
 
-    /// `git_mid_rewrite`, from the file system alone; No Tensile call site today.
     fn mid_rewrite(&self, dir: &Path) -> Result<bool, VcsError> {
-        Ok(git_mid_rewrite(dir))
+        Ok(git_mid_rewrite(&RealGitFiles, dir))
     }
 
-    /// `git_uncommitted_paths`; No Tensile call site today.
     fn uncommitted_paths(&self, dir: &Path) -> Result<Vec<UncommittedPath>, VcsError> {
-        git_uncommitted_paths(self.policy, dir)
+        git_uncommitted_paths(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     /// `git_files_at_revision`: every file, link and nested repository `revision` holds.
@@ -686,9 +678,8 @@ impl Vcs for GitVcs {
         git_commit_signature(&RealGitRun, self.policy, dir, commit)
     }
 
-    /// `git_is_sparse`: the index file read directly, or one bounded `ls-files -t -z -- :/`; answers Tessera's Done 9.
     fn is_sparse(&self, dir: &Path) -> Result<bool, VcsError> {
-        git_is_sparse(self.policy, dir)
+        git_is_sparse(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     /// `git_tracks_path`: one bounded `ls-files -z --cached` of the literal path; answers Tessera's Done 9.
@@ -696,37 +687,28 @@ impl Vcs for GitVcs {
         git_tracks_path(&RealGitRun, self.policy, dir, path)
     }
 
-    /// `git_ignore_rule_files_by_role`: the exclude files from the git dir's files, then one bounded
-    /// `config --get core.excludesFile`; answers Tessera's Done 9.
     fn ignore_rule_files_by_role(&self, dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
-        git_ignore_rule_files_by_role(self.policy, dir)
+        git_ignore_rule_files_by_role(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
-    /// `git_worktree_link`: the `.git` entry and the files it names, no git run; answers Tessera's Done 9.
     fn worktree_link(&self, dir: &Path) -> Result<WorktreeLink, VcsError> {
-        git_worktree_link(dir)
+        git_worktree_link(&RealGitFiles, dir)
     }
 
-    /// `git_folder_ignored_files`: the folder's own `.gitignore` files, no git run; answers Jin's ccjin.
     fn folder_ignored_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_folder_ignored_files(dir)
+        git_folder_ignored_files(&RealGitFiles, dir)
     }
 
-    /// `git_folder_ignored_folders`: the folder's own `.gitignore` files, no git run; answers Jin.
     fn folder_ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_folder_ignored_folders(dir)
+        git_folder_ignored_folders(&RealGitFiles, dir)
     }
 
-    /// `git_sparse_leaves_out`: the git dir's `info/sparse-checkout`, no git run; answers Jin's ccjin.
     fn sparse_leaves_out(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
-        git_sparse_leaves_out(dir, path)
+        git_sparse_leaves_out(&RealGitFiles, dir, path)
     }
 
-    /// `git_head_watch_paths`: HEAD, the ref's loose file or folder and packed-refs, or the reftable stacks'
-    /// `tables.list`,
-    /// from the files; no git run; answers Tessera's Done 9.
     fn head_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_head_watch_paths(dir)
+        git_head_watch_paths(&RealGitFiles, dir)
     }
 
     /// `git_file_kind_settings`: one bounded `git config --get-regexp` for `core.fileMode` and `core.symlinks`, git's
@@ -735,10 +717,8 @@ impl Vcs for GitVcs {
         git_file_kind_settings(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_config_origin`: one bounded `git config --show-scope --show-origin -z --get` for `key`, its origin made
-    /// absolute by one more bounded `rev-parse --show-toplevel` where git printed it relative; answers Wuji.
     fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {
-        git_config_origin(self.policy, dir, key)
+        git_config_origin(&RealGitRun, &RealGitFiles, self.policy, dir, key)
     }
 
     /// `git_uncommitted_diff_as_stored`: question 21's runs with `core.fileMode` as `dir`'s configuration sets it and
