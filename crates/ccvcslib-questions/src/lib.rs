@@ -8,6 +8,15 @@ mod sparse;
 mod remotes;
 mod replay;
 mod changes;
+mod git_request;
+mod git_lock_request;
+#[cfg(test)]
+mod git_request_tests;
+#[cfg(test)]
+mod git_lock_request_tests;
+
+pub(crate) use git_request::git_request;
+pub(crate) use git_lock_request::git_lock_request;
 
 pub use reads::*;
 pub use refs::*;
@@ -21,6 +30,8 @@ pub use replay::*;
 pub use changes::*;
 
 pub(crate) use changes::exit_error_with_stdout;
+pub(crate) use changes::git_check_tree;
+pub(crate) use changes::git_set_index_file;
 pub(crate) use changes::git_tracked_diff;
 pub(crate) use changes::staged_listing;
 pub(crate) use commits::commit_tree_as_configured;
