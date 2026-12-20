@@ -11,7 +11,11 @@ fn git_first_parent_line_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, left: &str, right: &str| {
         git_first_parent_line(run, Lifecycle, dir, &Revision(left.into()), &Revision(right.into()))
     };
-    for (left, right) in [("abcd", b), (a, "1234")] {
+    let full = "a".repeat(64);
+    for (left, right) in [
+        ("abcd", b), (a, "1234"), ("abcd", &full), ("--exclude-first-parent-only", &full),
+        (&"a".repeat(39), &full), (&full, "abcd"), (&full, "HEAD"), (&full, &"a".repeat(65)), (&full, ""),
+    ] {
         let run = ScriptedGitRun::new(vec![]);
         assert_eq!(ask(&run, left, right), Err(VcsError::Failed("not a revision id".into())));
         assert!(run.asked().is_empty());

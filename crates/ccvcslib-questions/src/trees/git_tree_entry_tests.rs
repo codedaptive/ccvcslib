@@ -10,7 +10,19 @@ fn git_tree_entry_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, id: &str, path: &Path| {
         git_tree_entry(run, Lifecycle, Path::new("repo"), &Revision(id.into()), path)
     };
-    for (id, path) in [("abcd", "file"), (tree, ""), (tree, "dir/"), (tree, "x\0y")] {
+    for (id, path, message) in [
+        ("abcd", "file", "not a revision id"),
+        ("HEAD", "file", "not a revision id"),
+        ("--all", "file", "not a revision id"),
+        (tree, "", "not a usable tree path: \"\""),
+        (tree, "a/", "not a usable tree path: \"a/\""),
+        (tree, "a\0b", "not a usable tree path: \"a\\0b\""),
+    ] {
+        let run = ScriptedGitRun::new(vec![]);
+        assert_eq!(ask(&run, id, Path::new(path)), Err(VcsError::Failed(message.into())));
+        assert!(run.asked().is_empty());
+    }
+    for (id, path) in [(tree, "dir/"), (tree, "x\0y")] {
         let run = ScriptedGitRun::new(vec![]);
         assert!(matches!(ask(&run, id, Path::new(path)), Err(VcsError::Failed(e)) if e.exit_status.is_none()));
         assert!(run.asked().is_empty());

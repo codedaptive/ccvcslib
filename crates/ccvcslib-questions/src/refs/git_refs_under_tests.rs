@@ -8,8 +8,10 @@ use std::path::Path;
 fn refs_under_requests_and_answers() {
     let dir = Path::new("repo");
     let idle = ScriptedGitRun::new(vec![]);
-    assert_eq!(git_refs_under(&idle, Hook, dir, "main"), Err(VcsError::Failed("not a full ref name".into())));
-    assert!(idle.asked().is_empty());
+    for prefix in ["main", "heads/", "-refs/", "--count=1", "HEAD"] {
+        assert_eq!(git_refs_under(&idle, Hook, dir, prefix), Err(VcsError::Failed("not a full ref name".into())));
+        assert!(idle.asked().is_empty());
+    }
     let lines = b"abcd refs/heads/main\nef01 refs/tags/v1\n";
     let branch = RefValue { name: "refs/heads/main".into(), id: Revision("abcd".into()) };
     let tag = RefValue { name: "refs/tags/v1".into(), id: Revision("ef01".into()) };

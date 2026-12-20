@@ -9,9 +9,15 @@ fn stored_contents_requests_and_answers() {
     let dir = Path::new("repo");
     let idle = ScriptedGitRun::new(vec![]);
     assert_eq!(git_stored_contents(&idle, Hook, dir, &[]), Ok(vec![]));
-    assert_eq!(git_stored_contents(&idle, Hook, dir, &["abcd".into(), "HEAD".into()]),
-        Err(VcsError::Failed("not a revision id".into())));
-    assert!(idle.asked().is_empty());
+    let id = "8baef1b4abc478178b004d62031cf7fe6db6f903";
+    for ids in [
+        vec!["abcd", "HEAD"], vec!["not-hex"], vec!["HEAD"], vec!["--batch-all-objects"],
+        vec![""], vec![id, "HEAD:README.md"], vec![id, "abc"],
+    ] {
+        let ids: Vec<String> = ids.into_iter().map(String::from).collect();
+        assert_eq!(git_stored_contents(&idle, Hook, dir, &ids), Err(VcsError::Failed("not a revision id".into())), "{ids:?}");
+        assert!(idle.asked().is_empty());
+    }
     for (reply, expected) in [
         (GitReply::Ok(b"abcd blob 2\na\0\nface blob 1\nb\n".to_vec()), Ok(vec![vec![97, 0], vec![98]])),
         (GitReply::Ok(b"abcd missing\n".to_vec()), Err(VcsError::Failed("cat-file: header \"abcd missing\"".into()))),

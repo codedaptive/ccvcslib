@@ -7,9 +7,11 @@ use std::path::Path;
 #[test]
 fn git_change_identity_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, id: &str| git_change_identity(run, Lifecycle, Path::new("repo"), &Revision(id.into()));
-    let run = ScriptedGitRun::new(vec![]);
-    assert_eq!(ask(&run, "abcd"), Err(VcsError::Failed("not a revision id".into())));
-    assert!(run.asked().is_empty());
+    for id in ["abcd", "HEAD", "--output=x", &"a".repeat(41), &"a".repeat(39), &"g".repeat(40), ""] {
+        let run = ScriptedGitRun::new(vec![]);
+        assert_eq!(ask(&run, id), Err(VcsError::Failed("not a revision id".into())));
+        assert!(run.asked().is_empty());
+    }
     let id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let exit = GitReply::Exit { status: Some(128), stderr: "unknown".into(), args: vec![], signal: None };
     let patch = GitReply::Ok(b"patch\xff\n".to_vec());

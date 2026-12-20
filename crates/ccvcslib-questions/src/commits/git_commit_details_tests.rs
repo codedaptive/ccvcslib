@@ -23,9 +23,11 @@ pub(super) fn check_commit_reads(asked: &[GitAsked], id: &str) {
 #[test]
 fn git_commit_details_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, id: &str| git_commit_details(run, Lifecycle, Path::new("repo"), &Revision(id.into()));
-    let run = ScriptedGitRun::new(vec![]);
-    assert_eq!(ask(&run, "abcd"), Err(VcsError::Failed("not a revision id".into())));
-    assert!(run.asked().is_empty());
+    for id in ["abcd", &"a".repeat(39), &"a".repeat(41), &"a".repeat(65), "--all", "HEAD", &format!("{}^", "a".repeat(39)), ""] {
+        let run = ScriptedGitRun::new(vec![]);
+        assert_eq!(ask(&run, id), Err(VcsError::Failed("not a revision id".into())));
+        assert!(run.asked().is_empty());
+    }
     let id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let tree = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     let object = format!("tree {tree}\nauthor A\ncommitter B\n\nstored\n");

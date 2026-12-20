@@ -8,7 +8,7 @@ use std::path::Path;
 fn is_valid_ref_name_requests_and_answers() {
     let dir = Path::new("repo");
     let idle = ScriptedGitRun::new(vec![]);
-    for name in ["", "main", "--help", "refs/heads/a\0b"] {
+    for name in ["", "main", "--help", "heads/main", "-refs/heads/x", "--normalize", "refs/heads/a\0b"] {
         assert_eq!(git_is_valid_ref_name(&idle, Hook, dir, name), Ok(false), "{name:?}");
         assert!(idle.asked().is_empty());
     }

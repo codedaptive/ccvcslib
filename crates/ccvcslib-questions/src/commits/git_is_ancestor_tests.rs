@@ -11,7 +11,10 @@ fn git_is_ancestor_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, left: &str, right: &str| {
         git_is_ancestor(run, Lifecycle, dir, &Revision(left.into()), &Revision(right.into()))
     };
-    for (left, right) in [("abcd", b), (a, "1234")] {
+    for (left, right) in [
+        ("abcd", b), (a, "1234"), ("abcd", a), ("--all", a), (&"a".repeat(41), a),
+        (a, "abcd"), (a, "HEAD"), (a, &format!("{}~", "a".repeat(39))), (a, ""),
+    ] {
         let run = ScriptedGitRun::new(vec![]);
         assert_eq!(ask(&run, left, right), Err(VcsError::Failed("not a revision id".into())));
         assert!(run.asked().is_empty());

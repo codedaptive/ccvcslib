@@ -11,6 +11,27 @@ fn bytes_only_reached_by_requests_and_answers() {
     assert_eq!(git_bytes_only_reached_by(&idle, Hook, dir, &[]), Ok(0));
     assert_eq!(git_bytes_only_reached_by(&idle, Hook, dir, &["main".into()]),
         Err(VcsError::Failed("not a full ref name".into())));
+    for (refs, message) in [
+        (vec!["heads/main"], "not a full ref name"),
+        (vec!["refs/heads/ok", "-x"], "not a full ref name"),
+        (vec!["refs/heads/a..b"], "not a plain ref name: 'refs/heads/a..b'"),
+        (vec!["refs/heads/a@{1}"], "not a plain ref name: 'refs/heads/a@{1}'"),
+        (vec!["refs/heads/a^"], "not a plain ref name: 'refs/heads/a^'"),
+        (vec!["refs/heads/a~1"], "not a plain ref name: 'refs/heads/a~1'"),
+        (vec!["refs/heads/a:b"], "not a plain ref name: 'refs/heads/a:b'"),
+        (vec!["refs/heads/a?"], "not a plain ref name: 'refs/heads/a?'"),
+        (vec!["refs/heads/*"], "not a plain ref name: 'refs/heads/*'"),
+        (vec!["refs/heads/[ab]"], "not a plain ref name: 'refs/heads/[ab]'"),
+        (vec!["refs/heads/a\\b"], "not a plain ref name: 'refs/heads/a\\b'"),
+        (vec!["refs/heads/a\0b"], "not a plain ref name: 'refs/heads/a\0b'"),
+        (vec!["refs/heads/a b"], "not a plain ref name: 'refs/heads/a b'"),
+        (vec!["refs/heads/a\tb"], "not a plain ref name: 'refs/heads/a\tb'"),
+        (vec!["refs/heads/ok", "refs/heads/*"], "not a plain ref name: 'refs/heads/*'"),
+    ] {
+        let refs: Vec<String> = refs.into_iter().map(String::from).collect();
+        assert_eq!(git_bytes_only_reached_by(&idle, Hook, dir, &refs), Err(VcsError::Failed(message.into())), "{refs:?}");
+        assert!(idle.asked().is_empty());
+    }
     for bad in ["..", "@{", "^", "~", ":", "?", "*", "[", "\\", "\0", " ", "\t"] {
         let name = format!("refs/a{bad}b");
         assert_eq!(git_bytes_only_reached_by(&idle, Hook, dir, &["refs/good".into(), name.clone()]),

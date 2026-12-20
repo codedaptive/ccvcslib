@@ -17,6 +17,11 @@ fn listing_size_requests_and_answers() {
         (Listing::Diff { from: Revision("a".repeat(41)), to: Revision(b.into()), paths: vec![] }, "not a revision id"),
         (Listing::LogWithPatches { base: Revision(a.into()), tip: Revision(b.into()), paths: vec!["--output=x".into()] }, "not a usable path"),
         (Listing::Diff { from: Revision(a.into()), to: Revision(b.into()), paths: vec!["-p".into()] }, "not a usable path"),
+        (Listing::LogWithPatches { base: Revision("abcd".into()), tip: Revision(a.into()), paths: vec![] }, "not a revision id"),
+        (Listing::Diff { from: Revision("a".repeat(41)), to: Revision(a.into()), paths: vec![] }, "not a revision id"),
+        (Listing::LogWithPatches { base: Revision(a.into()), tip: Revision(a.into()), paths: vec!["--output=x".into()] }, "not a usable path"),
+        (Listing::Diff { from: Revision(a.into()), to: Revision(a.into()), paths: vec!["-p".into()] }, "not a usable path"),
+        (Listing::DiffToWorkingCopy { paths: vec!["-x".into()] }, "not a usable path"),
         (Listing::DiffToWorkingCopy { paths: vec!["--all".into()] }, "not a usable path"),
         (Listing::DiffToWorkingCopy { paths: vec!["a\0b".into()] }, "not a usable path"),
     ] {

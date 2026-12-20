@@ -7,7 +7,7 @@ use std::path::Path;
 
 #[test]
 fn changed_between_requests_and_answers() {
-    for (from, to) in [("HEAD", "1234"), ("abcd", "-x")] {
+    for (from, to) in [("HEAD", "1234"), ("abcd", "-x"), ("--all", "abcd"), ("abcd", "HEAD")] {
         let run = script(vec![]);
         assert_eq!(git_changed_between(&run, Hook, Path::new("repo"), &Revision(from.into()), &Revision(to.into())),
             Err(VcsError::Failed("not a revision id".into())));

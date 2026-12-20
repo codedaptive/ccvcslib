@@ -12,9 +12,12 @@ fn git_series_comparison_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, [a, b, c, d]: [&str; 4]| {
         git_series_comparison(run, Lifecycle, Path::new("repo"), range(a, b), range(c, d))
     };
-    for i in 0..4 {
-        let mut invalid = ids;
-        invalid[i] = "abcd";
+    let [a, b, c, d] = ids;
+    for invalid in [
+        ["abcd", b, c, d], [a, "abcd", c, d], [a, b, "abcd", d], [a, b, c, "abcd"],
+        ["abcd", a, a, a], [a, "HEAD", a, a], [a, a, "--creation-factor=1", a], [a, a, a, ""],
+        [a, &format!("{a}..{b}"), a, a], [a, a, a, &"a".repeat(41)],
+    ] {
         let run = ScriptedGitRun::new(vec![]);
         assert_eq!(ask(&run, invalid), Err(VcsError::Failed("not a revision id".into())));
         assert!(run.asked().is_empty());

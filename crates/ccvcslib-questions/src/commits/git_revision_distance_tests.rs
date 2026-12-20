@@ -11,7 +11,8 @@ fn git_revision_distance_requests_and_answers() {
     let ask = |run: &ScriptedGitRun, left: &str, right: &str| {
         git_revision_distance(run, Lifecycle, dir, &Revision(left.into()), &Revision(right.into()))
     };
-    for (left, right) in [("--all", b), (a, "HEAD")] {
+    let long = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01234567890";
+    for (left, right) in [("--all", b), (a, "HEAD"), ("--all", a), ("abc", a), (long, a), (a, "abc"), (a, long)] {
         let run = ScriptedGitRun::new(vec![]);
         assert_eq!(ask(&run, left, right), Err(VcsError::Failed("not a revision id".into())));
         assert!(run.asked().is_empty());

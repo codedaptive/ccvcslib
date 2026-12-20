@@ -7,10 +7,12 @@ use std::path::Path;
 
 #[test]
 fn working_tree_diff_requests_and_answers() {
-    let run = script(vec![]);
-    assert_eq!(git_working_tree_diff(&run, Hook, Path::new("repo"), &Revision("HEAD".into())),
-        Err(VcsError::Failed("not a revision id".into())));
-    assert!(run.asked().is_empty());
+    for base in ["HEAD", "-x", "", "abc", "main..HEAD"] {
+        let run = script(vec![]);
+        assert_eq!(git_working_tree_diff(&run, Hook, Path::new("repo"), &Revision(base.into())),
+            Err(VcsError::Failed("not a revision id".into())));
+        assert!(run.asked().is_empty());
+    }
     for (reply, expected) in [
         (GitReply::Ok(b"\xff\0".to_vec()), Ok(vec![255, 0])),
         (outside(), Err(VcsError::NotAWorkingCopy)),

@@ -9,8 +9,10 @@ fn ref_value_requests_and_answers() {
     let dir = Path::new("repo");
     let read = &[("GIT_NO_LAZY_FETCH", Some("1"))][..];
     let idle = ScriptedGitRun::new(vec![]);
-    assert_eq!(git_ref_value(&idle, Hook, dir, "main", read), Err(VcsError::Failed("not a full ref name".into())));
-    assert!(idle.asked().is_empty());
+    for name in ["main", "heads/main", "-refs/heads/main", "--all", "", "HEAD"] {
+        assert_eq!(git_ref_value(&idle, Hook, dir, name, read), Err(VcsError::Failed("not a full ref name".into())));
+        assert!(idle.asked().is_empty());
+    }
     for (own, reply, expected) in [
         (read, GitReply::Ok(b"abcd refs/heads/a\n".to_vec()), Ok(Some(Revision("abcd".into())))),
         (&[], GitReply::Exit { status: Some(128), stderr: "fatal: \'refs/heads/a\' - not a valid ref\n".into(),

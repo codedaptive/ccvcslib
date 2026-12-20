@@ -2,8 +2,6 @@ mod backend;
 #[cfg(test)]
 mod interfaces;
 #[cfg(test)]
-mod history;
-#[cfg(test)]
 mod repositories;
 
 pub use ccvcslib_data::AddedLines;

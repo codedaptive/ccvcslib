@@ -13,9 +13,13 @@ fn file_at_revision_requests_and_answers() {
         assert_eq!(git_file_at_revision(&idle, Hook, dir, &Revision(invalid.into()), "file.txt"),
             Err(VcsError::Failed("not a revision id".into())), "{invalid}");
     }
-    assert_eq!(git_file_at_revision(&idle, Hook, dir, &Revision("HEAD".into()), "-a"),
-        Err(VcsError::Failed("not a revision id".into())));
-    assert_eq!(git_file_at_revision(&idle, Hook, dir, &id, "-a"), Ok(None));
+    for path in ["-a", "-file.txt"] {
+        assert_eq!(git_file_at_revision(&idle, Hook, dir, &Revision("HEAD".into()), path),
+            Err(VcsError::Failed("not a revision id".into())));
+        assert_eq!(git_file_at_revision(&idle, Hook, dir, &id, path), Ok(None));
+        assert!(idle.asked().is_empty());
+    }
+    assert_eq!(git_file_at_revision(&idle, Hook, dir, &Revision("A".repeat(64)), "-file.txt"), Ok(None));
     assert!(idle.asked().is_empty());
     for (reply, expected) in [
         (GitReply::Ok(vec![32, 255, 10]), Ok(Some(" \u{fffd}\n".into()))),

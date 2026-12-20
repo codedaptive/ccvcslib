@@ -11,6 +11,12 @@ fn added_lines_requests_and_answers() {
     assert_eq!(git_added_lines(&run, Hook, Path::new("repo"), &Revision("HEAD".into()), &["-p".into(), "x".into()]),
         Err(VcsError::Failed("not a revision id".into())));
     assert!(run.asked().is_empty());
+    for base in ["", "abc", "HEAD", "--all", "main~1", &"a".repeat(65)] {
+        let run = script(vec![]);
+        assert_eq!(git_added_lines(&run, Hook, Path::new("repo"), &Revision(base.into()), &["file.txt".into()]),
+            Err(VcsError::Failed("not a revision id".into())));
+        assert!(run.asked().is_empty());
+    }
     for (reply, expected) in [
         (GitReply::Ok(b"+++ x\n@@ -0,0 +1 @@\n+line\n".to_vec()), Ok(vec![AddedLines {
             path: "x".into(), lines: vec![LineRange { start: 1, end: 2 }],
