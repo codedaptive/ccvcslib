@@ -80,6 +80,18 @@ impl GitFiles for ScriptedGitFiles {
         self.temp_dir.clone()
     }
 
+    fn fresh_name(&self, dir: &Path, stem: &str) -> PathBuf {
+        let tree = paths(self, Asked::FreshName(dir.into(), stem.into()));
+        let mut n = 0usize;
+        loop {
+            let path = dir.join(format!("{stem}-{n}"));
+            if !tree.contains_key(&path) {
+                return path;
+            }
+            n += 1;
+        }
+    }
+
     fn absolute(&self, path: &Path) -> io::Result<PathBuf> {
         self.record(Asked::Absolute(path.into()));
         if path.as_os_str().is_empty() {

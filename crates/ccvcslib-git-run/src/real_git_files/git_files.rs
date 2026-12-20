@@ -65,6 +65,10 @@ impl GitFiles for RealGitFiles {
         std::env::temp_dir()
     }
 
+    fn fresh_name(&self, dir: &Path, stem: &str) -> PathBuf {
+        super::fresh_name::fresh_name(dir, stem)
+    }
+
     fn absolute(&self, path: &Path) -> io::Result<PathBuf> {
         std::path::absolute(path)
     }

@@ -1,14 +1,12 @@
 use super::RunFolder;
+use crate::RealGitFiles;
 use ccvcslib_data::VcsError;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-static NEXT_RUN: AtomicU64 = AtomicU64::new(0);
+use ccvcslib_run_api::GitFiles;
 
 impl RunFolder {
     pub fn make() -> Result<RunFolder, VcsError> {
         loop {
-            let n = NEXT_RUN.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("ccvcslib-run-{}-{n}", std::process::id()));
+            let path = RealGitFiles.fresh_name(&std::env::temp_dir(), "ccvcslib-run");
             match std::fs::create_dir(&path) {
                 Ok(()) => return Ok(RunFolder(path)),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,

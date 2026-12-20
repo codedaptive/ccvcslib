@@ -15,5 +15,6 @@ pub enum GitFilesAsked {
     CreateDir(PathBuf),
     RemoveDirAll(PathBuf),
     TempDir,
+    FreshName(PathBuf, String),
     Absolute(PathBuf),
 }

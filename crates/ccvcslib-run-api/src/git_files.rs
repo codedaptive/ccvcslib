@@ -16,5 +16,6 @@ pub trait GitFiles {
     fn create_dir(&self, path: &Path) -> io::Result<()>;
     fn remove_dir_all(&self, path: &Path) -> io::Result<()>;
     fn temp_dir(&self) -> PathBuf;
+    fn fresh_name(&self, dir: &Path, stem: &str) -> PathBuf;
     fn absolute(&self, path: &Path) -> io::Result<PathBuf>;
 }

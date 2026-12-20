@@ -64,6 +64,10 @@
 - Removes the folder and its child. `git_files_tests.rs::real_git_files_meets_contract`
 - A second removal returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
 
+## RealGitFiles::fresh_name
+
+- Returns an unused name under the requested folder with the given stem and skips it once created. `git_files_tests.rs::real_git_files_meets_contract`
+
 ## RealGitFiles::temp_dir
 - Returns the system temporary directory. `git_files_tests.rs::real_git_files_meets_contract`
 

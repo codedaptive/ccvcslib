@@ -97,6 +97,10 @@
 - Removes the folder and its child. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A second removal returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
+## GitFiles::fresh_name
+
+- Returns an unused name under the requested folder with the given stem and skips it once created. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
 ## GitFiles::temp_dir
 - Returns the fixture's temporary directory. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
