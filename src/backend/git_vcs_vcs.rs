@@ -269,15 +269,12 @@ impl Vcs for GitVcs {
         git_make_repository(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
-    /// `git_record_nested_repository`; no time limit; answers Tensile's runners recording a submodule.
     fn record_nested_repository(&self, dir: &Path, path: &str, revision: &Revision) -> Result<(), VcsError> {
-        git_record_nested_repository(self.policy, dir, path, revision)
+        git_record_nested_repository(&ccvcslib_git_run::RealGitRun, self.policy, dir, path, revision)
     }
 
-    /// `git_track_paths_with_kinds`; its prefix read bounded, its add, listing and index write with no time limit;
-    /// answers Tensile's runners adding a sealed copy's files with their kinds.
     fn track_paths_with_kinds(&self, dir: &Path, paths: &[(String, RevisionEntryKind)]) -> Result<(), VcsError> {
-        git_track_paths_with_kinds(self.policy, dir, paths)
+        git_track_paths_with_kinds(&ccvcslib_git_run::RealGitRun, self.policy, dir, paths)
     }
 
     /// `git_copy_repository_at`; no time limit; answers Tensile's runners copying a submodule.
@@ -295,14 +292,12 @@ impl Vcs for GitVcs {
         git_working_tree_diff(&RealGitRun, self.policy, dir, base)
     }
 
-    /// `git_stage_all`; no time limit; answers Tao's cli recording a baseline.
     fn stage_all(&self, dir: &Path) -> Result<(), VcsError> {
-        git_stage_all(self.policy, dir)
+        git_stage_all(&ccvcslib_git_run::RealGitRun, self.policy, dir)
     }
 
-    /// `git_commit_index`; the commit with no time limit and no hook run; answers Tao's cli recording a baseline.
     fn commit_index(&self, dir: &Path, name: &str, email: &str, message: &str) -> Result<Revision, VcsError> {
-        git_commit_index(self.policy, dir, name, email, message)
+        git_commit_index(&ccvcslib_git_run::RealGitRun, self.policy, dir, name, email, message)
     }
 
     /// `git_ref_value`: the id one full ref points at.
@@ -411,19 +406,17 @@ impl Vcs for GitVcs {
         git_listing_size(&RealGitRun, self.policy, dir, listing)
     }
 
-    /// `git_move_refs`: one `update-ref --stdin -z` transaction, the refs read back only when git refuses it.
     fn move_refs(
         &self,
         dir: &Path,
         moves: &[RefMove],
         label: Option<&OperationLabel>,
     ) -> Result<MoveRefsOutcome, VcsError> {
-        git_move_refs(self.policy, dir, moves, label)
+        git_move_refs(&ccvcslib_git_run::RealGitRun, self.policy, dir, moves, label)
     }
 
-    /// `git_put_on_branch`: the branch read, then `symbolic-ref HEAD` pointed at it.
     fn put_on_branch(&self, dir: &Path, branch: &str, label: Option<&OperationLabel>) -> Result<(), VcsError> {
-        git_put_on_branch(self.policy, dir, branch, label)
+        git_put_on_branch(&ccvcslib_git_run::RealGitRun, self.policy, dir, branch, label)
     }
 
     /// `git_commit_tree`: one bounded `commit-tree` run writing the commit object only.
@@ -436,7 +429,7 @@ impl Vcs for GitVcs {
         author: Option<Person>,
         committer: Option<Person>,
     ) -> Result<Revision, VcsError> {
-        git_commit_tree(self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
+        git_commit_tree(&ccvcslib_git_run::RealGitRun, self.policy, dir, tree, parents, message, author.as_ref(), committer.as_ref())
     }
 
     /// `git_commit_tree_signed_if_configured`: the bounded `commit.gpgsign` read, `commit_tree`'s run, and when
@@ -451,12 +444,12 @@ impl Vcs for GitVcs {
         committer: Option<Person>,
     ) -> Result<SignedCommitOutcome, VcsError> {
         let (author, committer) = (author.as_ref(), committer.as_ref());
-        git_commit_tree_signed_if_configured(self.policy, dir, tree, parents, message, author, committer)
+        git_commit_tree_signed_if_configured(&ccvcslib_git_run::RealGitRun, self.policy, dir, tree, parents, message, author, committer)
     }
 
     /// `git_write_blob`: one bounded `hash-object -w --no-filters --stdin` run writing the blob object only.
     fn write_blob(&self, dir: &Path, bytes: &[u8]) -> Result<Revision, VcsError> {
-        git_write_blob(self.policy, dir, bytes)
+        git_write_blob(&ccvcslib_git_run::RealGitRun, self.policy, dir, bytes)
     }
 
     /// `git_merge_trees`: one bounded `merge-tree --write-tree` run writing the merged tree's objects only.
@@ -468,7 +461,7 @@ impl Vcs for GitVcs {
         base: Option<Revision>,
         attributes_from: &Revision,
     ) -> Result<MergeOutcome, VcsError> {
-        git_merge_trees(self.policy, dir, ours, theirs, base.as_ref(), attributes_from)
+        git_merge_trees(&ccvcslib_git_run::RealGitRun, self.policy, dir, ours, theirs, base.as_ref(), attributes_from)
     }
 
     fn replay_onto(
@@ -479,7 +472,7 @@ impl Vcs for GitVcs {
         onto: &Revision,
         attributes_from: &Revision,
     ) -> Result<ReplayOutcome, VcsError> {
-        git_replay_onto(self.policy, dir, base, tip_ref, onto, attributes_from)
+        git_replay_onto(&ccvcslib_git_run::RealGitRun, self.policy, dir, base, tip_ref, onto, attributes_from)
     }
 
     /// `git_can_replay`: `replay -h` read once per git program and kept.
@@ -562,17 +555,17 @@ impl Vcs for GitVcs {
 
     /// `git_pack_store`: one `maintenance run --task=gc` with no time limit.
     fn pack_store(&self, dir: &Path) -> Result<(), VcsError> {
-        git_pack_store(self.policy, dir)
+        git_pack_store(&ccvcslib_git_run::RealGitRun, self.policy, dir)
     }
 
     /// `git_files_as_tree`: the copy's files from its top, excludes left out, as a tree on a temp index from `base`.
     fn files_as_tree(&self, dir: &Path, base: &Revision, excludes: &[Exclude]) -> Result<Revision, VcsError> {
-        git_files_as_tree(self.policy, dir, base, excludes)
+        git_files_as_tree(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, self.policy, dir, base, excludes)
     }
 
     /// `git_index_as_tree`: the index as a tree, written from a copy of it, or its unmerged paths.
     fn index_as_tree(&self, dir: &Path) -> Result<IndexTreeOutcome, VcsError> {
-        git_index_as_tree(self.policy, dir)
+        git_index_as_tree(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, self.policy, dir)
     }
 
     /// `git_tree_with_paths`: `base`'s tree with paths taken from `from`, written on a temporary index.
@@ -583,12 +576,12 @@ impl Vcs for GitVcs {
         from: &Revision,
         paths: &[String],
     ) -> Result<TreeWithPathsOutcome, VcsError> {
-        git_tree_with_paths(self.policy, dir, base, from, paths)
+        git_tree_with_paths(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, self.policy, dir, base, from, paths)
     }
 
     /// `git_tree_of_entries`: a tree of the given entries, written on a fresh temporary index.
     fn tree_of_entries(&self, dir: &Path, entries: &[TreeEntryAt]) -> Result<Revision, VcsError> {
-        git_tree_of_entries(self.policy, dir, entries)
+        git_tree_of_entries(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, self.policy, dir, entries)
     }
 
     /// `git_move_working_copy`: two tree checks, a refresh, a dry-run check and `read-tree -m -u`; when git refuses,
