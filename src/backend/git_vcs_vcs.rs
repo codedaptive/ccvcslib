@@ -603,7 +603,7 @@ impl Vcs for GitVcs {
     /// `git_set_index`: the tree check, `read-tree --reset`, the sparse setting read and, on a partial copy, the
     /// skip-worktree marks on entries outside the cone whose files are absent from disk.
     fn set_index(&self, dir: &Path, tree: &Revision) -> Result<(), VcsError> {
-        git_set_index(&RealGitRun, self.policy, dir, tree)
+        git_set_index(&RealGitRun, &RealGitFiles, self.policy, dir, tree)
     }
 
     /// `git_write_paths_from`: the tree check, one `ls-tree` that refuses a path `tree` lacks, the prefetch of the

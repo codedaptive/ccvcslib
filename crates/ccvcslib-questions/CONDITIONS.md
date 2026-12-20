@@ -55,10 +55,12 @@
 ## git_set_index_file
 - Rejects empty and short revisions before any run and non-tree objects before reset. `changes/git_set_index_file_tests.rs::working_copy_run_git_set_index_file`
 - Checks the tree under the stored environment, then resets the named index with the supplied config and propagates refusal. `changes/git_set_index_file_tests.rs::working_copy_run_git_set_index_file`
+- Uses the named index and supplied config for the sparse read and cone runs at the resolved top, marking only absent outside entries. `changes/git_set_index_file_tests.rs::private_index_marks_only_missing_outside_paths_from_the_top`
 
 ## git_set_index
 - Rejects empty and short revisions before requesting locks. `changes/git_set_index_tests.rs::working_copy_run_git_set_index`
 - Holds the index lock span across tree validation and reset, uses the stored environment without extra config and propagates refusal. `changes/git_set_index_tests.rs::working_copy_run_git_set_index`
+- Stops after an unset sparse setting and skips update-index when the only outside file is present. `changes/git_set_index_tests.rs::set_index_stops_at_unset_sparse_config_or_present_outside_file`
 
 ## git_write_paths_from
 - Rejects invalid revision ids, empty paths and NUL-containing paths before any run. `changes/git_write_paths_from_tests.rs::working_copy_run_restore`
@@ -101,6 +103,7 @@
 ## git_sparse_off
 - Requests index, config and worktree config locks and propagates a lock read failure. `sparse/git_sparse_off_tests.rs::git_sparse_off_requests`
 - Sends the bounded rev-parse index read with the stored environment and propagates its failure before file access. `sparse/git_sparse_off_tests.rs::git_sparse_off_requests`
+- Reads the sparse setting with the stored environment and bounded limit for an existing index, then disables a partial copy without a time limit. `sparse/git_sparse_off_tests.rs::sparse_off_disables_a_partial_copy_with_an_existing_index`
 
 ## git_remote_refs
 - Refuses empty, dash-led and NUL-containing remotes before any run. `remotes/git_remote_refs_tests.rs::git_remote_refs_contract`
