@@ -208,10 +208,6 @@
 ## git_run_counted
 - Returns the size of status output in bytes. `tests/vcs/git_vcs_tree_and_misc_reads.rs::listing_size`
 
-## git_run_fixed_diff
-- Returns uncolored range differences despite color.ui=always. `tests/vcs/git_vcs_commit_reads.rs::series_comparison`
-- Preserves the old-to-new direction. `tests/vcs/git_vcs_commit_reads.rs::series_comparison`
-
 ## git_run_no_config
 - Ignores repository trailer separators. `tests/vcs/git_vcs_tree_and_misc_reads.rs::message_trailers`
 - Ignores global and system trailer separators. `tests/vcs/git_vcs_tree_and_misc_reads.rs::message_trailers`

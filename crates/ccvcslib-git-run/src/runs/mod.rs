@@ -10,7 +10,6 @@ mod git_joined_read;
 mod git_run_unlimited;
 mod git_run_with_input;
 mod git_run_signing;
-mod git_run_fixed_diff;
 mod git_run_no_config;
 mod git_run_lock_paths;
 mod git_run_lock_paths_full;
@@ -29,7 +28,6 @@ mod git_run_signing_integration;
 
 pub use git_run::git_run;
 pub use git_run_counted::git_run_counted;
-pub use git_run_fixed_diff::git_run_fixed_diff;
 pub use git_run_lock_paths::git_run_lock_paths;
 pub use git_run_lock_paths_full::git_run_lock_paths_full;
 pub use git_run_no_config::git_run_no_config;

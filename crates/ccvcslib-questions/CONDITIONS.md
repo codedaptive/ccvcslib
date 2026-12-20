@@ -315,6 +315,8 @@
 ## git_series_comparison
 - Invalid endpoints: Refuses an abbreviated id in each of the four positions before any run. `commits/git_series_comparison_tests.rs::git_series_comparison_requests_and_answers`
 - Comparison: Requests both ranges without color or a single attribute source, replaces invalid UTF-8 and preserves exit failure. `commits/git_series_comparison_tests.rs::git_series_comparison_requests_and_answers`
+- On git: returns uncolored range differences despite color.ui=always. `tests/vcs/git_vcs_commit_reads.rs::series_comparison`
+- On git: preserves the old-to-new direction. `tests/vcs/git_vcs_commit_reads.rs::series_comparison`
 
 ## git_can_replay
 - Capability: Probes the named program and maps present and missing usage to true and false. `replay/git_can_replay_tests.rs::git_can_replay_requests_and_answers`
