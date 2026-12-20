@@ -3,7 +3,7 @@ levels = ["zut", "zit", "rit"]
 [[runner]]
 name = "rs"
 kind = "cargo"
-roots = ["."]
+roots = [".", "crates"]
 
 [[zone]]
 name = "lib"
