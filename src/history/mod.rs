@@ -29,6 +29,4 @@ mod git_added_lines_tests;
 #[cfg(test)]
 mod git_listing_size_tests;
 #[cfg(test)]
-mod git_files_at_revision_tests;
-#[cfg(test)]
 mod git_stored_contents_tests;

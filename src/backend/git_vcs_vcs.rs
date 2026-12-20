@@ -128,12 +128,12 @@ use std::path::{Path, PathBuf};
 impl Vcs for GitVcs {
     /// `git_revision`; Tensile's cli asks it.
     fn revision(&self, dir: &Path) -> Result<Revision, VcsError> {
-        git_revision(self.policy, dir, &ccvcslib_text::GIT_READ_ENV)
+        git_revision(&RealGitRun, self.policy, dir, &ccvcslib_text::GIT_READ_ENV)
     }
 
     /// `git_tracked_entries`; Tensile's cli and runners ask it.
     fn tracked_entries(&self, dir: &Path) -> Result<Vec<TrackedEntry>, VcsError> {
-        git_tracked_entries(self.policy, dir)
+        git_tracked_entries(&RealGitRun, self.policy, dir)
     }
 
     /// `git_make_working_copy_at`; Tensile's runners ask it when they make a scratch checkout.
@@ -143,27 +143,27 @@ impl Vcs for GitVcs {
 
     /// `git_resolve_revision`; Tensile's runners, receipts and cli ask it (S-121).
     fn resolve_revision(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
-        git_resolve_revision(self.policy, dir, name)
+        git_resolve_revision(&RealGitRun, self.policy, dir, name)
     }
 
     /// `git_changed_between`; No Tensile call site today (R-24.5 names the question).
     fn changed_between(&self, dir: &Path, from: &Revision, to: &Revision) -> Result<Vec<ChangedPath>, VcsError> {
-        git_changed_between(self.policy, dir, from, to)
+        git_changed_between(&RealGitRun, self.policy, dir, from, to)
     }
 
     /// `git_changes`; No Tensile call site today (S-121).
     fn changes(&self, dir: &Path, since: &ChangesSince) -> Result<Option<Changes>, VcsError> {
-        git_changes(self.policy, dir, since)
+        git_changes(&RealGitRun, self.policy, dir, since)
     }
 
     /// `git_dirty_paths`; No Tensile call site today.
     fn dirty_paths(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
-        git_dirty_paths(self.policy, dir)
+        git_dirty_paths(&RealGitRun, self.policy, dir)
     }
 
     /// `git_tracked_changes`; Tensile's cli asks it (S-121).
     fn tracked_changes(&self, dir: &Path) -> Result<bool, VcsError> {
-        git_tracked_changes(self.policy, dir)
+        git_tracked_changes(&RealGitRun, self.policy, dir)
     }
 
     /// `git_files`; Tensile's cli asks it.
@@ -189,7 +189,7 @@ impl Vcs for GitVcs {
 
     /// `git_nested_repositories`; No Tensile call site today.
     fn nested_repositories(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
-        git_nested_repositories(self.policy, dir)
+        git_nested_repositories(&RealGitRun, self.policy, dir)
     }
 
     /// `git_own_repository`, from the file system alone; No Tensile call site today.
@@ -204,27 +204,27 @@ impl Vcs for GitVcs {
 
     /// `git_shared_store` (an answer that is not UTF-8 is Failed); No Tensile call site today.
     fn shared_store(&self, dir: &Path) -> Result<PathBuf, VcsError> {
-        git_shared_store(self.policy, dir)
+        git_shared_store(&RealGitRun, self.policy, dir)
     }
 
     /// `git_sibling_working_copies`; No Tensile call site today.
     fn sibling_working_copies(&self, dir: &Path) -> Result<Vec<SiblingWorkingCopy>, VcsError> {
-        git_sibling_working_copies(self.policy, dir)
+        git_sibling_working_copies(&RealGitRun, self.policy, dir)
     }
 
     /// `git_working_copy_root` (an answer that is not UTF-8 is Failed); Tensile's cli and runners ask it.
     fn working_copy_root(&self, dir: &Path) -> Result<PathBuf, VcsError> {
-        git_working_copy_root(self.policy, dir)
+        git_working_copy_root(&RealGitRun, self.policy, dir)
     }
 
     /// `git_revision_distance`; No Tensile call site today.
     fn revision_distance(&self, dir: &Path, a: &Revision, b: &Revision) -> Result<u64, VcsError> {
-        git_revision_distance(self.policy, dir, a, b)
+        git_revision_distance(&RealGitRun, self.policy, dir, a, b)
     }
 
     /// `git_common_ancestor`; No Tensile call site today (S-121).
     fn common_ancestor(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
-        git_common_ancestor(self.policy, dir, name)
+        git_common_ancestor(&RealGitRun, self.policy, dir, name)
     }
 
     /// `git_mid_rewrite`, from the file system alone; No Tensile call site today.
@@ -239,28 +239,28 @@ impl Vcs for GitVcs {
 
     /// `git_files_at_revision`: every file, link and nested repository `revision` holds.
     fn files_at_revision(&self, dir: &Path, revision: &Revision) -> Result<Vec<RevisionEntry>, VcsError> {
-        git_files_at_revision(self.policy, dir, revision)
+        git_files_at_revision(&RealGitRun, self.policy, dir, revision)
     }
 
     /// `git_stored_contents`; Tensile's receipts ask it.
     fn stored_contents(&self, dir: &Path, ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
-        git_stored_contents(self.policy, dir, ids)
+        git_stored_contents(&RealGitRun, self.policy, dir, ids)
     }
 
     /// `git_file_at_revision`; tools' orphans reads pre-images through it (S-121).
     fn file_at_revision(&self, dir: &Path, revision: &Revision, path: &str) -> Result<Option<String>, VcsError> {
-        git_file_at_revision(self.policy, dir, revision, path)
+        git_file_at_revision(&RealGitRun, self.policy, dir, revision, path)
     }
 
     /// `git_file_bytes_at_revision`: the bytes of `path` at `revision` as git stores them; None when the revision has
     /// nothing there.
     fn file_bytes_at_revision(&self, dir: &Path, revision: &Revision, path: &str) -> Result<Option<Vec<u8>>, VcsError> {
-        git_file_bytes_at_revision(self.policy, dir, revision, path)
+        git_file_bytes_at_revision(&RealGitRun, self.policy, dir, revision, path)
     }
 
     /// `git_added_lines`: the lines each file gained in the working tree against `base`.
     fn added_lines(&self, dir: &Path, base: &Revision, paths: &[String]) -> Result<Vec<AddedLines>, VcsError> {
-        git_added_lines(self.policy, dir, base, paths)
+        git_added_lines(&RealGitRun, self.policy, dir, base, paths)
     }
 
     /// `git_nested_repository_pins`; answers what Tensile's runners ask git for an index's nested repositories.
@@ -270,7 +270,7 @@ impl Vcs for GitVcs {
 
     /// `git_uncommitted_diff`; answers what Tensile's runners ask git for tracked changes.
     fn uncommitted_diff(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
-        git_uncommitted_diff(self.policy, dir)
+        git_uncommitted_diff(&RealGitRun, self.policy, dir)
     }
 
     /// `git_make_repository`; no time limit; answers Tensile's runners making a sealed copy and its submodules.
@@ -296,12 +296,12 @@ impl Vcs for GitVcs {
 
     /// `git_untracked_entries`; no time limit; answers Tensile's runners' listings and its build id's untracked files.
     fn untracked_entries(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_untracked_entries(self.policy, dir)
+        git_untracked_entries(&RealGitRun, self.policy, dir)
     }
 
     /// `git_working_tree_diff`; no time limit; answers what Tensile's build id asks git for the working tree's changes.
     fn working_tree_diff(&self, dir: &Path, base: &Revision) -> Result<Vec<u8>, VcsError> {
-        git_working_tree_diff(self.policy, dir, base)
+        git_working_tree_diff(&RealGitRun, self.policy, dir, base)
     }
 
     /// `git_stage_all`; no time limit; answers Tao's cli recording a baseline.
@@ -316,78 +316,78 @@ impl Vcs for GitVcs {
 
     /// `git_ref_value`: the id one full ref points at.
     fn ref_value(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
-        git_ref_value(self.policy, dir, name, &ccvcslib_text::GIT_READ_ENV)
+        git_ref_value(&RealGitRun, self.policy, dir, name, &ccvcslib_text::GIT_READ_ENV)
     }
 
     /// `git_refs_under`: the refs whose names start with a prefix.
     fn refs_under(&self, dir: &Path, prefix: &str) -> Result<Vec<RefValue>, VcsError> {
-        git_refs_under(self.policy, dir, prefix)
+        git_refs_under(&RealGitRun, self.policy, dir, prefix)
     }
 
     /// `git_is_valid_ref_name`: whether a name is a well-formed full ref name.
     fn is_valid_ref_name(&self, dir: &Path, name: &str) -> Result<bool, VcsError> {
-        git_is_valid_ref_name(self.policy, dir, name)
+        git_is_valid_ref_name(&RealGitRun, self.policy, dir, name)
     }
 
     /// `git_own_store`: the store folder of a working copy's own.
     fn own_store(&self, dir: &Path) -> Result<PathBuf, VcsError> {
-        git_own_store(self.policy, dir)
+        git_own_store(&RealGitRun, self.policy, dir)
     }
 
     /// `git_checked_out`: the branch and commit checked out, in one git run.
     fn checked_out(&self, dir: &Path) -> Result<CheckedOut, VcsError> {
-        git_checked_out(self.policy, dir)
+        git_checked_out(&RealGitRun, self.policy, dir)
     }
 
     /// `git_working_copy_changes`: the changed, untracked and conflicted paths of the whole working copy.
     fn working_copy_changes(&self, dir: &Path) -> Result<WorkingCopyChanges, VcsError> {
-        git_working_copy_changes(self.policy, dir)
+        git_working_copy_changes(&RealGitRun, self.policy, dir)
     }
 
     /// `git_partial_paths`: the cone folders of a partial working copy.
     fn partial_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_partial_paths(self.policy, dir)
+        git_partial_paths(&RealGitRun, self.policy, dir)
     }
 
     /// `git_commit_details`: what one commit stores, read from the object itself, and from git's own log for its
     /// persons and for a re-encoded message.
     fn commit_details(&self, dir: &Path, commit: &Revision) -> Result<CommitDetails, VcsError> {
-        git_commit_details(self.policy, dir, commit)
+        git_commit_details(&RealGitRun, self.policy, dir, commit)
     }
 
     /// `git_commits_between`: the commits one reaches and another does not, parents first.
     fn commits_between(&self, dir: &Path, base: &Revision, tip: &Revision) -> Result<Vec<Revision>, VcsError> {
-        git_commits_between(self.policy, dir, base, tip)
+        git_commits_between(&RealGitRun, self.policy, dir, base, tip)
     }
 
     /// `git_first_parent_line`: the first-parent line one commit has that another cannot reach.
     fn first_parent_line(&self, dir: &Path, base: &Revision, tip: &Revision) -> Result<Vec<Revision>, VcsError> {
-        git_first_parent_line(self.policy, dir, base, tip)
+        git_first_parent_line(&RealGitRun, self.policy, dir, base, tip)
     }
 
     /// `git_merge_base`: the best common ancestor of two given commits.
     fn merge_base(&self, dir: &Path, a: &Revision, b: &Revision) -> Result<Option<Revision>, VcsError> {
-        git_merge_base(self.policy, dir, a, b)
+        git_merge_base(&RealGitRun, self.policy, dir, a, b)
     }
 
     /// `git_is_ancestor`: whether one commit is reachable from another.
     fn is_ancestor(&self, dir: &Path, a: &Revision, b: &Revision) -> Result<bool, VcsError> {
-        git_is_ancestor(self.policy, dir, a, b)
+        git_is_ancestor(&RealGitRun, self.policy, dir, a, b)
     }
 
     /// `git_change_identity`: the stable patch id of one commit's change against its first parent.
     fn change_identity(&self, dir: &Path, commit: &Revision) -> Result<Option<String>, VcsError> {
-        git_change_identity(self.policy, dir, commit)
+        git_change_identity(&RealGitRun, self.policy, dir, commit)
     }
 
     /// `git_series_comparison`: git's range-diff of two series of commits.
     fn series_comparison(&self, dir: &Path, old: SeriesRange, new: SeriesRange) -> Result<String, VcsError> {
-        git_series_comparison(self.policy, dir, old, new)
+        git_series_comparison(&RealGitRun, self.policy, dir, old, new)
     }
 
     /// `git_tree_entry`: the entry at one path from the root of a tree or commit.
     fn tree_entry(&self, dir: &Path, tree: &Revision, path: &Path) -> Result<Option<TreeEntry>, VcsError> {
-        git_tree_entry(self.policy, dir, tree, path)
+        git_tree_entry(&RealGitRun, self.policy, dir, tree, path)
     }
 
     /// `git_hooks_folder`: the absolute folder git runs the hooks from, and the `core.hooksPath` value as written.
@@ -397,7 +397,7 @@ impl Vcs for GitVcs {
 
     /// `git_message_trailers`: a message's trailers, read in an empty temporary folder with no configuration file.
     fn message_trailers(&self, _dir: &Path, message: &str) -> Result<Vec<(String, String)>, VcsError> {
-        git_message_trailers(self.policy, message)
+        git_message_trailers(&RealGitRun, self.policy, message)
     }
 
     /// `git_remote_refs`; the network read with no time limit.
@@ -412,12 +412,12 @@ impl Vcs for GitVcs {
 
     /// `git_bytes_only_reached_by`: the disk bytes of the objects only the given refs reach.
     fn bytes_only_reached_by(&self, dir: &Path, refs: &[String]) -> Result<u64, VcsError> {
-        git_bytes_only_reached_by(self.policy, dir, refs)
+        git_bytes_only_reached_by(&RealGitRun, self.policy, dir, refs)
     }
 
     /// `git_listing_size`: the characters a listing prints, counted as git writes them.
     fn listing_size(&self, dir: &Path, listing: Listing) -> Result<u64, VcsError> {
-        git_listing_size(self.policy, dir, listing)
+        git_listing_size(&RealGitRun, self.policy, dir, listing)
     }
 
     /// `git_move_refs`: one `update-ref --stdin -z` transaction, the refs read back only when git refuses it.
@@ -493,7 +493,7 @@ impl Vcs for GitVcs {
 
     /// `git_can_replay`: `replay -h` read once per git program and kept.
     fn can_replay(&self, dir: &Path) -> Result<bool, VcsError> {
-        git_can_replay(self.policy, dir)
+        git_can_replay(&RealGitRun, self.policy, dir)
     }
 
     /// `git_make_empty_working_copy`: one `worktree add --no-checkout` run, no file written.
@@ -613,7 +613,7 @@ impl Vcs for GitVcs {
         message: &str,
         trailers: &[(String, String)],
     ) -> Result<String, VcsError> {
-        git_message_with_trailers(self.policy, message, trailers)
+        git_message_with_trailers(&RealGitRun, self.policy, message, trailers)
     }
 
     /// `git_set_index`: the tree check, `read-tree --reset`, the sparse setting read and, on a partial copy, the
@@ -637,7 +637,7 @@ impl Vcs for GitVcs {
 
     /// `git_system_version`: one bounded `git version`, read against the write floor 2.46.0.
     fn system_version(&self, dir: &Path) -> Result<SystemVersion, VcsError> {
-        git_system_version(self.policy, dir)
+        git_system_version(&RealGitRun, self.policy, dir)
     }
 
     /// `git_commit_with_hooks`: the private index set (no time limit), pre-commit and commit-msg through `git hook run`
@@ -677,13 +677,13 @@ impl Vcs for GitVcs {
 
     /// `git_index_entries`: one bounded `ls-files -s -z --full-name -- :/`; answers Jin's runners.
     fn index_entries(&self, dir: &Path) -> Result<Vec<IndexEntry>, VcsError> {
-        git_index_entries(self.policy, dir)
+        git_index_entries(&RealGitRun, self.policy, dir)
     }
 
     /// `git_commit_signature`: a bounded cat-file --batch of the commit, then a bounded log read; answers Tao's
     /// approvals by signature.
     fn commit_signature(&self, dir: &Path, commit: &Revision) -> Result<CommitSignature, VcsError> {
-        git_commit_signature(self.policy, dir, commit)
+        git_commit_signature(&RealGitRun, self.policy, dir, commit)
     }
 
     /// `git_is_sparse`: the index file read directly, or one bounded `ls-files -t -z -- :/`; answers Tessera's Done 9.
@@ -693,7 +693,7 @@ impl Vcs for GitVcs {
 
     /// `git_tracks_path`: one bounded `ls-files -z --cached` of the literal path; answers Tessera's Done 9.
     fn tracks_path(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
-        git_tracks_path(self.policy, dir, path)
+        git_tracks_path(&RealGitRun, self.policy, dir, path)
     }
 
     /// `git_ignore_rule_files_by_role`: the exclude files from the git dir's files, then one bounded
@@ -732,7 +732,7 @@ impl Vcs for GitVcs {
     /// `git_file_kind_settings`: one bounded `git config --get-regexp` for `core.fileMode` and `core.symlinks`, git's
     /// defaults where unset; answers Jin.
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
-        git_file_kind_settings(self.policy, dir)
+        git_file_kind_settings(&RealGitRun, self.policy, dir)
     }
 
     /// `git_config_origin`: one bounded `git config --show-scope --show-origin -z --get` for `key`, its origin made
@@ -744,6 +744,6 @@ impl Vcs for GitVcs {
     /// `git_uncommitted_diff_as_stored`: question 21's runs with `core.fileMode` as `dir`'s configuration sets it and
     /// the objects read as stored; answers Jin.
     fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
-        git_uncommitted_diff_as_stored(self.policy, dir)
+        git_uncommitted_diff_as_stored(&RealGitRun, self.policy, dir)
     }
 }
