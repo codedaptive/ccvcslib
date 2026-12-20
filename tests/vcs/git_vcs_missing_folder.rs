@@ -66,13 +66,6 @@ fn system_version_outside_a_repository() {
 }
 
 #[test]
-fn stage_all_outside_a_repository() {
-    let tmp = TempDir::new("missing-folder-stage-outside");
-    assert_outside(&tmp.path);
-    assert_eq!(GitVcs::default().stage_all(&tmp.path), Err(VcsError::NotAWorkingCopy));
-}
-
-#[test]
 fn child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy() {
     if std::env::var_os("CCVCSLIB_TEST_NO_GIT_CHILD").is_none() {
         return;

@@ -630,3 +630,163 @@
 - Lists only the outermost excluded directory in folder mode. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
 - Lists an ignored nested repository without descending into it. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
 - Lists matching links as files and excludes links and files from folder results. `src/ignore/walk_ignored_root_tests.rs::rooted_walk`
+
+## RunFolder
+- Made under the temporary folder through fresh_name and create_dir. `run_folder_tests.rs::run_folder_creates_and_removes_a_fresh_directory`
+- A missing temporary folder is Failed("cannot make a temporary folder: ..."). `run_folder_tests.rs::run_folder_creates_and_removes_a_fresh_directory`
+- Dropping it removes the folder. `run_folder_tests.rs::run_folder_creates_and_removes_a_fresh_directory`
+
+## TempIndex (make, env, path)
+- The index path is `index` inside a fresh run folder. `temp_index_tests.rs::temp_index_uses_a_private_unsplit_index_and_drops_its_folder`
+- Its env selects that index and turns split indexes off. `temp_index_tests.rs::temp_index_uses_a_private_unsplit_index_and_drops_its_folder`
+- Dropping it removes its folder. `temp_index_tests.rs::temp_index_uses_a_private_unsplit_index_and_drops_its_folder`
+
+## TempIndex::seeded
+- One bounded rev-parse --git-path index with GIT_READ_CONFIG, GIT_ENV_STORED then the caller's env. `temp_index_seeded_tests.rs::seeded_copies_the_index_named_by_git`
+- Copies the index from the path git answered. `temp_index_seeded_tests.rs::seeded_copies_the_index_named_by_git`
+- A working copy with no index file gives an empty copy. `temp_index_seeded_tests.rs::seeded_copies_the_index_named_by_git`
+- Any other copy error is Failed naming both paths. `temp_index_seeded_tests.rs::seeded_copies_the_index_named_by_git`
+- A git refusal is reply_utf8_line's error, its exit code kept. `temp_index_seeded_tests.rs::seeded_copies_the_index_named_by_git`
+
+## reply_tree_id
+- One full SHA-1 or SHA-256 id line is the tree. `reply_tree_id_tests.rs::reply_tree_id_answers_one_full_id_line`
+- Any other line is Failed naming it; a git failure keeps its words and exit code. `reply_tree_id_tests.rs::reply_tree_id_answers_one_full_id_line`
+
+## is_partial_copy
+- Reads core.sparseCheckout as a boolean with the caller's config, env and limit. `is_partial_copy_tests.rs::is_partial_copy_reads_the_sparse_setting`
+- "true" is partial; false or exit 1 (not set) is not. `is_partial_copy_tests.rs::is_partial_copy_reads_the_sparse_setting`
+- Any other exit, and Unavailable, is reply_error's error. `is_partial_copy_tests.rs::is_partial_copy_reads_the_sparse_setting`
+
+## mark_outside_cone
+- Lists the index entries and feeds them unchanged to sparse-checkout check-rules. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
+- Marks only the entries outside the cone, and runs no update when there are none. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
+- Under Bounded the update runs BoundedWrite; any other limit is kept. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
+- With only_absent, presence is read without following links; files, folders and links on disk are kept. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
+- A missing path and a path beneath a regular file are absent. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
+
+## git_record_nested_repository
+- A revision that is not an object id is refused before any run, the empty path too. `git_record_nested_repository_tests.rs::git_record_nested_repository_requests_and_answers`
+- An empty path is refused before any run. `git_record_nested_repository_tests.rs::git_record_nested_repository_requests_and_answers`
+- Index lock paths, then the unlimited update-index with one literal --cacheinfo argument, GIT_ENV_STORED and no stdin, wrapped by locks_left_after. `git_record_nested_repository_tests.rs::git_record_nested_repository_requests_and_answers`
+- Ok; a failed start, a non-zero exit, NotAWorkingCopy and Unavailable answered as git's reply reads. `git_record_nested_repository_tests.rs::git_record_nested_repository_requests_and_answers`
+
+## git_track_paths_with_kinds
+- No paths is Ok with no run. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+- A path holding NUL, then a Folder kind, is refused before any run. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+- The index lock paths wrap only the literal forced add and the index write. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+- Names NUL-joined on stdin; the prefix read bounded; the listing and the write unlimited; GIT_ENV_STORED on every run and GIT_READ_CONFIG on the reads. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+- Each path written with the listing's object, the prefix and its kind's mode, in the caller's order. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+- A malformed listing, a path missing from it and a gitlink/kind mismatch either way stop before the index write. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+- Ok, Unavailable and git's refusal at each run. `git_track_paths_with_kinds_tests.rs::git_track_paths_with_kinds_requests_and_answers`
+
+## git_stage_all
+- Index lock paths, then the unlimited add -A -- . with hooks off, GIT_ENV_STORED and no stdin, wrapped by locks_left_after. `git_stage_all_tests.rs::git_stage_all_requests_and_answers`
+- Ok; a failed start, a non-zero exit, NotAWorkingCopy (exit 128, not a git repository) and Unavailable. `git_stage_all_tests.rs::git_stage_all_requests_and_answers`
+
+## git_commit_index
+- An empty name or email, a line break or NUL in either, and NUL in the message are refused before any run. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
+- An unarmed call reads no branch and locks HEAD and the index. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
+- An armed call reads the branch (bounded symbolic-ref) and locks it too; a detached HEAD (exit 1) locks HEAD alone. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
+- A refused, Unavailable, empty or non-UTF-8 branch read stops before the commit. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
+- Only the commit is wrapped by locks_left_after: unlimited, unsigned, no hooks, empty allowed, the identity set and the dates removed. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
+- A failed start or wait, Unavailable, exit 128 outside a repository (NotAWorkingCopy) and a non-zero exit with stdout, stderr, args and status. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
+
+## git_move_refs
+- No moves is Moved with no label check and no run. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
+- A refused label comes before the input checks. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
+- Names not full, forbidden bytes, duplicates, bad old or new ids and an impossible delete are refused with no run. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
+- Every moved ref's lock paths, no index; one unlimited transaction wrapped by locks_left_after, with create, update and delete lines on stdin. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
+- GIT_ENV_STORED, with and without the label's pair. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
+- Ok is Moved; an unknown exit, a signal, NotAWorkingCopy and Unavailable answer with no read-back. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
+
+## git_put_on_branch
+- A refused label comes before the branch checks, with no run. `git_put_on_branch_tests.rs::git_put_on_branch_refuses_before_any_run`
+- A branch not starting with refs/, or holding NUL, LF or CR, is refused with no run. `git_put_on_branch_tests.rs::git_put_on_branch_refuses_before_any_run`
+
+## git_commit_tree
+- A tree or parent that is not a full id is refused before git runs. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+- A refused author or committer name, email or date is refused before git runs. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+- A message holding NUL is refused before git runs. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+- Parents in order, --no-gpg-sign, the exact message on stdin, bounded, GIT_ENV_STORED. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+- A given and an absent identity each handled on its own, a root commit included. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+- One full commit id is the answer; an empty or malformed one is Failed. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+- Git's exit code, a failed start and Unavailable kept. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
+
+## git_commit_tree_signed_if_configured
+- Question 54's refusals come before the configuration read. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- The commit.gpgsign read is bounded, with the read config and env. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- Unset or false commits unsigned. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- A value git cannot read as a boolean, a malformed record or an Unavailable read writes nothing. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- A failed unsigned commit stops before signing. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- True signs after the unsigned commit, with the same identities, parents and message. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- A signed success answers the signed id; a malformed signed id is Failed. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- A signing exit is SigningFailed with git's stderr untrimmed. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+- A signal is Failed carrying it; the signing limit is Unavailable. `git_commit_tree_signed_if_configured_tests.rs::signed_tree_requests_and_answers`
+
+## git_write_blob
+- The bytes exactly, NUL and CR LF included, on stdin with --no-filters, bounded, GIT_ENV_STORED. `git_write_blob_tests.rs::write_blob_requests_and_answers`
+- Empty bytes are accepted. `git_write_blob_tests.rs::write_blob_requests_and_answers`
+- One full 40- or 64-digit id is the answer; a malformed or empty answer is Failed. `git_write_blob_tests.rs::write_blob_requests_and_answers`
+- Git's exit code, a failed start and Unavailable kept. `git_write_blob_tests.rs::write_blob_requests_and_answers`
+
+## git_merge_trees
+- ours, theirs, a given base or attributes_from that is not a full id is refused before git runs. `git_merge_trees_tests.rs::git_merge_trees_requests_and_answers`
+- --attr-source and the optional --merge-base in one bounded run with GIT_ENV_STORED. `git_merge_trees_tests.rs::git_merge_trees_requests_and_answers`
+- A clean merge answers the tree. `git_merge_trees_tests.rs::git_merge_trees_requests_and_answers`
+- A conflict answers the tree and the conflicted paths in order, informational fields ignored. `git_merge_trees_tests.rs::git_merge_trees_requests_and_answers`
+- A missing tree, missing conflict paths, an unterminated path and non-UTF-8 output are Failed. `git_merge_trees_tests.rs::git_merge_trees_requests_and_answers`
+- An exit with no tree, git's refusal, a failed start and Unavailable kept. `git_merge_trees_tests.rs::git_merge_trees_requests_and_answers`
+
+## git_replay_onto
+- base, onto or attributes_from that is not a full id is refused before git runs. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- A tip ref not full, starting with a dash, or holding NUL or a line break is refused before git runs. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- A git with no replay command is Failed with no replay run. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- --attr-source, the range, --onto and --ref-action=print when supported, in one unlimited run with GIT_ENV_STORED. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- Update lines become expected-old/new moves; no output is no moves. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- A silent exit 1 is a conflict; exit 1 with output and other exits keep the failure. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- A malformed update, short ids, no final line feed and non-UTF-8 output are Failed. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+- A failed start and Unavailable kept. `git_replay_onto_tests.rs::git_replay_onto_requests_and_answers`
+
+## git_pack_store
+- Only packed-refs' lock asked, and it wraps the maintenance run. `git_pack_store_tests.rs::pack_store_requests_and_answers`
+- A lock-paths failure stops before maintenance. `git_pack_store_tests.rs::pack_store_requests_and_answers`
+- maintenance run --task=gc, unlimited, GIT_ENV_STORED, no --auto. `git_pack_store_tests.rs::pack_store_requests_and_answers`
+- Exit 0 is Ok, a quiet skip included. `git_pack_store_tests.rs::pack_store_requests_and_answers`
+- Git's exit code, a failed start and Unavailable kept. `git_pack_store_tests.rs::pack_store_requests_and_answers`
+
+## git_files_as_tree
+- A base that is not a full id and an unusable exclude are refused before any run or file call. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- Windows backslash excludes are refused before any write. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- Only an empty prefix or one line feed is the working copy's top. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- The base read into a private index with literal pathspecs. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- A partial copy marks the entries outside its cone before the add; broken sparse rules are Failed. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- Folder and exact-path excludes applied in the unlimited sparse add, without literal-pathspec mode. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- write-tree (BoundedWrite) answers the tree id; the temp folder is removed on success and on failure. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+
+## git_index_as_tree
+- Copies the index git names; no index gives the empty tree. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+- write-tree on the private unsplit index, its full id read. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+- An exit with a code lists the unmerged paths from the working copy's top, once each in first-seen order. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+- A malformed unmerged record is its parse failure. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+- An empty or failed listing keeps write-tree's own failure. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+- A signal, Unavailable, a failed wait and a malformed tree id read no unmerged paths. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+- The temp folder is removed on success and on failure. `git_index_as_tree_tests.rs::git_index_as_tree_requests_and_answers`
+
+## git_tree_with_paths
+- base or from that is not a full id is refused before any run or file call. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- Unusable, NotAsStored and Overlap paths are Refused before any run or file call. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- The ls-tree reads are literal and non-recursive, leading dashes and pattern characters included. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- The first folder in from, in path order, is FolderInFrom. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- Only the paths from lacks are read from base; a folder there is FolderInBase. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- Present entries set their mode and id; missing ones get the zero-id remove line. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- No paths reads nothing and writes base's tree. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- An index-write conflict keeps git's failure; Unavailable, a failed start and a malformed id pass on. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+- The temp folder is removed on success and on failure. `git_tree_with_paths_tests.rs::git_tree_with_paths_requests_and_answers`
+
+## git_tree_of_entries
+- Bad paths, duplicates and overlapping entries either way are refused before any run or file call. `git_tree_of_entries_tests.rs::git_tree_of_entries_requests_and_answers`
+- Folder kinds and bad ids are refused before any run or file call. `git_tree_of_entries_tests.rs::git_tree_of_entries_requests_and_answers`
+- File, executable, link and nested-repository entries go on stdin with their exact modes and literal paths. `git_tree_of_entries_tests.rs::git_tree_of_entries_requests_and_answers`
+- No entries skips update-index and answers the empty tree. `git_tree_of_entries_tests.rs::git_tree_of_entries_requests_and_answers`
+- A missing blob keeps git's exit and words; Unavailable and a failed start pass on. `git_tree_of_entries_tests.rs::git_tree_of_entries_requests_and_answers`
+- Runs use the private unsplit index, whose folder is removed on success and on failure. `git_tree_of_entries_tests.rs::git_tree_of_entries_requests_and_answers`
