@@ -16,6 +16,9 @@ pub(super) fn target<'a>(tree: &'a Tree, path: &'a Path) -> io::Result<&'a Path>
 
 pub(super) fn lookup<'a>(tree: &'a Tree, path: &Path, follow: bool) -> io::Result<&'a ScriptedPath> {
     let key = if follow { target(tree, path)? } else { path };
+    if key.ancestors().skip(1).any(|parent| matches!(tree.get(parent), Some(ScriptedPath::File(_)))) {
+        return Err(ErrorKind::NotADirectory.into());
+    }
     tree.get(key).ok_or_else(|| ErrorKind::NotFound.into())
 }
 

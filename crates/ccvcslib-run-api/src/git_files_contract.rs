@@ -30,6 +30,8 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
         ("folder", &folder, true, Ok(PathKind::Folder)),
         ("missing", &missing, true, Err(NotFound)),
         #[cfg(unix)]
+        ("under a file", &file.join("x"), false, Err(std::io::ErrorKind::NotADirectory)),
+        #[cfg(unix)]
         ("link", &link, false, Ok(PathKind::Link)),
         #[cfg(unix)]
         ("link target", &link, true, Ok(PathKind::File)),

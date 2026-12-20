@@ -58,6 +58,7 @@
 - file: Identifies a regular file without following links. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - folder: Identifies a directory with following enabled. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - missing: Returns NotFound for an absent path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- under a file: A Unix no-follow lookup below a regular file returns NotADirectory. `git_files_contract_tests.rs::scripted_git_files_meets_contract` `git_files_tests.rs::real_git_files_meets_contract`
 - link: Identifies a Unix symlink without following it. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - link target: Identifies the file behind a followed Unix symlink. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
