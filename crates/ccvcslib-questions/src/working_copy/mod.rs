@@ -66,3 +66,15 @@ pub use git_working_copy_root::git_working_copy_root;
 pub use git_worktree_link::git_worktree_link;
 pub(crate) use git_move_refusal_paths::git_move_refusal_paths;
 pub(crate) use git_top_level::git_top_level;
+mod own_git_dir;
+mod read_dot_git_entry;
+pub(crate) use own_git_dir::own_git_dir;
+pub(crate) use read_dot_git_entry::read_dot_git_entry;
+#[cfg(test)]
+mod read_dot_git_entry_tests;
+#[cfg(test)]
+mod own_git_dir_tests;
+#[cfg(test)]
+mod git_own_repository_tests;
+#[cfg(test)]
+mod git_worktree_link_tests;

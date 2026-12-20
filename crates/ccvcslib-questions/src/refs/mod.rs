@@ -28,3 +28,5 @@ pub use git_ref_value::git_ref_value;
 pub use git_refs_under::git_refs_under;
 pub use release_tags_reply::release_tags_reply;
 pub(crate) use ref_value_reply::ref_value_reply;
+#[cfg(test)]
+mod git_head_watch_paths_tests;

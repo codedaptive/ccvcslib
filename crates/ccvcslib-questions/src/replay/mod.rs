@@ -23,3 +23,5 @@ pub use git_replay_onto::git_replay_onto;
 pub(crate) use git_replay_usage::git_replay_usage;
 pub(crate) use read_replay::read_replay;
 pub(crate) use read_replay_usage::read_replay_usage;
+#[cfg(test)]
+mod git_mid_rewrite_tests;
