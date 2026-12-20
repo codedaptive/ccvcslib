@@ -1,8 +1,8 @@
 //! `GitVcs::release_tags`: the tags a working copy's `origin` remote has (off the `Vcs` trait: release tooling for
 //! this build's own repositories, not a question about the user's working copy).
 
-use super::git_run::git_run;
-use super::release_tags_reply::release_tags_reply;
+use ccvcslib_git_run::git_run;
+use ccvcslib_questions::release_tags_reply;
 use super::{GitVcs, VcsError};
 use std::path::Path;
 

@@ -1,16 +1,46 @@
-# The Code Chi VCS library: the version-control questions and their git answers, copied from Tessera's crates/vcs at
-# eb05b2ae2 and grown in Tensile's crates/procio/ccvcslib (tensile develop 76e20ee7), its home until v0.1.0.
-[package]
-name = "ccvcslib"
+[workspace]
+members = [
+    "crates/ccvcslib-data",
+    "crates/ccvcslib-text",
+    "crates/ccvcslib-api",
+    "crates/ccvcslib-run-api",
+    "crates/ccvcslib-git-run",
+    "crates/ccvcslib-questions",
+]
+resolver = "2"
+
+[workspace.package]
 version = "1.1.0"
 edition = "2021"
 rust-version = "1.89"
-description = "The Code Chi VCS library: the version-control questions a tool asks, answered with git."
 license = "MIT"
 repository = "https://github.com/codedaptive/ccvcslib"
+
+[package]
+name = "ccvcslib"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The Code Chi VCS library: the version-control questions a tool asks, answered with git."
 readme = "README.md"
 keywords = ["git", "vcs", "version-control", "worktree", "sparse-checkout"]
 categories = ["development-tools"]
+
+[package.metadata.ccvcslib]
+kind = "program"
+
+[dependencies]
+ccvcslib-data = { path = "crates/ccvcslib-data", version = "1.1.0" }
+ccvcslib-text = { path = "crates/ccvcslib-text", version = "1.1.0" }
+ccvcslib-api = { path = "crates/ccvcslib-api", version = "1.1.0" }
+ccvcslib-run-api = { path = "crates/ccvcslib-run-api", version = "1.1.0" }
+ccvcslib-git-run = { path = "crates/ccvcslib-git-run", version = "1.1.0" }
+ccvcslib-questions = { path = "crates/ccvcslib-questions", version = "1.1.0" }
+
+[dev-dependencies]
+ccvcslib-git-run = { path = "crates/ccvcslib-git-run", version = "1.1.0", features = ["test-support"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

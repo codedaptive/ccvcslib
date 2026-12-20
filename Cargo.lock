@@ -6,7 +6,58 @@ version = 4
 name = "ccvcslib"
 version = "1.1.0"
 dependencies = [
+ "ccvcslib-api",
+ "ccvcslib-data",
+ "ccvcslib-git-run",
+ "ccvcslib-questions",
+ "ccvcslib-run-api",
+ "ccvcslib-text",
  "libc",
+]
+
+[[package]]
+name = "ccvcslib-api"
+version = "1.1.0"
+dependencies = [
+ "ccvcslib-data",
+]
+
+[[package]]
+name = "ccvcslib-data"
+version = "1.1.0"
+
+[[package]]
+name = "ccvcslib-git-run"
+version = "1.1.0"
+dependencies = [
+ "ccvcslib-data",
+ "ccvcslib-run-api",
+ "ccvcslib-text",
+ "libc",
+]
+
+[[package]]
+name = "ccvcslib-questions"
+version = "1.1.0"
+dependencies = [
+ "ccvcslib-data",
+ "ccvcslib-git-run",
+ "ccvcslib-run-api",
+ "ccvcslib-text",
+]
+
+[[package]]
+name = "ccvcslib-run-api"
+version = "1.1.0"
+dependencies = [
+ "ccvcslib-data",
+]
+
+[[package]]
+name = "ccvcslib-text"
+version = "1.1.0"
+dependencies = [
+ "ccvcslib-data",
 ]
 
 [[package]]

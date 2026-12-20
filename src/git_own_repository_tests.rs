@@ -1,7 +1,7 @@
 // codechi:test zit
-use crate::git_own_repository::git_own_repository;
+use ccvcslib_questions::git_own_repository;
 use crate::{GitVcs, OwnRepository, Vcs};
-use crate::test_temp_dir::TempDir;
+use ccvcslib_git_run::TempDir;
 use std::fs;
 
 macro_rules! pointer_case {

@@ -2,11 +2,11 @@
 //! Ref writes outlast git's shortened stall and total bounds, but still honor a caller's deadline.
 //! These integration tests live in src to reach the crate-private, thread-local shortened bounds seam.
 
-use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
-use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
-use crate::stop_test_deadlines::STOP_DEADLINES;
-use crate::stop_test_repo::stop_test_repo;
-use crate::test_temp_dir::TempDir;
+use ccvcslib_git_run::SHORTENED_GIT_BOUNDS;
+use ccvcslib_git_run::ShortenedGitBoundsReset;
+use ccvcslib_git_run::STOP_DEADLINES;
+use ccvcslib_git_run::stop_test_repo;
+use ccvcslib_git_run::TempDir;
 use crate::{CallControl, Expected, GitVcs, MoveRefsOutcome, RefMove, Revision, Stop, Vcs, VcsError};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

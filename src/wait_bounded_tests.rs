@@ -2,9 +2,9 @@
 // Uses `unsafe` for libc's `waitpid`, to reap a child outside std so std's own wait fails, and `kill`, to probe a
 // process and to kill a test's process group, which std cannot signal.
 #[cfg(unix)]
-use crate::call_scope::CallScope;
-use crate::git_group::GitGroup;
-use crate::wait_bounded::wait_bounded;
+use ccvcslib_git_run::CallScope;
+use ccvcslib_git_run::GitGroup;
+use ccvcslib_git_run::wait_bounded;
 #[cfg(unix)]
 use crate::{CallControl, Stop, VcsFailure};
 use crate::VcsError;
@@ -83,7 +83,7 @@ fn a_child_that_makes_no_progress_is_killed_after_the_stall_bound() {
 #[cfg(unix)]
 #[test]
 fn an_armed_give_up_stops_the_group() {
-    use crate::test_temp_dir::TempDir;
+    use ccvcslib_git_run::TempDir;
     use std::{fs, thread};
 
     struct GroupCleanup(libc::pid_t);
@@ -198,16 +198,16 @@ fn a_stopped_call_ends_the_wait_with_no_status() {
 #[cfg(unix)]
 #[test]
 fn output_keeps_a_quiet_git_alive_past_the_stall_and_silence_stops_it() {
-    use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
-    use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
+    use ccvcslib_git_run::SHORTENED_GIT_BOUNDS;
+    use ccvcslib_git_run::ShortenedGitBoundsReset;
 
-    let dir = crate::test_temp_dir::TempDir::new("output-counts");
-    crate::stop_test_repo::stop_test_repo(&dir.path);
+    let dir = ccvcslib_git_run::TempDir::new("output-counts");
+    ccvcslib_git_run::stop_test_repo(&dir.path);
     SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
     let _reset = ShortenedGitBoundsReset;
     let control = CallControl::default().deadline(Duration::from_secs(90));
     let _scope = CallScope::enter(&control);
-    let reply = crate::git_run_with_input::git_run_with_input(
+    let reply = ccvcslib_git_run::git_run_with_input(
         &dir.path,
         &[
             "-c",
@@ -217,23 +217,23 @@ fn output_keeps_a_quiet_git_alive_past_the_stall_and_silence_stops_it() {
         crate::GitEnvPolicy::Lifecycle,
         &[],
         None,
-        crate::git_limit::GitLimit::Bounded,
+        ccvcslib_run_api::GitLimit::Bounded,
     );
-    assert_eq!(reply, crate::git_reply::GitReply::Unavailable);
+    assert_eq!(reply, ccvcslib_run_api::GitReply::Unavailable);
     assert!(dir.join("dripped").exists());
 }
 
 #[cfg(unix)]
 mod writer_limits {
-    use crate::git_files_as_tree::git_files_as_tree;
-    use crate::git_limit::GitLimit;
-    use crate::git_reply::GitReply;
-    use crate::git_run_with_input::git_run_with_input;
-    use crate::git_tree_with_paths::git_tree_with_paths;
-    use crate::shortened_git_bounds::SHORTENED_GIT_BOUNDS;
-    use crate::shortened_git_bounds_reset::ShortenedGitBoundsReset;
-    use crate::stop_test_repo::stop_test_repo;
-    use crate::test_temp_dir::TempDir;
+    use ccvcslib_questions::git_files_as_tree;
+    use ccvcslib_run_api::GitLimit;
+    use ccvcslib_run_api::GitReply;
+    use ccvcslib_git_run::git_run_with_input;
+    use ccvcslib_questions::git_tree_with_paths;
+    use ccvcslib_git_run::SHORTENED_GIT_BOUNDS;
+    use ccvcslib_git_run::ShortenedGitBoundsReset;
+    use ccvcslib_git_run::stop_test_repo;
+    use ccvcslib_git_run::TempDir;
     use crate::{GitEnvPolicy, GitVcs, Revision, TreeWithPathsOutcome, Vcs, VcsError};
     use std::fs::OpenOptions;
     use std::io::Write;

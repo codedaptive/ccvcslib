@@ -1,6 +1,6 @@
 //! `GitVcsUnder::run`: one call of a `GitVcsUnder` under its control, and the one place a stop becomes an answer.
 
-use super::call_scope::CallScope;
+use ccvcslib_git_run::CallScope;
 use super::{GitVcs, GitVcsUnder, VcsError};
 
 impl GitVcsUnder {

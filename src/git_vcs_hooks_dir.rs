@@ -1,6 +1,6 @@
 //! `GitVcs::hooks_dir`: where a git working copy's hooks live (off the `Vcs` trait: only git has hooks).
 
-use super::git_hooks_folder::git_hooks_folder;
+use ccvcslib_questions::git_hooks_folder;
 use super::{GitVcs, VcsError};
 use std::path::{Path, PathBuf};
 

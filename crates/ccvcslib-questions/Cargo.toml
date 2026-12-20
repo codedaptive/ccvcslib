@@ -1,0 +1,20 @@
+[package]
+name = "ccvcslib-questions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ccvcslib's version-control question logic; a layer of ccvcslib, used through ccvcslib only."
+
+[package.metadata.ccvcslib]
+kind = "logic"
+
+[dependencies]
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.1.0" }
+ccvcslib-text = { path = "../ccvcslib-text", version = "1.1.0" }
+ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.1.0" }
+ccvcslib-git-run = { path = "../ccvcslib-git-run", version = "1.1.0" }
+
+[dev-dependencies]
+ccvcslib-git-run = { path = "../ccvcslib-git-run", version = "1.1.0", features = ["test-support"] }

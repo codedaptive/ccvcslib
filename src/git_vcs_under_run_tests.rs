@@ -1,5 +1,5 @@
 // codechi:test zut
-use crate::call_scope::CallScope;
+use ccvcslib_git_run::CallScope;
 use crate::{CallControl, CancelHandle, GitVcs, Stop, VcsError};
 use std::cell::Cell;
 use std::path::PathBuf;

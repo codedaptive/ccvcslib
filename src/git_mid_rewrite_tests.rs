@@ -1,7 +1,7 @@
 // codechi:test zit
-use crate::git_mid_rewrite::git_mid_rewrite;
+use ccvcslib_questions::git_mid_rewrite;
 use crate::{GitVcs, Vcs};
-use crate::test_temp_dir::TempDir;
+use ccvcslib_git_run::TempDir;
 use std::fs;
 
 #[test]
