@@ -9,6 +9,6 @@ impl GitVcs {
     /// repository's hooks from, honouring `core.hooksPath` and a linked worktree's shared hooks folder; its errors are
     /// `git_hooks_folder`'s. The fork's `gitHooksDir` (4fdda779 src/sync/git-hooks.ts:75).
     pub fn hooks_dir(&self, dir: &Path) -> Result<PathBuf, VcsError> {
-        git_hooks_folder(self.policy, dir).map(|hooks| hooks.folder)
+        git_hooks_folder(&ccvcslib_git_run::RealGitRun, self.policy, dir).map(|hooks| hooks.folder)
     }
 }

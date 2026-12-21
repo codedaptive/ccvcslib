@@ -1,19 +1,12 @@
-//! `git_commit_tree_signed_if_configured`: question 90, question 54's commit signed when git's configuration says
-//! commits are signed (section 27).
-//!
-//! Its refusal before any run is covered by git_commit_tree_signed_if_configured_tests.rs; what git records by
-//! tests/vcs/git_vcs_signed_commits.rs.
-
-use crate::commit_tree_as_configured;
-use ccvcslib_text::commit_tree_refusals;
-use crate::git_commit_gpgsign;
 use ccvcslib_data::{GitEnvPolicy, Person, Revision, SignedCommitOutcome, VcsError};
+use ccvcslib_run_api::GitRun;
+use ccvcslib_text::commit_tree_refusals;
+use crate::{commit_tree_as_configured, git_commit_gpgsign};
 use std::path::Path;
 
-/// `commit_tree_refusals` before anything runs (Failed, no exit status), then `git_commit_gpgsign`'s bounded read of
-/// `commit.gpgsign` in `dir` (a value git cannot read as a boolean is Failed and nothing is written), then
-/// `commit_tree_as_configured` signing exactly when that read says true.
+#[expect(clippy::too_many_arguments, reason = "question 54 plus the runner and policy")]
 pub fn git_commit_tree_signed_if_configured(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     tree: &Revision,
@@ -23,6 +16,6 @@ pub fn git_commit_tree_signed_if_configured(
     committer: Option<&Person>,
 ) -> Result<SignedCommitOutcome, VcsError> {
     commit_tree_refusals(tree, parents, message, author, committer)?;
-    let sign = git_commit_gpgsign(policy, dir)?;
-    commit_tree_as_configured(policy, dir, tree, parents, message, author, committer, sign)
+    let sign = git_commit_gpgsign(run, policy, dir)?;
+    commit_tree_as_configured(run, policy, dir, tree, parents, message, author, committer, sign)
 }

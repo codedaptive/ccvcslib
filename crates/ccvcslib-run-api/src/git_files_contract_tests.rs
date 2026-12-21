@@ -12,7 +12,15 @@ impl GitFilesFixture for Script {
     }
 
     fn files(&self, paths: Vec<(PathBuf, ScriptedPath)>) -> Self::Files {
-        ScriptedGitFiles::new(paths, None)
+        ScriptedGitFiles::new(paths, None).with_temp_dir(self.temp_dir()).with_cwd(self.cwd())
+    }
+
+    fn temp_dir(&self) -> PathBuf {
+        PathBuf::from("scripted-temp")
+    }
+
+    fn cwd(&self) -> PathBuf {
+        PathBuf::from("scripted-cwd")
     }
 
     #[cfg(unix)]

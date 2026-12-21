@@ -1,17 +1,39 @@
 // codechi:test zut
-use crate::git_remove_working_copy;
-use ccvcslib_data::{GitEnvPolicy, VcsError, VcsFailure};
-use std::path::Path;
+use super::git_make_working_copy_at_tests::invalid;
+use super::git_remove_working_copy;
+use super::git_top_level_tests::{check, denied, refusal};
+use ccvcslib_data::{GitEnvPolicy, VcsError};
+use ccvcslib_run_api::{GitAsked, GitFilesAsked, GitLimit, GitReply, GitScripted, ScriptedGitFiles, ScriptedGitRun};
+use std::path::{Path, PathBuf};
 
 #[test]
-fn git_remove_working_copy_refuses_before_any_run() {
-    // A folder that does not exist: a git run there is NotAWorkingCopy, never Failed with no exit status.
-    let dir = Path::new("/nonexistent/ccvcslib-remove-working-copy");
-    for even_with_changes in [false, true] {
-        let answer = git_remove_working_copy(GitEnvPolicy::Lifecycle, dir, Path::new(""), even_with_changes);
-        assert!(
-            matches!(answer, Err(VcsError::Failed(VcsFailure { exit_status: None, .. }))),
-            "{even_with_changes}: {answer:?}"
-        );
+fn remove() {
+    let dir = Path::new("repo");
+    for (row, copy, force, error) in [
+        ("empty", PathBuf::new(), false, ": invalid input parameter"),
+        ("forced empty", PathBuf::new(), true, ": invalid input parameter"),
+        ("encoding", invalid(), false, "/cwd/\u{fffd} is not valid UTF-8"),
+    ] {
+        let files = ScriptedGitFiles::new(vec![], None).with_cwd("/cwd".into());
+        let run = ScriptedGitRun::new(vec![]);
+        let result = git_remove_working_copy(&run, &files, GitEnvPolicy::Lifecycle, dir, &copy, force);
+        assert_eq!(result, Err(VcsError::Failed(error.into())), "{row}");
+        assert!(run.asked().is_empty(), "{row}");
+    }
+    let target = if cfg!(windows) { "/cwd\\-copy" } else { "/cwd/-copy" };
+    let plain = ["worktree", "remove", "--", target];
+    let forced = ["worktree", "remove", "--force", "--", target];
+    for (row, force, args, reply, expected) in [
+        ("clean", false, &plain[..], GitReply::Ok(vec![]), Ok(())),
+        ("dirty", false, &plain, refusal(), Err(denied())),
+        ("forced", true, &forced, GitReply::Ok(vec![]), Ok(())),
+    ] {
+        let files = ScriptedGitFiles::new(vec![], None).with_cwd("/cwd".into());
+        let run = ScriptedGitRun::new(vec![GitScripted::Reply(Ok(reply))]);
+        let answer = git_remove_working_copy(&run, &files, GitEnvPolicy::Lifecycle, dir, Path::new("-copy"), force);
+        assert_eq!(answer, expected, "{row}");
+        assert_eq!(files.asked(), [GitFilesAsked::Absolute("-copy".into())], "{row}");
+        let [GitAsked::Reply(req)] = &run.asked()[..] else { panic!("{row}") };
+        check(row, req, "repo", args, GitLimit::Unlimited, false);
     }
 }

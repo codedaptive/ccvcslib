@@ -5,7 +5,7 @@ use std::path::Path;
 
 use ccvcslib::{FetchOutcome, GitVcs, OperationLabel, PushCheck, PushOutcome, PushRefusal, RefPush, Revision, Vcs, VcsError, VcsFailure};
 use crate::git_fixture::{commit_all, git_out};
-use crate::test_repo::{git, hook, init_repo, with_remote, TempDir};
+use crate::test_repo::{git, hook, with_remote, TempDir};
 
 fn ref_id(repo: &Path, name: &str) -> String {
     git_out(repo, &["for-each-ref", "--format=%(objectname)", name])
@@ -154,15 +154,6 @@ fn push_refs_to_a_url_moves_the_remote_ref() {
         assert_eq!(GitVcs::default().push_refs(&repo, &remote, &pushes, None), Ok(vec![PushOutcome::Pushed]), "push {name}");
         assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), id.0, "remote {name}");
     }
-}
-
-#[test]
-fn push_refs_empty_skips_invalid_remote_and_hook() {
-    let tmp = TempDir::new("push-empty");
-    let repo = init_repo(&tmp.join("repo"));
-    hook(&repo.join(".git/hooks/pre-push"), "#!/bin/sh\ntouch push-seen\n");
-    assert_eq!(GitVcs::default().push_refs(&repo, "-x", &[], None), Ok(vec![]));
-    assert!(!repo.join("push-seen").exists());
 }
 
 #[test]

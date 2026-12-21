@@ -6,6 +6,8 @@ mod read_push_records;
 mod git_push_refs;
 mod git_pack_store;
 #[cfg(test)]
+mod git_pack_store_tests;
+#[cfg(test)]
 mod classify_fetch_ref_tests;
 #[cfg(test)]
 mod git_fetch_ref_tests;
@@ -20,3 +22,13 @@ pub use git_remote_push_urls::git_remote_push_urls;
 pub use git_remote_refs::git_remote_refs;
 pub(crate) use classify_fetch_ref::classify_fetch_ref;
 pub(crate) use read_push_records::read_push_records;
+
+#[cfg(test)]
+mod git_remote_refs_tests;
+#[cfg(test)]
+mod git_remote_push_urls_tests;
+
+#[cfg(test)]
+mod check_request;
+#[cfg(test)]
+use check_request::check_request;

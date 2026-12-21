@@ -313,6 +313,17 @@
 - Respects folder-only patterns. `levels_exclude_tests.rs::levels_exclude_applies_the_deepest_verdict`
 - Resolves anchors relative to each level. `levels_exclude_tests.rs::levels_exclude_applies_the_deepest_verdict`
 
+## lineage_config_records
+- Returns no records for empty input. `lineage_config_records_tests.rs::lineage_records_keep_valid_pairs`
+- Splits at the first newline, preserving order and empty values. `lineage_config_records_tests.rs::lineage_records_keep_valid_pairs`
+- Skips non-UTF-8 records. `lineage_config_records_tests.rs::lineage_records_keep_valid_pairs`
+- Skips keys without a newline. `lineage_config_records_tests.rs::lineage_records_keep_valid_pairs`
+
+## lineage_trunk
+- Returns no trunk if unset. `lineage_trunk_tests.rs::lineage_trunk_uses_last_value`
+- Uses the final trunk setting. `lineage_trunk_tests.rs::lineage_trunk_uses_last_value`
+- Returns no trunk for an empty last setting. `lineage_trunk_tests.rs::lineage_trunk_uses_last_value`
+
 ## listed_blob_ids
 - Lists distinct blob IDs in first-seen order. `listed_blob_ids_tests.rs::listed_blob_ids_reads_the_blob_ids`
 - Skips gitlinks. `listed_blob_ids_tests.rs::listed_blob_ids_reads_the_blob_ids`
@@ -325,9 +336,9 @@
 - Preserves path spelling including slashes. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
 
 ## ls_tree_record
-- Separates mode, type and ID from the path at the first tab. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
+- Separates mode, type, ID and space-padded size from the path at the first tab. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 - Keeps spaces and tabs in paths. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
-- Names records with missing or extra fields. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
+- Names records with missing or extra fields, including an empty ID or missing size. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 - Rejects empty paths. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 - Rejects non-UTF-8 headers or paths. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 
@@ -461,6 +472,16 @@
 - Requires three nonempty header fields. `parse_index_records_tests.rs::parse_index_records_reads_ls_files_stage_output`
 - Rejects empty paths. `parse_index_records_tests.rs::parse_index_records_reads_ls_files_stage_output`
 
+## parse_layer_changes
+- Returns no changes for empty output. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Reads deletions without a blob and additions with the destination id in order. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Reads modifications with the destination id, preserving path newlines. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Treats type changes as modifications. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Decodes non-UTF-8 paths lossily. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Fails naming the record for an unknown status. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Fails naming malformed headers, modes or ids. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Fails naming records with empty paths or missing terminators. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+
 ## parse_name_status
 - Maps added, deleted and changed status pairs. `parse_name_status_tests.rs::unit_a_maps_status_pairs_and_preserves_paths_and_order`
 - Preserves paths and order. `parse_name_status_tests.rs::unit_a_maps_status_pairs_and_preserves_paths_and_order`
@@ -572,10 +593,12 @@
 - Rejects unsupported modes. `parse_tree_entry_tests.rs::parse_tree_entry_fails_on_bad_records`
 
 ## parse_tree_listing
-- Returns files, executables, links and nested repositories in order. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
+- Returns files, executables and links with byte sizes and nested repositories with None in order. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
+- Reads zero and sizes beyond 32 bits. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
 - Preserves Unicode and spaces in paths. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
 - Accepts a last record without NUL. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
 - Returns no entries for empty output. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
+- Rejects a dash, non-digits or u64 overflow for file and link sizes. `parse_tree_listing_tests.rs::parse_tree_listing_fails_on_bad_records`
 - Rejects folders and malformed or unsupported modes. `parse_tree_listing_tests.rs::parse_tree_listing_fails_on_bad_records`
 
 ## parse_untracked_entries

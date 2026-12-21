@@ -341,7 +341,7 @@ mod writer_limits {
         let (dir, base, tree, feeder) = blocked_repo(Hold::First);
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(60)))));
-        let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
+        let result = git_tree_with_paths(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
         assert!(feeder.opened.load(Ordering::SeqCst) > 0, "git did not open the blocked config");
         assert_eq!(result, Ok(TreeWithPathsOutcome::Tree(tree)));
     }
@@ -352,7 +352,7 @@ mod writer_limits {
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(3)))));
         let start = Instant::now();
-        let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
+        let result = git_files_as_tree(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
         assert!(feeder.opened.load(Ordering::SeqCst) >= 2, "read-tree did not open the blocked config");
         assert_eq!(result, Err(VcsError::Unavailable));
         assert!(start.elapsed() >= Duration::from_secs(3));
@@ -364,7 +364,7 @@ mod writer_limits {
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(3)))));
         let start = Instant::now();
-        let result = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
+        let result = git_files_as_tree(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, GitEnvPolicy::Lifecycle, &dir.path, &base, &[]);
         assert!(dir.join(".git/clean-ran").exists(), "git add did not run the clean filter");
         assert_eq!(result, Err(VcsError::Unavailable));
         assert!(start.elapsed() >= Duration::from_secs(3), "stopped after {:?}", start.elapsed());
@@ -401,7 +401,7 @@ mod writer_limits {
 
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
-        let tree = git_files_as_tree(GitEnvPolicy::Lifecycle, &dir.path, &base, &[]).unwrap();
+        let tree = git_files_as_tree(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, GitEnvPolicy::Lifecycle, &dir.path, &base, &[]).unwrap();
         assert!(marker.exists(), "git add did not run the clean filter");
         assert_eq!(git(&["ls-tree", "-r", "--name-only", &tree.0]), ".gitattributes\na.txt");
         assert_eq!(
@@ -448,7 +448,7 @@ mod writer_limits {
         let (dir, base, _, feeder) = blocked_repo(Hold::First);
         let _reset = ShortenedGitBoundsReset;
         SHORTENED_GIT_BOUNDS.with(|bounds| bounds.set(Some((Duration::from_secs(1), Duration::from_secs(2)))));
-        let result = git_tree_with_paths(GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
+        let result = git_tree_with_paths(&ccvcslib_git_run::RealGitRun, &ccvcslib_git_run::RealGitFiles, GitEnvPolicy::Lifecycle, &dir.path, &base, &base, &[]);
         assert!(feeder.opened.load(Ordering::SeqCst) > 0, "git did not open the blocked config");
         assert_eq!(result, Err(VcsError::Unavailable));
     }

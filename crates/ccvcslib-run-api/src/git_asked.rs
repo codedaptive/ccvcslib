@@ -1,4 +1,5 @@
 use crate::{GitLockPathsRequest, GitRequest};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
 pub enum GitAsked {
@@ -9,4 +10,7 @@ pub enum GitAsked {
     Hook(GitRequest),
     NoConfig(GitRequest),
     LockPaths(GitLockPathsRequest),
+    Armed,
+    LocksLeftAfter(Vec<PathBuf>),
+    Program,
 }

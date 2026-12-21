@@ -1,6 +1,5 @@
-//! `git_common_ancestor`: the nearest commit a user-given name shares with the checked-out one.
-
-use ccvcslib_git_run::git_run;
+use ccvcslib_run_api::GitRun;
+use crate::read_request;
 use ccvcslib_text::is_option_like;
 use crate::optional_revision_reply;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
@@ -11,10 +10,10 @@ use std::path::Path;
 /// `refExists` first, so callers here ask `resolve_revision` first. A name `is_option_like` is None without running
 /// git. The fork's merge-base call (4fdda779 src/extensions/queries/blast/diff.ts:181), with `core.quotePath=false`
 /// as the fork's runner sets it.
-pub fn git_common_ancestor(policy: GitEnvPolicy, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
+pub fn git_common_ancestor(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
     if is_option_like(name) {
         return Ok(None);
     }
     let args = ["-c", "core.quotePath=false", "merge-base", name, "HEAD"];
-    optional_revision_reply(git_run(dir, &args, policy))
+    optional_revision_reply(run.reply(&read_request(dir, &args, policy))?)
 }

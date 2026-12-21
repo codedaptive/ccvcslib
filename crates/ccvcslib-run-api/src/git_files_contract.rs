@@ -9,6 +9,7 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
     let link = fixture.root().join("link");
     let refused = fixture.root().join("refused");
     let files = fixture.files(vec![
+        (fixture.root().to_owned(), ScriptedPath::Folder(vec![folder.clone(), link.clone(), refused.clone()])),
         (folder.clone(), ScriptedPath::Folder(vec![folder.join("z"), file.clone()])),
         (file.clone(), ScriptedPath::File(b"a\0\xff\n".to_vec())),
         (folder.join("z"), ScriptedPath::File(vec![])),
@@ -29,6 +30,8 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
         ("folder", &folder, true, Ok(PathKind::Folder)),
         ("missing", &missing, true, Err(NotFound)),
         #[cfg(unix)]
+        ("under a file", &file.join("x"), false, Err(std::io::ErrorKind::NotADirectory)),
+        #[cfg(unix)]
         ("link", &link, false, Ok(PathKind::Link)),
         #[cfg(unix)]
         ("link target", &link, true, Ok(PathKind::File)),
@@ -42,4 +45,5 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
     for home in [Some(Path::new("contract-home")), None] {
         fixture.with_home(home, |files| assert_eq!(files.home().as_deref(), home, "home: {home:?}"));
     }
+    crate::git_files_write_rows::git_files_write_rows(fixture, &files);
 }

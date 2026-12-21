@@ -211,3 +211,11 @@ fn sibling_working_copies_give_no_branch_for_a_bare_or_detached_copy() {
     expected.sort_by(|a, b| a.root.cmp(&b.root));
     assert_eq!(answer, expected);
 }
+
+#[cfg(unix)]
+#[test]
+fn symlink_to_neither_file_nor_folder_is_none() {
+    let dir = TempDir::new("own-repository-device");
+    std::os::unix::fs::symlink("/dev/null", dir.join(".git")).unwrap();
+    assert_eq!(GitVcs::default().own_repository(&dir.path), Ok(ccvcslib::OwnRepository::None));
+}

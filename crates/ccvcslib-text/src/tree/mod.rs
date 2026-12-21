@@ -3,6 +3,7 @@ mod hash_ids_reply;
 mod kind_of_mode;
 mod mode_of;
 mod listed_entries;
+mod parse_layer_changes;
 mod parse_object_batch;
 mod parse_tree_listing;
 mod parse_tree_entry;
@@ -35,6 +36,8 @@ mod refuse_tree_entries_tests;
 #[cfg(test)]
 mod parse_tree_listing_tests;
 #[cfg(test)]
+mod parse_layer_changes_tests;
+#[cfg(test)]
 mod parse_object_batch_tests;
 #[cfg(test)]
 mod listed_blob_ids_tests;
@@ -51,6 +54,7 @@ pub use hash_ids_reply::hash_ids_reply;
 pub use listed_blob_ids::listed_blob_ids;
 pub use listed_entries::listed_entries;
 pub use mode_of::mode_of;
+pub use parse_layer_changes::parse_layer_changes;
 pub use parse_object_batch::parse_object_batch;
 pub use parse_tree_entry::parse_tree_entry;
 pub use parse_tree_listing::parse_tree_listing;

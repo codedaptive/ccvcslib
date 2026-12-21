@@ -2,6 +2,7 @@
 //! Past the charter's 150 lines because it is one impl of one trait, each method one line of forwarding. Every method
 //! is written out, none left to the trait's default, and each calls `GitVcs`'s impl by its full path.
 
+use crate::Lineage;
 use crate::{AddedLines, ChangedPath, Changes, ChangesSince, CheckedOut, CommitDetails, CommitSignature, Exclude};
 use crate::{FetchOutcome, HookedCommit, HooksFolder, IndexEntry, IndexTreeOutcome, Listing, MergeOutcome};
 use crate::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnRepository, Person, PushOutcome, PushReport, RefMove};
@@ -510,5 +511,17 @@ impl Vcs for GitVcsUnder {
 
     fn uncommitted_diff_as_stored(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
         self.run(|vcs| Vcs::uncommitted_diff_as_stored(vcs, dir))
+    }
+
+    fn lineage(&self, dir: &Path) -> Result<Lineage, VcsError> {
+        self.run(|vcs| Vcs::lineage(vcs, dir))
+    }
+
+    fn lineage_along(&self, dir: &Path, above: &[&str]) -> Result<Lineage, VcsError> {
+        self.run(|vcs| Vcs::lineage_along(vcs, dir, above))
+    }
+
+    fn lineage_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        self.run(|vcs| Vcs::lineage_watch_paths(vcs, dir))
     }
 }

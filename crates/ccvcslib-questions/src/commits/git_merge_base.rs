@@ -1,11 +1,6 @@
-//! `git_merge_base`: the best common ancestor of two given commits.
-
+use ccvcslib_run_api::GitRun;
+use crate::read_request;
 use ccvcslib_text::check_full_revision_id;
-use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
-use ccvcslib_text::GIT_READ_CONFIG;
-use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_git_run::git_run_with_input;
 use crate::optional_revision_reply;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
@@ -16,6 +11,7 @@ use std::path::Path;
 /// with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, `GIT_ENV_STORED` and
 /// `GIT_READ_ENV`, so the ancestry is the stored one.
 pub fn git_merge_base(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     a: &Revision,
@@ -23,6 +19,6 @@ pub fn git_merge_base(
 ) -> Result<Option<Revision>, VcsError> {
     check_full_revision_id(a)?;
     check_full_revision_id(b)?;
-    let args = [GIT_READ_CONFIG.as_slice(), &["merge-base", "--end-of-options", &a.0, &b.0]].concat();
-    optional_revision_reply(git_run_with_input(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))
+    let command = ["merge-base", "--end-of-options", &a.0, &b.0];
+    optional_revision_reply(run.reply(&read_request(dir, &command, policy))?)
 }

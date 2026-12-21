@@ -34,6 +34,12 @@
 - Hook compares equal to its copy. `git_env_policy_tests.rs::the_two_policies_are_distinct_values`
 - Hook and Lifecycle compare unequal. `git_env_policy_tests.rs::the_two_policies_are_distinct_values`
 
+## Lineage::depth
+- Flat has depth zero. `lineage_depth_tests.rs::depth_counts_layers_above_the_base`
+- An empty layer list has depth zero. `lineage_depth_tests.rs::depth_counts_layers_above_the_base`
+- One layer has depth zero. `lineage_depth_tests.rs::depth_counts_layers_above_the_base`
+- Three layers have depth two. `lineage_depth_tests.rs::depth_counts_layers_above_the_base`
+
 ## masked_urls
 - Leaves plain arguments and scp syntax unchanged. `masked_urls_tests.rs::masked_urls_masks_each_url_up_to_its_last_at`
 - Replaces user information through the last at sign with three stars. `masked_urls_tests.rs::masked_urls_masks_each_url_up_to_its_last_at`
@@ -46,6 +52,13 @@
 - Stores the supplied entry kind. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
 - Keeps the object ID unchanged. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
 - Keeps the path unchanged. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
+
+## RevisionEntry::size
+- Returns None for every kind built by new. `revision_entry_size_tests.rs::new_entries_have_unknown_size`
+
+## RevisionEntry::with_size
+- Sets zero or a size beyond 32 bits and can clear it to None. `revision_entry_with_size_tests.rs::with_size_only_changes_size`
+- Preserves kind, object ID and path. `revision_entry_with_size_tests.rs::with_size_only_changes_size`
 
 ## RevisionEntry::kind
 - Returns the original file, executable, link or nested repository kind. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`

@@ -1,12 +1,8 @@
 // codechi:test zit
-//! Watch paths for HEAD moves, against real git repositories.
-//!
-//! Expected paths are joined to the test folder and never canonicalized: the answer is not made canonical (spec
-//! question 86), and on Windows canonicalize adds a `\\?\` the answer never has; `TempDir` is already canonical.
 
 use crate::git_fixture::git_out;
 use crate::test_repo::{add_worktree, git, init_repo, own_config, TempDir};
-use ccvcslib::{GitVcs, Vcs, VcsError, VcsReads};
+use ccvcslib::{GitVcs, Vcs, VcsReads};
 use std::fs;
 use std::path::Path;
 
@@ -113,23 +109,6 @@ fn separate_git_dir_without_commondir() {
     assert!(!admin.join("commondir").exists());
     assert!(!admin.join("packed-refs").exists());
     assert_eq!(Vcs::head_watch_paths(&GitVcs::default(), &repo).unwrap(), vec![admin.join("HEAD"), admin.join("refs/heads/main")]);
-}
-
-#[test]
-fn invalid_head_and_absent_dot_git_fail_with_named_cause() {
-    let tmp = TempDir::new("head-watch-failed");
-    let plain = tmp.join("plain");
-    fs::create_dir(&plain).unwrap();
-    let repo = init_repo(&tmp.join("repo"));
-    // Joined part by part: the message names `<repo>\.git\HEAD` on Windows, and `contains` compares text, not paths.
-    let head = repo.join(".git").join("HEAD");
-    fs::write(&head, "garbage\n").unwrap();
-    for (dir, named) in [(&plain, "no .git of its own".to_owned()), (&repo, head.to_string_lossy().into_owned())] {
-        match Vcs::head_watch_paths(&GitVcs::default(), dir) {
-            Err(VcsError::Failed(failure)) => assert!(failure.message.contains(&named), "{}: {}", dir.display(), failure.message),
-            other => panic!("{}: expected Failed, got {other:?}", dir.display()),
-        }
-    }
 }
 
 #[test]

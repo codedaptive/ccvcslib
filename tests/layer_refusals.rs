@@ -20,7 +20,7 @@ fn layer_refusals() {
     type Change = fn(&mut Vec<Package<'static>>);
     type Row<'a> = (&'a str, Change, &'a [(&'a str, &'a str)], &'a [&'a str]);
     let cases: &[Row<'_>] = &[
-        ("clean", |_| {}, &[], &[]),
+        ("clean", |_| {}, ALLOWLIST, &[]),
         ("runner", |p| p[1].deps.push(GIT_RUN), &[], &["forbidden: ccvcslib-text -> ccvcslib-git-run"]),
         (
             "dev",
@@ -34,8 +34,8 @@ fn layer_refusals() {
             &["forbidden: ccvcslib-data -> ccvcslib-text"],
         ),
         ("logic", |p| p[2].deps.push(QUESTIONS), &[], &["forbidden: ccvcslib-api -> ccvcslib-questions"]),
-        ("allowlisted", |p| p[5].deps.extend([GIT_RUN, GIT_RUN]), ALLOWLIST, &[]),
-        ("stale", |_| {}, ALLOWLIST, &["stale allowlist: ccvcslib-questions -> ccvcslib-git-run"]),
+        ("allowlisted", |p| p[5].deps.extend([GIT_RUN, GIT_RUN]), &[(QUESTIONS, GIT_RUN)], &[]),
+        ("stale", |_| {}, &[(QUESTIONS, GIT_RUN)], &["stale allowlist: ccvcslib-questions -> ccvcslib-git-run"]),
         ("missing kind", |p| p[0].kind = None, &[], &["missing kind: ccvcslib-data"]),
         ("unknown kind", |p| p[3].kind = Some("other"), &[], &["unknown kind: ccvcslib-run-api (other)"]),
         (

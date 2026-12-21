@@ -1,11 +1,10 @@
-//! `git_tree_entry`: the entry at one path from the root of a tree or commit.
-
+use ccvcslib_run_api::GitRun;
+use crate::git_request;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use ccvcslib_git_run::git_run_with_input;
 use ccvcslib_text::parse_tree_entry;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, Revision, TreeEntry, VcsError};
@@ -24,6 +23,7 @@ use std::path::Path;
 /// `GIT_LITERAL_PATHSPECS=1` (git reads `path` as a literal name, not a pathspec pattern), `GIT_ENV_STORED` and
 /// `GIT_READ_ENV`, so the tree is the stored one, never a replace ref's or a graft's.
 pub fn git_tree_entry(
+    run: &impl GitRun,
     policy: GitEnvPolicy,
     dir: &Path,
     tree: &Revision,
@@ -46,7 +46,7 @@ pub fn git_tree_entry(
     ];
     let args: Vec<&OsStr> = GIT_READ_CONFIG.iter().map(OsStr::new).chain(command).collect();
     let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))], &GIT_READ_ENV].concat();
-    let reply = git_run_with_input(dir, &args, policy, &env, None, GitLimit::Bounded);
+    let reply = run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     parse_tree_entry(&reply_bytes(reply)?, bytes)
 }
 

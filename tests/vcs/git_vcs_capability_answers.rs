@@ -180,6 +180,9 @@ fn reads_answers() {
         head_watch_paths(),
         file_kind_settings(),
         config_origin("core.hooksPath"),
+        lineage(),
+        lineage_along(&["side"]),
+        lineage_watch_paths(),
         uncommitted_diff_as_stored(),
     );
     assert_read_answers!(vcs, under, repo.join("src").as_path();

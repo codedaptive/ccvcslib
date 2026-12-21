@@ -27,9 +27,13 @@ mod git_run_fixture;
 #[cfg(any(test, feature = "test-support"))]
 mod git_run_contract;
 #[cfg(any(test, feature = "test-support"))]
+mod git_run_scope_rows;
+#[cfg(any(test, feature = "test-support"))]
 mod git_files_fixture;
 #[cfg(any(test, feature = "test-support"))]
 mod git_files_contract;
+#[cfg(any(test, feature = "test-support"))]
+mod git_files_write_rows;
 #[cfg(test)]
 mod git_run_contract_tests;
 #[cfg(test)]
@@ -47,13 +51,19 @@ mod git_lock_paths_request;
 mod git_request;
 mod git_run;
 mod path_kind;
+mod run_folder;
+#[cfg(test)]
+mod run_folder_tests;
 pub use git_files::GitFiles;
 pub use git_lock_paths_request::GitLockPathsRequest;
 pub use git_request::GitRequest;
 pub use git_run::GitRun;
 pub use path_kind::PathKind;
+pub use run_folder::RunFolder;
 #[cfg(any(test, feature = "test-support"))]
 mod git_asked;
+#[cfg(any(test, feature = "test-support"))]
+mod git_files_asked;
 #[cfg(any(test, feature = "test-support"))]
 mod git_scripted;
 #[cfg(any(test, feature = "test-support"))]
@@ -66,6 +76,8 @@ mod scripted_output;
 mod scripted_path;
 #[cfg(any(test, feature = "test-support"))]
 pub use git_asked::GitAsked;
+#[cfg(any(test, feature = "test-support"))]
+pub use git_files_asked::GitFilesAsked;
 #[cfg(any(test, feature = "test-support"))]
 pub use git_scripted::GitScripted;
 #[cfg(any(test, feature = "test-support"))]

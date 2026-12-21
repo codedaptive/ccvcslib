@@ -1,50 +1,22 @@
-//! `git_head_watch_paths`: the paths whose change shows a working copy's HEAD may have moved (question 86); no git
-//! runs.
-//!
-//! No sibling unit tests: it reads the filesystem, which a unit test may not; its reads (`reftable_refs`,
-//! `read_head_target`) have their own; `git_worktree_link` is proved by tests/vcs/git_vcs_worktree_link.rs, and it by
-//! tests/vcs/git_vcs_head_watch_paths.rs.
-
-use ccvcslib_text::cannot_read;
-use crate::git_worktree_link;
-use ccvcslib_data::HeadTarget;
-use ccvcslib_text::read_head_target;
-use ccvcslib_text::reftable_refs;
-use ccvcslib_data::{VcsError, WorktreeLink};
-use std::fs;
+use super::{git_dirs, ref_watch_paths};
+use ccvcslib_data::{HeadTarget, VcsError};
+use ccvcslib_run_api::GitFiles;
+use ccvcslib_text::{cannot_read, read_head_target, reftable_refs};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-/// Ref names git keeps per working copy, so their loose files are in the own git dir rather than the common dir.
-const PER_WORKTREE: [&str; 3] = ["refs/worktree/", "refs/bisect/", "refs/rewritten/"];
-
-/// The own git dir and common dir from `git_worktree_link(dir)`: a Folder's are both `dir/.git`; a Linked copy's are
-/// `admin` and `common`, or `admin` twice when it has no `commondir`; Absent is Failed("no .git of its own") and
-/// Unknown Failed naming `dir/.git`. The common dir's `config` (none there reads as files) decides the backend by
-/// `reftable_refs`. Reftable: each `reftable/tables.list`, own first, each Failed naming it when missing. Files: the
-/// own `HEAD`, Failed naming it when it cannot be read or `read_head_target` reads nothing; a detached HEAD alone; for
-/// a ref, its loose file (own git dir for `PER_WORKTREE` names, else the common dir) or the nearest existing folder
-/// above it, the file never read, then the common dir's `packed-refs` when it exists. A path is given once, first
-/// place kept; none is made canonical.
-pub fn git_head_watch_paths(dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-    let (own, common) = match git_worktree_link(dir)? {
-        WorktreeLink::Folder => (dir.join(".git"), dir.join(".git")),
-        WorktreeLink::Linked { admin, common } => (admin.clone(), common.unwrap_or(admin)),
-        WorktreeLink::Absent => return Err(VcsError::Failed("no .git of its own".into())),
-        WorktreeLink::Unknown => {
-            return Err(VcsError::Failed(format!("not a git folder or link: {}", dir.join(".git").display()).into()))
-        }
-    };
+pub fn git_head_watch_paths(files: &impl GitFiles, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+    let (own, common) = git_dirs(files, dir)?;
     let config_path = common.join("config");
-    let config = match fs::read(&config_path) {
+    let config = match files.read_bytes(&config_path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(cannot_read(&config_path, error)),
     };
     let paths = if reftable_refs(&config, &config_path)? {
-        reftable_paths(&own, &common)?
+        reftable_paths(files, &own, &common)?
     } else {
-        files_paths(&own, &common)?
+        files_paths(files, &own, &common)?
     };
     let mut once = Vec::with_capacity(paths.len());
     for path in paths {
@@ -55,34 +27,25 @@ pub fn git_head_watch_paths(dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
     Ok(once)
 }
 
-/// `<own>/reftable/tables.list`, then `<common>/reftable/tables.list`; Failed naming the first that cannot be read.
-fn reftable_paths(own: &Path, common: &Path) -> Result<Vec<PathBuf>, VcsError> {
+fn reftable_paths(files: &impl GitFiles, own: &Path, common: &Path) -> Result<Vec<PathBuf>, VcsError> {
     [own, common]
         .into_iter()
         .map(|git_dir| {
             let list = git_dir.join("reftable").join("tables.list");
-            fs::symlink_metadata(&list).map(|_| list.clone()).map_err(|error| cannot_read(&list, error))
+            files.kind(&list, false).map(|_| list.clone()).map_err(|error| cannot_read(&list, error))
         })
         .collect()
 }
 
-/// HEAD, then for a ref its loose file or nearest existing folder above it, then packed-refs when it exists.
-fn files_paths(own: &Path, common: &Path) -> Result<Vec<PathBuf>, VcsError> {
+fn files_paths(files: &impl GitFiles, own: &Path, common: &Path) -> Result<Vec<PathBuf>, VcsError> {
     let head = own.join("HEAD");
-    let bytes = fs::read(&head).map_err(|error| cannot_read(&head, error))?;
+    let bytes = files.read_bytes(&head).map_err(|error| cannot_read(&head, error))?;
     let name = match read_head_target(&bytes) {
         None => return Err(VcsError::Failed(format!("not a ref or full id: {}", head.display()).into())),
         Some(HeadTarget::Detached) => return Ok(vec![head]),
         Some(HeadTarget::Ref(name)) => name,
     };
-    let base = if PER_WORKTREE.iter().any(|prefix| name.starts_with(prefix)) { own } else { common };
-    let loose = base.join(name);
-    let watched = loose.ancestors().find(|path| *path == base || exists(path)).unwrap_or(base).to_path_buf();
-    let packed = common.join("packed-refs");
-    Ok([Some(head), Some(watched), exists(&packed).then_some(packed)].into_iter().flatten().collect())
-}
-
-/// Whether something is at `path`, read from its own metadata (a link is not followed).
-fn exists(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
+    let mut paths = vec![head];
+    paths.extend(ref_watch_paths(files, own, common, name));
+    Ok(paths)
 }

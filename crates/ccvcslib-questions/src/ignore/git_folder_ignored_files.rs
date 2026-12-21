@@ -1,43 +1,21 @@
-//! `git_folder_ignored_files`: the files under a folder that its own `.gitignore` files keep out, read from files
-//! only; no git runs.
-//!
-//! No sibling unit tests: it reads the filesystem, which a unit test may not; its matcher (`levels_exclude`) has its
-//! own, and its reads (`read_ignore_level`, `folder_entries`, `holds_git`) and its start (`walk_ignored_root`) live in
-//! their own files; it is proved by tests/vcs/git_vcs_folder_ignored_files.rs.
-
-use ccvcslib_git_run::folder_entries;
-use ccvcslib_git_run::holds_git;
-use ccvcslib_data::IgnoreLevel;
+use super::{folder_entries, holds_git, read_ignore_level, walk_ignored_root};
+use ccvcslib_data::{IgnoreLevel, VcsError};
+use ccvcslib_run_api::GitFiles;
 use ccvcslib_text::levels_exclude;
-use ccvcslib_git_run::read_ignore_level;
-use ccvcslib_git_run::walk_ignored_root;
-use ccvcslib_data::VcsError;
 use std::path::{Path, PathBuf};
 
-/// The files under `dir` that the `.gitignore` files in `dir` and its sub-folders exclude, each relative to `dir`,
-/// sorted by bytes. Rules are tried from the deepest `.gitignore` up to `dir`'s own, and the first that has a verdict
-/// on a path decides it; a folder's `.gitignore` applies to what is inside it, not to the folder. A file under an
-/// excluded folder is listed (git still reads the folder), but for the exceptions that follow. Links are files and
-/// never followed; an entry named `.git` or `.jj` is skipped, at any depth, whatever the rules say, and a sub-folder
-/// holding a `.git` entry is not entered (it is another repository), inside an excluded folder too: a nested
-/// repository's files are its own, so none of them is listed. The answer differs from git's listing only for paths
-/// under `.jj` and for a nested repository's folder entry. Failed when `dir` is missing or not a folder, or when a
-/// `.gitignore`, a folder or an entry cannot be read.
-pub fn git_folder_ignored_files(dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-    walk_ignored_root(dir, walk)
+pub fn git_folder_ignored_files(files: &impl GitFiles, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+    walk_ignored_root(files, dir, walk)
 }
 
-/// Reads `folder`'s `.gitignore` (none when NotFound) as the deepest level, then sorts each entry: a sub-folder
-/// holding a `.git` entry is another repository and not entered, an excluded file is listed, an excluded folder has
-/// its files listed by `list_all`, and a folder that is not excluded is walked the same way.
-fn walk(folder: &Path, rel: &[u8], levels: &mut Vec<IgnoreLevel>, found: &mut Vec<Vec<u8>>) -> Result<(), VcsError> {
-    levels.push(read_ignore_level(folder, rel)?);
-    for (path, child_rel, is_folder) in folder_entries(folder, rel)? {
+fn walk(files: &impl GitFiles, folder: &Path, rel: &[u8], levels: &mut Vec<IgnoreLevel>, found: &mut Vec<Vec<u8>>) -> Result<(), VcsError> {
+    levels.push(read_ignore_level(files, folder, rel)?);
+    for (path, child_rel, is_folder) in folder_entries(files, folder, rel)? {
         let excluded = levels_exclude(levels, &child_rel, is_folder);
         match (is_folder, excluded) {
-            (true, _) if holds_git(&path) => {}
-            (true, true) => list_all(&path, &child_rel, found)?,
-            (true, false) => walk(&path, &child_rel, levels, found)?,
+            (true, _) if holds_git(files, &path) => {}
+            (true, true) => list_all(files, &path, &child_rel, found)?,
+            (true, false) => walk(files, &path, &child_rel, levels, found)?,
             (false, true) => found.push(child_rel),
             (false, false) => {}
         }
@@ -46,15 +24,12 @@ fn walk(folder: &Path, rel: &[u8], levels: &mut Vec<IgnoreLevel>, found: &mut Ve
     Ok(())
 }
 
-/// Lists the files under the excluded `folder`, except a `.git` or `.jj` entry and a nested repository's files (a
-/// sub-folder holding a `.git` entry is not entered), reading no `.gitignore`: nothing re-includes a path under an
-/// excluded folder.
-fn list_all(folder: &Path, rel: &[u8], found: &mut Vec<Vec<u8>>) -> Result<(), VcsError> {
-    for (path, child_rel, is_folder) in folder_entries(folder, rel)? {
+fn list_all(files: &impl GitFiles, folder: &Path, rel: &[u8], found: &mut Vec<Vec<u8>>) -> Result<(), VcsError> {
+    for (path, child_rel, is_folder) in folder_entries(files, folder, rel)? {
         if !is_folder {
             found.push(child_rel);
-        } else if !holds_git(&path) {
-            list_all(&path, &child_rel, found)?;
+        } else if !holds_git(files, &path) {
+            list_all(files, &path, &child_rel, found)?;
         }
     }
     Ok(())

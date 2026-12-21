@@ -1,14 +1,8 @@
-//! `git_replay_usage`: whether this git has a replay command and whether it takes `--ref-action`, asked once per git
-//! program and kept.
-//!
-//! No sibling unit tests: it runs git, which a unit test may not; its ZITs are `can_replay_reports_available` and
-//! `replay_onto_proposes_moves_or_reports_conflicts` in `tests/vcs/git_vcs_tree_writes.rs`.
-
+use ccvcslib_run_api::GitRun;
+use crate::git_request;
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitLimit;
-use ccvcslib_git_run::git_program;
 use ccvcslib_text::GIT_READ_CONFIG;
-use ccvcslib_git_run::git_run_output;
 use crate::read_replay_usage;
 use ccvcslib_data::ReplayUsage;
 use ccvcslib_text::run_failure;
@@ -18,20 +12,14 @@ use std::sync::Mutex;
 
 static KEPT: Mutex<Option<(PathBuf, ReplayUsage)>> = Mutex::new(None);
 
-/// This git's `ReplayUsage`. The answer is kept with the git program path (`git_program`) it came from and reused
-/// while `git_program` gives the same path; otherwise one bounded run under `policy` in `dir` of `git -c
-/// diff.autoRefreshIndex=false replay -h` (`GIT_READ_CONFIG`, `GIT_ENV_STORED`), read by `read_replay_usage`. It
-/// writes nothing. A Present or Missing answer is kept; a Failed one is not, so the next call asks again. Unavailable
-/// when there is no git, Failed when it cannot be started or its wait failed (git is then stopped). The lock is held
-/// through the run, so concurrent first calls run one probe.
-pub(crate) fn git_replay_usage(policy: GitEnvPolicy, dir: &Path) -> Result<ReplayUsage, VcsError> {
-    let program = git_program().ok_or(VcsError::Unavailable)?;
+pub(crate) fn git_replay_usage(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<ReplayUsage, VcsError> {
+    let program = run.program()?;
     let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some((_, usage)) = kept.as_ref().filter(|(path, _)| *path == program) {
         return Ok(*usage);
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["replay", "-h"]].concat();
-    let output = git_run_output(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded)?;
+    let output = run.output(&git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))?;
     let usage = read_replay_usage(output.status.code(), &output.stdout, &output.stderr)
         .map_err(|error| run_failure(error, &args, &output.status))?;
     *kept = Some((program, usage));

@@ -1,8 +1,9 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 100 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 103 methods; the five capability
 //! traits each hold their part in their own file.
 
+use ccvcslib_data::Lineage;
 use ccvcslib_data::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
 use ccvcslib_data::{CheckedOut, CommitDetails, HookedCommit, RefValue, RevisionEntryKind, SeriesRange, WorkingCopyChanges};
 use ccvcslib_data::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError};
@@ -27,7 +28,7 @@ use std::path::{Path, PathBuf};
 /// `uncommitted_diff_as_stored`; and the question Jin asks for ignored folders, 89, `folder_ignored_folders`; and the
 /// questions Wuji asks for signed commits, 90, `commit_tree_signed_if_configured`, and 91,
 /// `commit_with_hooks_signed_if_configured`; and the question Wuji asks for a setting's scope and file, 92,
-/// `config_origin`.
+/// `config_origin`; and Ting's 93, `lineage`, 93a, `lineage_along`, and 93b, `lineage_watch_paths`.
 /// Every method but `message_trailers` and `message_with_trailers` (which read no repository) runs in `dir` as given (no walk up to the nearest existing folder; `uncommitted_paths` gives its
 /// paths relative to the root of `dir`'s working copy) and returns paths as the version-control system prints them,
 /// not canonicalized (`working_copy_root`, `shared_store` and `own_store` strip exactly one trailing line feed; `shared_store`'s answer is joined onto `dir`):
@@ -1123,6 +1124,21 @@ pub trait Vcs {
     /// given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers Stopped. A system that
     /// cannot answer keeps this default, Unavailable. Answers Wuji.
     fn config_origin(&self, _dir: &Path, _key: &str) -> Result<Option<ConfigSetting>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 93. Committed layers from the origin to `dir`'s HEAD, or Flat outside a repository.
+    fn lineage(&self, _dir: &Path) -> Result<Lineage, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 93a. Use the local branches in `above`, origin first, followed by `dir`'s HEAD.
+    fn lineage_along(&self, _dir: &Path, _above: &[&str]) -> Result<Lineage, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 93b. Paths to watch for changes to the lineage of `dir`.
+    fn lineage_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 }

@@ -16,6 +16,12 @@ mod push_record;
 mod read_remote_messages;
 mod push_tracking_refs;
 mod ref_lock_paths;
+mod lineage_config_records;
+mod lineage_trunk;
+#[cfg(test)]
+mod lineage_config_records_tests;
+#[cfg(test)]
+mod lineage_trunk_tests;
 #[cfg(test)]
 mod is_usable_remote_tests;
 #[cfg(test)]
@@ -59,6 +65,8 @@ pub use check_full_ref_name::check_full_ref_name;
 pub use fetch_ref_args::fetch_ref_args;
 pub use is_at_expected::is_at_expected;
 pub use is_usable_remote::is_usable_remote;
+pub use lineage_config_records::lineage_config_records;
+pub use lineage_trunk::lineage_trunk;
 pub use parse_promisor_remote::parse_promisor_remote;
 pub use parse_push_urls::parse_push_urls;
 pub use parse_ref_values::parse_ref_values;

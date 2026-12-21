@@ -1,11 +1,10 @@
-//! `git_tracked_changes`: whether tracked content below a folder differs from the checked-out commit.
-
-use ccvcslib_git_run::git_run;
+use ccvcslib_run_api::GitRun;
+use crate::read_request;
 use ccvcslib_run_api::reply_text;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use std::path::Path;
 
-/// `git status --porcelain -z --untracked-files=no -- .` in `dir`, bounded, through `git_run`, which puts
+/// `git status --porcelain -z --untracked-files=no -- .` in `dir`, bounded, through `read_request`, which puts
 /// `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand: true when it prints any record, staged
 /// or unstaged edits alike; `-- .` keeps it below `dir`, and `--untracked-files=no` leaves untracked files out.
 /// Status rather than a diff against HEAD because, with `GIT_OPTIONAL_LOCKS=0` (`git_env_sets`), status writes no
@@ -15,7 +14,7 @@ use std::path::Path;
 /// A submodule whose only change is an untracked file inside it answers false (`--untracked-files=no` reaches into
 /// submodules too); a tracked edit inside one answers true. On an unborn HEAD (no commit yet) status compares the
 /// index with the empty tree, so any staged file answers true and nothing staged answers false.
-pub fn git_tracked_changes(policy: GitEnvPolicy, dir: &Path) -> Result<bool, VcsError> {
+pub fn git_tracked_changes(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<bool, VcsError> {
     let args = ["status", "--porcelain", "-z", "--untracked-files=no", "--", "."];
-    Ok(!reply_text(git_run(dir, &args, policy))?.is_empty())
+    Ok(!reply_text(run.reply(&read_request(dir, &args, policy))?)?.is_empty())
 }

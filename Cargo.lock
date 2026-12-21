@@ -41,7 +41,6 @@ name = "ccvcslib-questions"
 version = "1.1.0"
 dependencies = [
  "ccvcslib-data",
- "ccvcslib-git-run",
  "ccvcslib-run-api",
  "ccvcslib-text",
 ]

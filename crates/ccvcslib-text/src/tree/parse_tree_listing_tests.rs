@@ -12,19 +12,19 @@ fn parse_tree_listing_reads_records_in_order() {
     use RevisionEntryKind::{ExecutableFile, File, Link, NestedRepository};
     let rows: Vec<(String, Vec<RevisionEntry>)> = vec![
         (
-            format!("100644 blob {A}\tsrc/a.rs\0100755 blob {B}\tbin/run\0120000 blob {C}\tlink\0160000 commit {D}\tsub\0"),
+            format!("100644 blob {A}      12\tsrc/a.rs\x00100755 blob {B}       0\tbin/run\x00120000 blob {C}       8\tlink\x00160000 commit {D}       -\tsub\0"),
             vec![
-                RevisionEntry::new(File, A, "src/a.rs"),
-                RevisionEntry::new(ExecutableFile, B, "bin/run"),
-                RevisionEntry::new(Link, C, "link"),
+                RevisionEntry::new(File, A, "src/a.rs").with_size(Some(12)),
+                RevisionEntry::new(ExecutableFile, B, "bin/run").with_size(Some(0)),
+                RevisionEntry::new(Link, C, "link").with_size(Some(8)),
                 RevisionEntry::new(NestedRepository, D, "sub"),
             ],
         ),
         (
-            format!("100644 blob {A}\tdocs/my notes.txt\0100644 blob {B}\tsrc/naïve_日本.rs\0"),
-            vec![RevisionEntry::new(File, A, "docs/my notes.txt"), RevisionEntry::new(File, B, "src/naïve_日本.rs")],
+            format!("100644 blob {A}      12\tdocs/my notes.txt\x00100644 blob {B}       0\tsrc/naïve_日本.rs\0"),
+            vec![RevisionEntry::new(File, A, "docs/my notes.txt").with_size(Some(12)), RevisionEntry::new(File, B, "src/naïve_日本.rs").with_size(Some(0))],
         ),
-        (format!("100644 blob {A}\ta.txt"), vec![RevisionEntry::new(File, A, "a.txt")]),
+        (format!("100644 blob {A} 4294967296\ta.txt"), vec![RevisionEntry::new(File, A, "a.txt").with_size(Some(4_294_967_296))]),
         (String::new(), vec![]),
     ];
     for (out, expected) in rows {
@@ -35,10 +35,15 @@ fn parse_tree_listing_reads_records_in_order() {
 #[test]
 fn parse_tree_listing_fails_on_bad_records() {
     for out in [
-        format!(" blob {A}\ta.txt\0").into_bytes(),
-        format!("040000 tree {A}\tdir\0").into_bytes(),
-        format!("100664 blob {A}\ta.txt\0").into_bytes(),
-        format!("abc blob {A}\ta.txt\0").into_bytes(),
+        format!("100644 blob {A} -\ta.txt\0").into_bytes(),
+        format!("120000 blob {A} -\tlink\0").into_bytes(),
+        format!("100755 blob {A} 12a\trun\0").into_bytes(),
+        format!("100644 blob {A} +12\ta.txt\0").into_bytes(),
+        format!("100644 blob {A} 99999999999999999999\ta.txt\0").into_bytes(),
+        format!(" blob {A}      12\ta.txt\0").into_bytes(),
+        format!("040000 tree {A}      12\tdir\0").into_bytes(),
+        format!("100664 blob {A}      12\ta.txt\0").into_bytes(),
+        format!("abc blob {A}      12\ta.txt\0").into_bytes(),
     ] {
         let result = parse_tree_listing(&out);
         assert!(matches!(&result, Err(VcsError::Failed(why)) if why.message.starts_with("ls-tree record")), "{out:?}: {result:?}");

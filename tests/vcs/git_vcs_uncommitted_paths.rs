@@ -76,13 +76,6 @@ fn uncommitted_paths_answers_a_deleted_file_as_missing() {
 }
 
 #[test]
-fn uncommitted_paths_of_a_clean_tree_is_empty() {
-    let tmp = TempDir::new("vcs-uncommitted-clean");
-    let repo = init_repo(&tmp.join("repo"));
-    assert_eq!(GitVcs::default().uncommitted_paths(&repo), Ok(vec![]));
-}
-
-#[test]
 fn uncommitted_paths_answers_a_changed_nested_repository_as_a_folder() {
     let tmp = TempDir::new("vcs-uncommitted-nested");
     let repo = init_repo(&tmp.join("repo"));

@@ -1,9 +1,5 @@
-//! `git_tracked_entries`: every path in the git index, its kind, and where each one's file stands in the working tree.
-//!
-//! No sibling unit tests: it runs git, which a unit test may not. Its parse (`parse_tracked_entries`) has its own; it
-//! is proved by the integration test in `tests/vcs/git_vcs_tracked_entries.rs`.
-
-use ccvcslib_git_run::git_run;
+use ccvcslib_run_api::GitRun;
+use crate::read_request;
 use ccvcslib_text::parse_tracked_entries;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, TrackedEntry, VcsError};
@@ -17,7 +13,7 @@ use std::path::Path;
 /// so the mode and the skip-worktree mark come from the same run. `--full-name` and the `:/` pathspec (top magic)
 /// cover the whole working copy from any folder of it, paths from its top. Both policies remove an inherited
 /// `GIT_LITERAL_PATHSPECS`, which would make git read `:/` as a file name.
-pub fn git_tracked_entries(policy: GitEnvPolicy, dir: &Path) -> Result<Vec<TrackedEntry>, VcsError> {
+pub fn git_tracked_entries(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<TrackedEntry>, VcsError> {
     let args = ["ls-files", "-z", "-s", "-t", "--cached", "--deleted", "--full-name", "--", ":/"];
-    parse_tracked_entries(&reply_bytes(git_run(dir, &args, policy))?)
+    parse_tracked_entries(&reply_bytes(run.reply(&read_request(dir, &args, policy))?)?)
 }

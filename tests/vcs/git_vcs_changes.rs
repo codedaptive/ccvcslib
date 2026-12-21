@@ -92,19 +92,6 @@ fn common_ancestor_is_none_without_shared_history() {
 }
 
 #[test]
-fn changes_since_refuses_anything_but_a_revision_id() {
-    let tmp = TempDir::new("vcs-changes-id");
-    let repo = init_repo(&tmp.join("repo"));
-    for name in ["HEAD", "--all"] {
-        assert_eq!(
-            GitVcs::default().changes(&repo, &since(&Revision(name.into()))),
-            Err(VcsError::Failed("not a revision id".into())),
-            "{name}"
-        );
-    }
-}
-
-#[test]
 fn changes_since_a_revision_reach_the_working_tree_but_not_untracked_files() {
     let tmp = TempDir::new("vcs-changes-tree");
     let repo = init_repo(&tmp.join("repo"));

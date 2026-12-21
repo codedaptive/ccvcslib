@@ -2,8 +2,6 @@ mod backend;
 #[cfg(test)]
 mod interfaces;
 #[cfg(test)]
-mod history;
-#[cfg(test)]
 mod repositories;
 
 pub use ccvcslib_data::AddedLines;
@@ -33,7 +31,11 @@ pub use ccvcslib_data::IgnoreRole;
 pub use ccvcslib_data::IgnoreRuleFile;
 pub use ccvcslib_data::IndexEntry;
 pub use ccvcslib_data::IndexTreeOutcome;
+pub use ccvcslib_data::Layer;
+pub use ccvcslib_data::LayerChange;
+pub use ccvcslib_data::LayerChangeKind;
 pub use ccvcslib_data::LineRange;
+pub use ccvcslib_data::Lineage;
 pub use ccvcslib_data::Listing;
 pub use ccvcslib_data::MergeOutcome;
 pub use ccvcslib_data::MoveOutcome;

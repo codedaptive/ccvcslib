@@ -18,7 +18,7 @@ const LAYERS: &[(&str, &[&str])] = &[
     (ROOT, &[DATA, TEXT, API, RUN_API, GIT_RUN, QUESTIONS]),
 ];
 const KINDS: &[&str] = &["data", "pure", "interface", "implementation", "logic", "program"];
-pub const ALLOWLIST: &[(&str, &str)] = &[("ccvcslib-questions", "ccvcslib-git-run")];
+pub const ALLOWLIST: &[(&str, &str)] = &[];
 
 pub struct Package<'a> {
     pub name: &'a str,

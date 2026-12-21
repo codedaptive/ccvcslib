@@ -4,10 +4,11 @@
 //! Every method defaults to Unavailable, so a type implementing `VcsReads` directly writes only the methods it
 //! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
 //! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-//! The trait is one declaration of its 64 methods with their docs; the split into five traits is fixed by section 12;
+//! The trait is one declaration of its 67 methods with their docs; the split into five traits is fixed by section 12;
 //! the blanket impl is its forwarding.
 
 use super::Vcs;
+use ccvcslib_data::Lineage;
 use ccvcslib_data::{AddedLines, ChangedPath, Changes, ChangesSince, NestedPin, OwnRepository, Revision, RevisionEntry};
 use ccvcslib_data::{CheckedOut, CommitDetails, RefValue, SeriesRange, WorkingCopyChanges, IndexEntry, Listing};
 use ccvcslib_data::{SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError, WorkingCopyFiles, SystemVersion};
@@ -645,6 +646,21 @@ pub trait VcsReads {
     fn config_origin(&self, _dir: &Path, _key: &str) -> Result<Option<ConfigSetting>, VcsError> {
         Err(VcsError::Unavailable)
     }
+
+    /// 93. Committed layers from the origin to `dir`'s HEAD, or Flat outside a repository.
+    fn lineage(&self, _dir: &Path) -> Result<Lineage, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 93a. Use the local branches in `above`, origin first, followed by `dir`'s HEAD.
+    fn lineage_along(&self, _dir: &Path, _above: &[&str]) -> Result<Lineage, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 93b. Paths to watch for changes to the lineage of `dir`.
+    fn lineage_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
 }
 
 impl<T: Vcs + ?Sized> VcsReads for T {
@@ -849,5 +865,14 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {
         Vcs::config_origin(self, dir, key)
+    }
+    fn lineage(&self, dir: &Path) -> Result<Lineage, VcsError> {
+        Vcs::lineage(self, dir)
+    }
+    fn lineage_along(&self, dir: &Path, above: &[&str]) -> Result<Lineage, VcsError> {
+        Vcs::lineage_along(self, dir, above)
+    }
+    fn lineage_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Vcs::lineage_watch_paths(self, dir)
     }
 }

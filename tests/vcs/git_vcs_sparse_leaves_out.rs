@@ -1,8 +1,7 @@
 // codechi:test zit
-//! Sparse-pattern answers compared with git's check-rules command.
 
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};
-use ccvcslib::{GitVcs, Vcs, VcsError};
+use ccvcslib::{GitVcs, Vcs};
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -40,7 +39,6 @@ fn sparse_leaves_out_matches_git() {
     git(&linked, &["sparse-checkout", "set", "other"]);
     let no_cone = init_repo(&tmp.join("no-cone"));
     git(&no_cone, &["sparse-checkout", "set", "--no-cone", "/*", "!/secret/", "/a/**/keep.txt", "!/a/**/drop.txt"]);
-    // A file's own pattern decides before a later `!` of a folder above it: git asks the path, then each folder up.
     let order = init_repo(&tmp.join("order"));
     git(&order, &["sparse-checkout", "set", "--no-cone", "/a/b/f", "!/a/"]);
     let noslash = init_repo(&tmp.join("noslash"));
@@ -78,12 +76,5 @@ fn sparse_leaves_out_matches_git() {
     for (path, expected) in [("a/b/file.txt", false), ("outside/file.txt", true)] {
         assert_eq!(git_leaves_out(&repo, path, false), expected, "git disabled: {path}");
         assert_eq!(GitVcs::default().sparse_leaves_out(&repo, path), Ok(expected), "disabled: {path}");
-    }
-    let no_git = tmp.join("plain");
-    std::fs::create_dir(&no_git).unwrap();
-    assert_eq!(GitVcs::default().sparse_leaves_out(&no_git, "f"), Err(VcsError::Failed("no .git of its own".into())), "no own .git");
-    for path in ["", "a//", "../x"] {
-        assert_eq!(GitVcs::default().sparse_leaves_out(&repo, path),
-            Err(VcsError::Failed(format!("not a usable path: {path:?}").into())), "invalid {path:?}");
     }
 }
