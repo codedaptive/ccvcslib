@@ -46,6 +46,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 31 | Designer-Ting's amendments (#2828, Orc #2829): changes against the layer above, a parent and a trunk the repo names, the lineage's watch paths (93b), blob ids (39) | this file |
 | 32 | Orc-Wuji #2837 (Orc #2838): setting and removing a branch's recorded parent and the trunk (94, 95) (39) | this file |
 | 33 | Designer-Ting #2848 (Orc #2849): question 13's entries carry their size (40) | this file |
+| 34 | M20 W4 (Coord-lib #2921, #2936, #2991, lib #3011, #3040; Orc #2847, #2888, #2895): which tests stay on real git (38, rule 5) and the test lists trimmed to it (17, 18, 26, 37); cases named checked on git (1 rule 6, 8, 49, 69); lineage on an unborn `HEAD` and a non-UTF-8 path (39); question 57's `Failed` moves nothing | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -84,7 +85,8 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    listed. And (v0.7.3) question 92's two reads (section 28: its `git config` and the `rev-parse --show-toplevel`
    after it) run so: neither reads an index, so the setting protects nothing there, and with it a question for that
    key would answer the crate's own setting. `GIT_OPTIONAL_LOCKS=0` holds for both. The caller's index is never
-   written, which is what this rule protects.
+   written, which is what this rule protects. Checked on git: question 2 in a sparse index whose folder entries
+   lie outside the cone reports the change inside it and leaves the index's bytes as they were.
    Every read, questions 1 to 30's reads included (all but 19, 22, 23, 24, 25, 29 and 30), also runs with
    `GIT_NO_LAZY_FETCH=1`, so in a partial clone it never fetches an object from the promisor remote: an object the
    clone lacks is answered as one with no object (git's error is `Failed`; for question 14, an id with no object). The
@@ -286,7 +288,8 @@ Each line: number, method, signature, answer.
 - **49. `remote_refs(dir, remote: &str, patterns: &[String]) -> Vec<RefValue>`** and **`remote_push_urls(dir,
   remote: &str) -> Vec<String>`** (R19). The remote's refs matching the patterns (all for none), as git lists them, `HEAD` included when git lists it; the
   peeled `^{}` lines of annotated tags are dropped, since they name no ref (tags stay unpeeled, as in 32); the push URLs as git
-  resolves them (a remote with no url answers its own name, so a non-empty list is never "no URLs"). An unknown remote
+  resolves them, in git's order: its `pushurl` entries when set, else its `url` entries (checked on git); a remote
+  with no url answers its own name, so a non-empty list is never "no URLs". An unknown remote
   is `Failed`: `remote_push_urls` with git's exit code 2, `remote_refs` with git's exit code 128. A remote name that is empty, starts with `-` or holds a NUL is refused before git
   runs. `remote_refs` makes a network call and runs with no time limit (`GitLimit::Unlimited`, as questions 19 and 25),
   with `GIT_TERMINAL_PROMPT=0` so it cannot wait on a prompt; `remote_push_urls` is bounded. gitio
@@ -376,7 +379,8 @@ Every write follows section 1, and also:
   file on disk outside the cone (new, or written over such an entry) is taken as any other file is; the reply is
   never `Failed` for a path outside the cone. The cone is read from the copy's sparse patterns (`git sparse-checkout
   check-rules`, git 2.41), not from its index, so an entry only `base` holds is placed too; a copy with
-  `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is `Failed`. Done by marking
+  `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is `Failed`; it moves no ref and
+  writes no index. Done by marking
   `base`'s entries outside the cone skip-worktree in the
   temporary index, then `add --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without the
   marks drops those entries). The excludes are left
@@ -532,7 +536,7 @@ Every write follows section 1, and also:
   `Failed` naming the ref before git runs. No pushes is an empty list with no run and nothing checked, the remote
   name included. One outcome per push, in order: `Pushed`, `UpToDate`, or
   `Refused(PushRefusal)` where `PushRefusal` is `Stale`, `NotFastForward`, `HookDeclined` or `Other(String)` verbatim.
-  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr. Remote name
+  A push git refused before sending anything (a local pre-push hook) is `Failed` with git's stderr (checked on git). Remote name
   rules as question 49, so `remote` may also be a URL or a path, and the push runs to `remote` as given. Given a
   configured remote's name, git also moves or deletes the local remote-tracking ref (`refs/remotes/<remote>/...`)
   that this remote's fetch refspec maps a pushed ref to, as plain `git push` does, so it shows what the remote now
@@ -642,7 +646,8 @@ The toolchain must have `File::try_lock` (stable since Rust 1.89); `Cargo.toml` 
   `DYLD_`. `value` holds no NUL and no line break. Anything else is `Failed("label not allowed")` before git runs.
   The label is checked only when the question would run git: question 52 with no moves is `Moved`, and question 69
   with no pushes an empty list, whatever the label; so is question 69a.
-  Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one.
+  Wuji's `MORTAR_OP` passes. The name is the caller's; the library knows no particular one. Checked on git: the
+  label reaches the reference-transaction hook of a ref write and the pre-push hook of a push.
 
 ## 9. Commits with the repository's hooks (W4)
 
@@ -1041,7 +1046,7 @@ Asked by Mortar (#26873, #26736, #26828) and Jin (#26490), through Ccvcslib-Orc 
   Locks, named by a stopped call (section 11): `<git dir>/index.lock`, `config.lock` in the common dir and
   `config.worktree.lock` in the working copy's own git dir; a stop during the private fill names none, as none is
   held then (a temporary index a killed run leaves is not the index, and the next call does not read it).
-  Tests (ZITs): a no-index copy stopped after the fill's `read-tree`, then called again (every file written); a cone copy (the left-out files
+  Tests (ZITs): a no-index copy stopped after the fill's `read-tree` (held in a post-index-change hook), then called again (every file written); a cone copy (the left-out files
   written; `is_sparse`, question 79, false after); a no-cone copy; a local edit, a deleted file and an untracked
   file each kept; a copy already whole (unchanged); a copy just made by question 64 (filled whole); a linked
   worktree (only it changes); a second call after the first (no change).
@@ -1091,11 +1096,9 @@ questions do, so it takes no slot (section 6), section 1's rules 6, 7 and 9 do n
 
   Tests (ZITs), each asserting the exact list: a branch HEAD with a loose ref and no packed-refs; the same after
   `pack-refs --all` (the `refs/heads` folder and packed-refs), then a commit (the loose file and packed-refs); a
-  branch named `a/b` held only in packed-refs (`refs/heads`, as `refs/heads/a` does not exist); an unborn branch in a
-  new repository (HEAD and `refs/heads`); a detached HEAD (HEAD alone); a linked worktree on a branch (its own HEAD,
-  the common dir's ref file and packed-refs); a reftable repository and a linked worktree of one; a symbolic ref as
-  HEAD's target (its file given, not followed); a `.git` file of a separate git dir with no `commondir`; no `.git`
-  (`Failed`); a HEAD of other text (`Failed`). One test watches each answer's paths across the move it covers (a
+  reftable repository and a linked worktree of one. The other layouts (a branch held only in packed-refs, unborn,
+  detached, a linked worktree, a symbolic target, a separate git dir, no `.git`, a HEAD of other text) are the
+  crate's mapping, proven on the stand-in (section 38, rule 5). One test watches each answer's paths across the move it covers (a
   commit, a `switch`, a `checkout --detach`) and asserts one of them changed.
 
 ## 19. Ref writes with no time limit (v0.6.9; Bob, 2026-12-09, creator #1262)
@@ -1335,8 +1338,9 @@ newcomer docs (creator #1648) is to fix the code where it does not do what a new
   folder that does not exist. A caller that read `Unavailable` as "no git" now reads it more truly; a caller that took
   a missing folder's `Unavailable` as "no working copy" now gets `NotAWorkingCopy`, which it already handles.
 
-Tests (ZITs): `working_copy_root`, `system_version`, a write (`stage_all`) and `make_repository`, each given a path
-that does not exist and each given a path to a file, answer `NotAWorkingCopy`. The same calls in an empty folder
+A missing path or a file answering `NotAWorkingCopy` before git starts is the crate's own guard, proven by a zut
+(`ccvcslib-git-run`). Tests (ZITs): `working_copy_root`, `system_version`, a write (`stage_all`) and
+`make_repository` in an empty folder
 outside any repository answer as they do now, `NotAWorkingCopy` for those that need a repository. A call with no git
 on `PATH` still answers `Unavailable`. `GitVcs::release_tags` given a missing folder answers `NotAWorkingCopy` and
 makes no folder; outside any repository it answers `Failed` with exit status 128 and the message `128: fatal:
@@ -1759,8 +1763,8 @@ so a harness that sets it committed as someone other than git would.
 
 Tests: under `Hook`, with the four and `GIT_COMMITTER_DATE` set in the caller's environment, question 56 replays
 with that committer's name and email and a date of now; a ref write's reflog entry names them; question 54 given
-`None` for both roles still commits with git's configured identity; `git_env_removed` names `GIT_COMMITTER_DATE`
-and none of the four, in any case.
+`None` for both roles still commits with git's configured identity. A zut: `git_env_removed` names
+`GIT_COMMITTER_DATE` and none of the four, in any case.
 
 ## 38. The workspace: seven layer crates (M20; Bob 2026-12-17, creator #2404)
 
@@ -1831,8 +1835,12 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    - `ccvcslib-questions` tests each question on the stand-in (zut): the arguments sent and the answer read from
      the scripted output.
    - `ccvcslib-run-api` and `ccvcslib-git-run` run the contract suites of `GitRun` and `GitFiles`.
-   - `ccvcslib` keeps the end-to-end tests (`tests/vcs`): each question once against real git where this spec
-     names a case checked on git, and the `Vcs` contract against `GitVcs`.
+   - `ccvcslib` keeps the end-to-end tests (`tests/vcs`), against real git:
+     - the `Vcs` contract against `GitVcs` (house design rule 6): every question once;
+     - every case this spec names as git's behaviour: a case it says is checked on git, and a test that asserts
+       what git writes or leaves on disk (the `A test:` lines of sections 5 and 17 among them).
+     A case a section lists that is the crate's own mapping (which path, refusal or value it answers, proven by a
+     zut on the stand-in) has no test here. Each section's test list names only cases of the first two kinds.
    - Each crate has a `CONDITIONS.md`. Each public function gets one line per condition it must meet, and each line
      names its test. A test with no condition is removed.
 6. **Publication.** Every crate is published on crates.io with `ccvcslib`'s version, all released under one tag
@@ -1866,10 +1874,12 @@ built in `ccvcslib-questions` over `GitRun` and `GitFiles` from the start (secti
     as the two trees stand (Designer-Ting #2828): laid over the layer above, they give this layer's tree, also
     when this layer is behind the one above. `base` stays, so a caller can tell a layer behind the one above.
   - **`LayerChange { path: String, kind: Added | Modified | Deleted, blob: Option<Revision> }`:** `path` as
-    `ChangedPath.path` holds it, with section 15's rules for every path git stores; a rename is a `Deleted` and an
+    `ChangedPath.path` holds it, with section 1 rule 4's rules for every path git stores (as questions 46, 59 and
+    63 take them); a rename is a `Deleted` and an
     `Added` (no rename detection); a type change is `Modified`. `blob` is the object id of the path's content in
     this `commit` (`Added` and `Modified`; `None` for `Deleted`), as question 76 answers an id. The origin's
-    `changes` are empty: Ting holds the origin whole.
+    `changes` are empty: Ting holds the origin whole. A `diff-tree` path or header that is not UTF-8 makes the
+    answer `Failed`, as `path` is a `String` (question 46 asks such a path; no lineage answer holds one).
   - **The layer above** a layer whose branch is `b` is the first of these that names a local branch that exists:
     1. `branch.<b>.ccvcslibParent`, a local branch's short name: the parent the tool that made `b` recorded;
     2. `b`'s upstream when it is local (`branch.<b>.remote` is `.` and `branch.<b>.merge` names
@@ -1880,7 +1890,8 @@ built in `ccvcslib-questions` over `GitRun` and `GitFiles` from the start (secti
     git reads it. The crate decides no team's naming: the repository or the tool that makes its branches sets
     the keys (`git config branch.<b>.ccvcslibParent <p>`, `git config ccvcslib.trunk <t>`), and git ignores them,
     so they move no ref and change no pull or push.
-  - **Committed state only.** Edits not committed are not in any layer.
+  - **Committed state only.** Edits not committed are not in any layer. An unborn `HEAD` (no commit yet) answers
+    `Failed("no commit")`, for 93 and 93a alike.
   - **Runs:** reading the config and the refs, one `merge-base` and one `diff-tree -r --no-renames -z` (full ids)
     per layer below the origin. `Flat` and the missing folder run no git that writes anything.
 - **93a. `lineage_along(dir, above: &[&str]) -> Lineage`** (`VcsReads`). The same answer, with the layers above
@@ -1939,4 +1950,4 @@ feature; it ships with the lineage tag or later.
   and the tab, right-aligned with spaces, and `-` for a nested repository. A size that is neither digits nor `-` on
   a file or link, or `-` on one, makes the answer `Failed`, as an unknown mode does.
 - **Checked on git:** an empty file (0), a file, an executable file, a link (its target's length), a nested
-  repository (`None`), and a file over 4 GiB's size printed whole.
+  repository (`None`). Parsed, not checked on git: a file over 4 GiB's size printed whole.
