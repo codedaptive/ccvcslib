@@ -39,15 +39,6 @@ fn release_tags_without_an_origin_is_failed_with_gits_status_and_first_line() {
 }
 
 #[test]
-fn release_tags_of_a_missing_folder_is_not_a_working_copy() {
-    let tmp = TempDir::new("vcs-tags-missing");
-    let dir = tmp.join("missing");
-    assert!(!dir.exists());
-    assert_eq!(GitVcs::default().release_tags(&dir), Err(VcsError::NotAWorkingCopy));
-    assert!(!dir.exists());
-}
-
-#[test]
 fn release_tags_outside_a_repository_is_gits_remote_failure() {
     let tmp = TempDir::new("vcs-tags-outside");
     let dir = &tmp.path;

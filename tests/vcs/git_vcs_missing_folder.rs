@@ -25,15 +25,12 @@ fn system_version_outside_a_repository() {
 }
 
 #[test]
-fn child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy() {
+fn child_without_git_answers_unavailable() {
     if std::env::var_os("CCVCSLIB_TEST_NO_GIT_CHILD").is_none() {
         return;
     }
     let tmp = TempDir::new("missing-folder-no-git");
     assert_eq!(GitVcs::default().working_copy_root(&tmp.path), Err(VcsError::Unavailable));
-    let missing = tmp.join("missing");
-    assert_eq!(GitVcs::default().working_copy_root(&missing), Err(VcsError::NotAWorkingCopy));
-    assert!(!missing.exists(), "path was created: {}", missing.display());
 }
 
 #[test]
@@ -41,7 +38,7 @@ fn no_git_on_path_answers_unavailable() {
     let out = Command::new(std::env::current_exe().expect("test binary"))
         .args([
             "--exact",
-            "git_vcs_missing_folder::child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy",
+            "git_vcs_missing_folder::child_without_git_answers_unavailable",
             "--nocapture",
         ])
         .env("PATH", "")

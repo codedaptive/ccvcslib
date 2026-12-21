@@ -140,6 +140,7 @@
 ## git_env_removed
 - Returns selected environment names in input order. `git_env_removed_tests.rs::unit_e1_keeps_the_removed_names_in_the_order_given`
 - Skips non-UTF-8 names. `git_env_removed_tests.rs::unit_e1_skips_a_name_that_is_not_utf8`
+- Section 37: Hook removes GIT_COMMITTER_DATE and none of GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL, in any case. `git_env_removed_tests.rs::unit_e1_keeps_the_removed_names_in_the_order_given`
 
 ## git_env_removes
 - Lifecycle removes repository and discovery overrides. `git_env_removes_tests.rs::lifecycle_removes_the_repository_redirects_config_injections_prefix_and_pathspec_controls`

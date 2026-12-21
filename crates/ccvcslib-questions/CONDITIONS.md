@@ -142,7 +142,7 @@
 - Returns resolved URLs in git order. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
 - Keeps the remote name when git reports it instead of a URL. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
 - An unknown remote fails with exit 2. `remotes/git_remote_push_urls_tests.rs::git_remote_push_urls_contract`
-- class 1 (section 3, question 49: push URLs as git resolves them): the url, the push urls in their configured order, or the remote's own name. `tests/vcs/git_vcs_remotes.rs::remote_push_urls_answers_the_url_the_push_urls_in_order_or_the_remotes_own_name`
+- class 1 (section 3, question 49, checked on git: "in git's order: its pushurl entries when set, else its url entries"): the url, the push urls in their configured order, or the remote's own name. `tests/vcs/git_vcs_remotes.rs::remote_push_urls_answers_the_url_the_push_urls_in_order_or_the_remotes_own_name`
 
 ## git_fetch_ref
 - Refuses empty, dash-led and NUL-containing remotes before lock discovery. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
@@ -175,14 +175,14 @@
 - Masks URL credentials in messages. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
 - class 3 (contract: GitVcs reaches q69): outcomes in order and the tracking refs moved. `tests/vcs/git_vcs_remote_writes.rs::push_refs_reports_ordered_outcomes_and_updates_tracking_refs`
 - class 3 (contract: GitVcs reaches q69a): all refs or none change. `tests/vcs/git_vcs_remote_writes.rs::push_refs_atomic_reports_outcomes_and_changes_all_or_no_refs`
-- class 1 (section 8): the label reaches the pre-push hook git runs. `tests/vcs/git_vcs_remote_writes.rs::push_refs_passes_label_to_pre_push_hook`
-- class 1 (section 8): the pre-push hook git runs for an atomic push reads the allowed label, and with no label reads none. `tests/vcs/git_vcs_remote_writes.rs::push_refs_atomic_follows_the_label_rules`
+- class 1 (section 8, checked on git: "the label reaches ... the pre-push hook of a push"): the label reaches the pre-push hook git runs. `tests/vcs/git_vcs_remote_writes.rs::push_refs_passes_label_to_pre_push_hook`
+- class 1 (section 8, checked on git: "the label reaches ... the pre-push hook of a push"): the pre-push hook git runs for an atomic push reads the allowed label, and with no label reads none. `tests/vcs/git_vcs_remote_writes.rs::push_refs_atomic_follows_the_label_rules`
 - Refuses a label rule 73 does not allow before git runs. `remotes/git_push_refs_tests.rs::git_push_refs_contract`
 - class 1 (section 36): question 69b answers the remote hooks' output as messages, credentials masked. `tests/vcs/git_vcs_push_messages.rs::push_refs_with_messages_reports_remote_output`
 - class 1 (section 36): question 69c answers a pre-receive decline with its messages. `tests/vcs/git_vcs_push_messages.rs::push_refs_atomic_with_messages_reports_pre_receive_decline`
 - class 1 (section 36): a remote reference-transaction guard fails 69, 69a, 69b and 69c with 128 and moves nothing. `tests/vcs/git_vcs_push_messages.rs::push_refs_family_reports_reference_transaction_failure`
 - class 1 (section 14, question 69a, checked on git 2.56): a remote with receive.advertiseAtomic false fails the atomic push with git's 128 and its message, and nothing is pushed. `tests/vcs/git_vcs_remote_writes.rs::push_refs_atomic_fails_when_remote_does_not_advertise_atomic`
-- class 1 (section 5, question 69): a push a local pre-push hook refuses is Failed with git's stderr, and nothing is pushed. `tests/vcs/git_vcs_remote_writes.rs::push_refs_reports_local_hook_error`
+- class 1 (section 5, question 69, checked on git: "a local pre-push hook ... is Failed with git's stderr"): a push a local pre-push hook refuses is Failed with git's stderr, and nothing is pushed. `tests/vcs/git_vcs_remote_writes.rs::push_refs_reports_local_hook_error`
 
 ## git_hooks_folder
 - Requests the absolute hooks path then core.hooksPath with bounded read settings. `commits/git_hooks_folder_tests.rs::git_hooks_folder_contract`
@@ -266,7 +266,7 @@
 - LastRevision: absent parent answers None; lookup or status failure propagates; empty status skips the patch; patch failure preserves paths; successful patch preserves text. `changes/git_changes_tests.rs::changes_resolves_parent_before_status_and_optional_patch`
 - On git, class 3 (contract: q2): committed, staged and unstaged edits count but untracked files do not. `tests/vcs/git_vcs_changes.rs::changes_since_a_revision_reach_the_working_tree_but_not_untracked_files`
 - On git, class 1 (section 1 rule 6; section 24: git's refresh of a touched unchanged file): an empty diff leaves the index bytes and mtime unchanged. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_touched_clean_index`
-- On git, class 1 (section 1 rule 6, what git reports outside the cone): only the in-cone edit appears and the sparse index stays unchanged. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_sparse_index`
+- On git, class 1 (section 1 rule 6, checked on git: "question 2 in a sparse index whose folder entries lie outside the cone reports the change inside it and leaves the index's bytes as they were"): only the in-cone edit appears and the sparse index stays unchanged. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_sparse_index`
 - On git, class 1 (section 1 rule 6, "writes no index"; section 24: what git leaves on disk): a split index with a zero change threshold gains no shared base and keeps its index and shared bytes. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_split_index_new_base_writes_no_shared_base`
 - On git, class 1 (spec 24): uses the stored last revision changes despite a replacement or graft. `tests/vcs/git_vcs_stored_history.rs::changes_reads_stored_history`
 
@@ -550,7 +550,7 @@
 - path: Requests the top-level directory and removes exactly one trailing newline. `working_copy/git_working_copy_root_tests.rs::working_copy_root_requests_and_answers`
 - errors: Rejects empty and invalid UTF-8 paths and preserves NotAWorkingCopy. `working_copy/git_working_copy_root_tests.rs::working_copy_root_requests_and_answers`
 - On git, class 3 (contract: GitVcs reaches working_copy_root): finds the root from a subfolder and preserves leading and trailing spaces. `tests/vcs/git_vcs_worktrees.rs::working_copy_root_from_a_subfolder`
-- On git, class 1 (spec 26): Without git on PATH an existing folder returns Unavailable but a missing one returns NotAWorkingCopy. `tests/vcs/git_vcs_missing_folder.rs::no_git_on_path_answers_unavailable` `tests/vcs/git_vcs_missing_folder.rs::child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy`
+- On git, class 1 (spec 26): Without git on PATH an existing folder returns Unavailable. `tests/vcs/git_vcs_missing_folder.rs::no_git_on_path_answers_unavailable` `tests/vcs/git_vcs_missing_folder.rs::child_without_git_answers_unavailable`
 
 ## git_partial_paths
 - cone listing: Requests forced cone mode then raw patterns, reads ordered folders and empty cones and rejects identical nonempty output as non-cone. `sparse/git_partial_paths_tests.rs::partial_paths_requests_and_answers`
@@ -880,7 +880,7 @@
 - GIT_ENV_STORED, with and without the label's pair. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
 - Ok is Moved; an unknown exit, a signal, NotAWorkingCopy and Unavailable answer with no read-back. `git_move_refs_tests.rs::git_move_refs_requests_and_answers`
 - Class 3 (contract: GitVcs reaches q52): Moves refs atomically or reports the first stale ref in request order without moving any. `tests/vcs/git_vcs_ref_writes.rs::move_refs_transaction_and_stale_order`
-- Class 1 (section 8, checked on git): The reference-transaction hook receives the operation label, and refused label names prevent the move. `tests/vcs/git_vcs_ref_writes.rs::move_refs_operation_label`
+- Class 1 (section 8, checked on git: "the label reaches the reference-transaction hook of a ref write"): The reference-transaction hook receives the operation label, and refused label names prevent the move. `tests/vcs/git_vcs_ref_writes.rs::move_refs_operation_label`
 - Class 1 (section 37, checked on git): Under Hook the reflog entry names the caller's committer. `tests/vcs/git_vcs_commit_writes.rs::hook_keeps_caller_identity_for_replay_and_ref_writes` and its child `tests/vcs/git_vcs_commit_writes.rs::child_hook_identity_reaches_replay_and_ref_writes_and_none_takes_config`
 - class 1 (section 11): git removes its ref lock on SIGTERM, so a stopped move names none. `tests/vcs/git_vcs_under_locks.rs::move_refs_released_lock`
 - class 1 (section 11): a new packed-refs lock is named; one present before the run is kept and not named. `tests/vcs/git_vcs_under_locks.rs::move_refs_new_and_existing_packed_locks`
@@ -890,7 +890,7 @@
 - A refused label comes before the branch checks, with no run. `git_put_on_branch_tests.rs::git_put_on_branch_refuses_before_any_run`
 - A branch not starting with refs/, or holding NUL, LF or CR, is refused with no run. `git_put_on_branch_tests.rs::git_put_on_branch_refuses_before_any_run`
 - Class 3 (contract: GitVcs reaches q53): Changes only the requested working copy's HEAD and leaves its files and index unchanged. `tests/vcs/git_vcs_ref_writes.rs::put_on_branch_changes_only_the_requested_head`
-- Class 1 (section 8, checked on git): The reference-transaction hook receives the operation label when HEAD changes branches. `tests/vcs/git_vcs_ref_writes.rs::put_on_branch_operation_label_reaches_reference_transaction_hook`
+- Class 1 (section 8, checked on git: "the label reaches the reference-transaction hook of a ref write"): The reference-transaction hook receives the operation label when HEAD changes branches. `tests/vcs/git_vcs_ref_writes.rs::put_on_branch_operation_label_reaches_reference_transaction_hook`
 
 ## git_commit_tree
 - A tree or parent that is not a full id is refused before git runs. `git_commit_tree_tests.rs::commit_tree_requests_and_answers`
@@ -1028,7 +1028,6 @@
 - On git, class 1 (spec 39): A lagging zone modifies the parent's newer file and deletes its parent-only path. `tests/vcs/git_vcs_lineage.rs::lineage_behind_restores_parent_content`
 - On git, class 1 (spec 39): committed changes include renamed paths absent from the sparse checkout. `tests/vcs/git_vcs_lineage.rs::lineage_sparse_includes_absent_paths`
 - On git, class 1 (spec 39): outside a repository both lineage reads return Flat and watch paths are empty. `tests/vcs/git_vcs_lineage.rs::lineage_outside_repository_is_flat`
-- On git, class 1 (spec 26): A missing directory returns NotAWorkingCopy for all three lineage reads. `tests/vcs/git_vcs_lineage.rs::lineage_missing_dir_is_not_a_working_copy`
 - Unborn HEAD answers Failed("no commit") after one status read. `src/refs/git_lineage_tests.rs::reads_inferred_layers`
 
 ## git_lineage_config
@@ -1062,7 +1061,7 @@
 
 ## git_lineage_along
 - Refuses an empty, option or NUL name before the folder check, then a file or missing folder before checking branch names. `src/refs/git_lineage_along_tests.rs::reads_named_layers` `src/refs/lineage_folder_tests.rs::requires_folder`
-- Fails for unborn HEAD. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
+- Section 39, question 93a: an unborn HEAD answers Failed("no commit") after one status read. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - Rejects empty, option and NUL names before any run. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - Checks all names before reading HEAD. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - A name git's check-ref-format --branch refuses is Failed("not a branch name") before HEAD is read. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
@@ -1155,7 +1154,6 @@
 ## GitVcs::release_tags (release_tags_reply)
 - On git, class 3 (contract: GitVcs reaches release_tags): lists origin's tag ids and full names in order. `tests/vcs/git_vcs_release_tags.rs::release_tags_lists_the_remotes_tags`
 - On git, class 3 (contract: GitVcs reaches release_tags): missing origin returns Failed with status 128 and git's first error line. `tests/vcs/git_vcs_release_tags.rs::release_tags_without_an_origin_is_failed_with_gits_status_and_first_line`
-- On git, class 1 (spec 26): A missing folder returns NotAWorkingCopy without creating it. `tests/vcs/git_vcs_release_tags.rs::release_tags_of_a_missing_folder_is_not_a_working_copy`
 - On git, class 1 (spec 26): outside a repository git's origin failure retains status 128 and the first error line. `tests/vcs/git_vcs_release_tags.rs::release_tags_outside_a_repository_is_gits_remote_failure`
 
 ## GitVcs::hooks_dir

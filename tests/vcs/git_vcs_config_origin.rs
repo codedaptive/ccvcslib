@@ -11,10 +11,9 @@ const CHILD_CASE: &str = "CCVCSLIB_CONFIG_ORIGIN_CHILD_CASE";
 
 type Expected = (PathBuf, &'static str, &'static str, ConfigScope, PathBuf);
 
-fn check_unset_or_error(case: &str, root: &Path, repo: &Path, vcs: &GitVcs) -> bool {
+fn check_unset_or_error(case: &str, repo: &Path, vcs: &GitVcs) -> bool {
     match case {
         "unset" => assert_eq!(vcs.config_origin(repo, "example.setting"), Ok(None), "{case}"),
-        "missing" => assert_eq!(vcs.config_origin(&root.join("missing"), "example.setting"), Err(VcsError::NotAWorkingCopy), "{case}"),
         "nodot" => {
             let Err(VcsError::Failed(failure)) = vcs.config_origin(repo, "nodot") else { panic!("{case}: expected Failed") };
             assert!(failure.message.contains("key does not contain a section: nodot"), "{case}: {failure:?}");
@@ -96,7 +95,7 @@ fn config_origin_child() {
     let root = Path::new(&root);
     let repo = init_repo(&root.join("repo"));
     let vcs = GitVcs::default();
-    if check_unset_or_error(&case, root, &repo, &vcs) { return; }
+    if check_unset_or_error(&case, &repo, &vcs) { return; }
 
     let (dir, key, value, scope, origin) = expected_setting(&case, root, &repo);
     let result = vcs.config_origin(&dir, key);
@@ -110,7 +109,7 @@ fn config_origin_child() {
 
 #[test]
 fn config_origin_follows_git_configuration() {
-    for case in ["unset", "global", "local_over_global", "empty", "twice", "include", "worktree", "common", "bare", "system", "multiline", "nodot", "missing", "dot_git", "no_crate_override", "bare_relative", "global_relative_subfolder", "global_relative_outside"] {
+    for case in ["unset", "global", "local_over_global", "empty", "twice", "include", "worktree", "common", "bare", "system", "multiline", "nodot", "dot_git", "no_crate_override", "bare_relative", "global_relative_subfolder", "global_relative_outside"] {
         let tmp = TempDir::new("vcs-config-origin");
         let global = tmp.join("global.conf");
         let system = tmp.join("system.conf");

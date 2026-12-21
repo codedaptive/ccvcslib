@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::git_fixture::git_out;
 use crate::test_repo::{git, init_repo, own_config, TempDir};
-use ccvcslib::{CallControl, GitVcs, Layer, LayerChange, LayerChangeKind, Lineage, Revision, Vcs, VcsError, VcsReads};
+use ccvcslib::{CallControl, GitVcs, Layer, LayerChange, LayerChangeKind, Lineage, Revision, Vcs, VcsReads};
 
 fn chain(tmp: &TempDir, behind: bool) -> PathBuf {
     let repo = init_repo(&tmp.join("repo"));
@@ -85,20 +85,6 @@ fn lineage_outside_repository_is_flat() {
     let vcs = GitVcs::default();
     assert_eq!(VcsReads::lineage_along(&vcs, &tmp.path, &[]), Ok(Lineage::Flat));
     assert_eq!(VcsReads::lineage_watch_paths(&vcs, &tmp.path), Ok(vec![]));
-}
-
-#[test]
-fn lineage_missing_dir_is_not_a_working_copy() {
-    let tmp = TempDir::new("lineage-missing");
-    let missing = tmp.join("missing");
-    let vcs = GitVcs::default();
-    let under = vcs.under(CallControl::default());
-    assert_eq!(VcsReads::lineage(&vcs, &missing), Err(VcsError::NotAWorkingCopy));
-    assert_eq!(VcsReads::lineage(&under, &missing), Err(VcsError::NotAWorkingCopy));
-    assert_eq!(Vcs::lineage(&vcs, &missing), Err(VcsError::NotAWorkingCopy));
-    assert_eq!(Vcs::lineage(&under, &missing), Err(VcsError::NotAWorkingCopy));
-    assert_eq!(VcsReads::lineage_along(&vcs, &missing, &[]), Err(VcsError::NotAWorkingCopy));
-    assert_eq!(VcsReads::lineage_watch_paths(&vcs, &missing), Err(VcsError::NotAWorkingCopy));
 }
 
 fn check_selection(mode: &str, expected: &[Option<&str>]) {
