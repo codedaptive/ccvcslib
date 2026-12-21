@@ -45,6 +45,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 30 | Bob 2026-12-20 (creator #2816, Orc #2817, for Ting): a folder's lineage, its layers from the origin down (93, 93a) (39) | this file |
 | 31 | Designer-Ting's amendments (#2828, Orc #2829): changes against the layer above, a parent and a trunk the repo names, the lineage's watch paths (93b), blob ids (39) | this file |
 | 32 | Orc-Wuji #2837 (Orc #2838): setting and removing a branch's recorded parent and the trunk (94, 95) (39) | this file |
+| 33 | Designer-Ting #2848 (Orc #2849): question 13's entries carry their size (40) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1921,3 +1922,21 @@ built in `ccvcslib-questions` over `GitRun` and `GitFiles` from the start (secti
   - **Checked on git:** set, set the same value again (`false`), change, remove, remove again (`false`), the empty
     section removed while a section holding another key (an upstream) is kept, a branch name with a `/` and a `.`,
     asked from a linked working copy (the common config changes), and the lock held.
+
+## 40. Question 13's entries carry their size (Designer-Ting #2848)
+
+Asked by Designer-Ting (#2848) through Ccvcslib-Orc (#2849): Ting estimates a cold build's memory from the count and
+size of a revision's files, and skips a file over its size limit before `stored_contents` (14) loads it. A new
+feature; it ships with the lineage tag or later.
+
+- **`RevisionEntry::size(&self) -> Option<u64>`.** `files_at_revision` (13) gives each `File`, `ExecutableFile` and
+  `Link` entry the size in bytes of its stored object (a link's: its target's length); a nested repository's is
+  `None`, and so is any entry from a system that cannot say.
+- **No signature changes.** The size is a crate-visible field read through `size()`, as `kind` is read through
+  `kind()`. `RevisionEntry` has never been buildable by a struct literal outside the crate (its `kind` is
+  crate-visible since 1.0.0), so no caller breaks. `RevisionEntry::new` keeps its arguments and gives `None`.
+- **The run.** The same one run, with `-l`: `git ls-tree -r -l -z <revision>`, which prints the size between the id
+  and the tab, right-aligned with spaces, and `-` for a nested repository. A size that is neither digits nor `-` on
+  a file or link, or `-` on one, makes the answer `Failed`, as an unknown mode does.
+- **Checked on git:** an empty file (0), a file, an executable file, a link (its target's length), a nested
+  repository (`None`), and a file over 4 GiB's size printed whole.
