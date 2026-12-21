@@ -153,7 +153,8 @@
 - Searches PATH again when the cached git file is gone. `git_program_tests.rs::git_program_searches_path_again_when_the_kept_file_is_gone` `git_program_tests.rs::child_git_program_searches_path_again`
 
 ## git_spawn_sets
-- A cwd that is missing or a file answers NotAWorkingCopy, and no path is made. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
+- A cwd that is missing answers NotAWorkingCopy (section 26), and no path is made. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
+- A cwd that is a file answers NotAWorkingCopy (section 26). `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
 - On unix, a cwd that is a link to nothing (section 26) answers NotAWorkingCopy, as a missing path does. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
 
 ## git_run
