@@ -12,11 +12,12 @@ fn fill_uses_a_private_index_and_cleans_up_on_failure() {
     let folder = root.join(dir).join(".git");
     let private = folder.join("ccvcslib-fill-0.index");
     let lock = folder.join("index.lock");
+    let lock_text = format!("{}.lock", root.join(&index).display());
     let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
     for (row, checkout, expected) in [
         ("refused", GitReply::Unavailable, VcsError::Unavailable),
         ("held", GitReply::Ok(vec![]), VcsError::Failed(
-            format!("{} exists: another git holds the index lock", lock.display()).into(),
+            format!("{lock_text} exists: another git holds the index lock").into(),
         )),
         ("rename", GitReply::Ok(vec![]), VcsError::Failed(
             format!("installing {}: {missing}", root.join(&index).display()).into(),

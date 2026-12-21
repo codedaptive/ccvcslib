@@ -50,6 +50,7 @@ fn sparse_off_fills_before_disabling_and_stops_on_install_failure() {
     let index = dir.join(".git/index");
     let folder = root.join(dir).join(".git");
     let lock = folder.join("index.lock");
+    let lock_text = format!("{}.lock", root.join(&index).display());
     let private = folder.join("ccvcslib-fill-0.index");
     let files = ScriptedGitFiles::new(vec![(lock.clone(), ScriptedPath::File(vec![]))], None)
         .with_cwd(root.into()).with_temp_dir(root.into());
@@ -60,7 +61,7 @@ fn sparse_off_fills_before_disabling_and_stops_on_install_failure() {
         GitScripted::Reply(Ok(GitReply::Ok(vec![]))),
     ]);
     assert_eq!(git_sparse_off(&run, &files, Lifecycle, dir), Err(VcsError::Failed(
-        format!("{} exists: another git holds the index lock", lock.display()).into(),
+        format!("{lock_text} exists: another git holds the index lock").into(),
     )));
     let asked = run.asked();
     let [GitAsked::LockPaths(_), GitAsked::Reply(read), GitAsked::Reply(tree), GitAsked::Reply(checkout)] =

@@ -51,6 +51,8 @@ pub(crate) fn git_files_write_rows(fixture: &impl GitFilesFixture, files: &impl 
     let second = files.fresh_name(root, "fresh");
     assert_ne!(second, first);
     assert!(!files.exists(&second));
+    assert_eq!(second.parent(), Some(root));
+    assert!(second.file_name().is_some_and(|name| name.to_string_lossy().starts_with("fresh-")));
 
     assert_eq!(files.temp_dir(), fixture.temp_dir(), "temp_dir");
     assert_eq!(files.absolute(&Path::new("rel").join("x")).map_err(|e| e.kind()), Ok(fixture.cwd().join("rel").join("x")), "absolute relative");
