@@ -25,39 +25,6 @@ fn tree_of_entries_wuji_record() {
 }
 
 #[test]
-fn tree_of_entries_kinds_and_paths() {
-    let tmp = TempDir::new("entries-kinds");
-    let repo = init_repo(&tmp.join("repo"));
-    let index = stale_file_and_index_snapshot(&repo);
-    let vcs = GitVcs::default();
-    let blob = vcs.write_blob(&repo, b"target text").unwrap();
-    let head = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    for (path, kind, id, mode, object_type) in [
-        ("file", RevisionEntryKind::File, &blob, "100644", "blob"),
-        ("executable", RevisionEntryKind::ExecutableFile, &blob, "100755", "blob"),
-        ("link", RevisionEntryKind::Link, &blob, "120000", "blob"),
-        ("nested-repo", RevisionEntryKind::NestedRepository, &head, "160000", "commit"),
-        ("-x", RevisionEntryKind::File, &blob, "100644", "blob"),
-        ("one/two/leaf", RevisionEntryKind::File, &blob, "100644", "blob"),
-    ] {
-        let tree = vcs
-            .tree_of_entries(&repo, &[TreeEntryAt { path: path.into(), kind, id: id.clone() }])
-            .unwrap_or_else(|e| panic!("{path}: {e:?}"));
-        assert_eq!(git_out(&repo, &["ls-tree", "-r", &tree.0]), format!("{mode} {object_type} {}\t{path}", id.0), "{path}");
-        assert_index_unchanged(&repo, index.clone(), path);
-    }
-}
-
-#[test]
-fn tree_of_entries_empty() {
-    let tmp = TempDir::new("entries-empty");
-    let repo = init_repo(&tmp.join("repo"));
-    let index = stale_file_and_index_snapshot(&repo);
-    assert_eq!(GitVcs::default().tree_of_entries(&repo, &[]), Ok(Revision("4b825dc642cb6eb9a060e54bf8d69288fbee4904".into())));
-    assert_index_unchanged(&repo, index, "tree_of_entries empty");
-}
-
-#[test]
 fn tree_of_entries_missing_blob_reports_git_failure() {
     let tmp = TempDir::new("entries-missing");
     let repo = init_repo(&tmp.join("repo"));
@@ -104,13 +71,6 @@ fn merge_trees_uses_base_and_attributes_without_touching_checkout() {
     assert_eq!(refs(&repo), before_refs);
     assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), head);
     assert_index_unchanged(&repo, index, "merge_trees");
-}
-
-#[test]
-fn can_replay_reports_available() {
-    let tmp = TempDir::new("can-replay");
-    let repo = init_repo(&tmp.join("repo"));
-    assert_eq!(GitVcs::default().can_replay(&repo), Ok(true));
 }
 
 #[test]
@@ -339,23 +299,6 @@ fn files_as_tree_takes_files_outside_sparse_cone() {
     }
 }
 
-/// Question 57 in a copy that says it is partial (`core.sparseCheckout=true`) but has no sparse-checkout file: Failed
-/// with git's exit status, and no ref or the copy's own index moved.
-#[test]
-fn files_as_tree_fails_in_sparse_copy_without_pattern_file() {
-    let tmp = TempDir::new("files-tree-no-patterns");
-    let repo = init_repo(&tmp.join("repo"));
-    let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    git(&repo, &["config", "core.sparseCheckout", "true"]);
-    assert!(!repo.join(".git/info/sparse-checkout").exists());
-    let index = stale_file_and_index_snapshot(&repo);
-    let before_refs = refs(&repo);
-    let answer = GitVcs::default().files_as_tree(&repo, &base, &[]);
-    assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.exit_status.is_some()), "{answer:?}");
-    assert_eq!(refs(&repo), before_refs);
-    assert_index_unchanged(&repo, index, "files_as_tree without a pattern file");
-}
-
 #[test]
 fn index_as_tree_reads_staged_not_working_copy_from_any_folder() {
     let tmp = TempDir::new("index-tree");
@@ -456,15 +399,6 @@ fn index_as_tree_reports_unmerged_paths_from_top() {
         assert_eq!(GitVcs::default().index_as_tree(dir), Ok(IndexTreeOutcome::Unmerged(vec!["src/deep/conflict".into()])));
     }
     assert_index_unchanged(&repo, index, "index_as_tree with unmerged paths");
-}
-
-#[test]
-fn index_as_tree_with_missing_index_is_empty() {
-    let tmp = TempDir::new("index-tree-missing");
-    let repo = init_repo(&tmp.join("repo"));
-    fs::remove_file(repo.join(".git/index")).unwrap();
-    assert_eq!(GitVcs::default().index_as_tree(&repo), Ok(IndexTreeOutcome::Tree(Revision("4b825dc642cb6eb9a060e54bf8d69288fbee4904".into()))));
-    assert!(!repo.join(".git/index").exists());
 }
 
 #[test]

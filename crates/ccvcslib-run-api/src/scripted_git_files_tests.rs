@@ -86,6 +86,9 @@ fn kind_distinguishes_links_targets_and_refused_files() {
             ("private".into(), ScriptedPath::Refused(ErrorKind::PermissionDenied)),
             ("alias".into(), ScriptedPath::Link("private".into())),
             ("broken".into(), ScriptedPath::Link("absent".into())),
+            ("device".into(), ScriptedPath::Other),
+            ("device-link".into(), ScriptedPath::Link("device".into())),
+            ("blocked".into(), ScriptedPath::Unreachable(ErrorKind::PermissionDenied)),
         ],
         None,
     );
@@ -96,7 +99,44 @@ fn kind_distinguishes_links_targets_and_refused_files() {
         ("broken", false, Ok(Link)),
         ("broken", true, Err(ErrorKind::NotFound)),
         ("absent", false, Err(ErrorKind::NotFound)),
+        ("device", false, Ok(PathKind::Other)),
+        ("device", true, Ok(PathKind::Other)),
+        ("device-link", true, Ok(PathKind::Other)),
+        ("blocked", false, Err(ErrorKind::PermissionDenied)),
+        ("blocked", true, Err(ErrorKind::PermissionDenied)),
     ] {
         assert_eq!(files.kind(Path::new(path), follow).map_err(|e| e.kind()), expected, "{path} {follow}");
+    }
+}
+
+#[test]
+fn reads_and_presence_distinguish_other_from_unreachable() {
+    for (name, entry, exists, error) in [
+        ("device", ScriptedPath::Other, true, ErrorKind::Other),
+        ("blocked", ScriptedPath::Unreachable(ErrorKind::PermissionDenied), false, ErrorKind::PermissionDenied),
+    ] {
+        let files = ScriptedGitFiles::new(vec![(name.into(), entry)], None);
+        let path = Path::new(name);
+        assert_eq!(files.exists(path), exists, "{name}");
+        assert_eq!(files.read_bytes(path).unwrap_err().kind(), error, "{name}");
+        assert_eq!(files.read_dir(path).unwrap_err().kind(), error, "{name}");
+    }
+}
+
+#[test]
+fn unreachable_rejects_changes() {
+    let path = Path::new("blocked");
+    let file = Path::new("file");
+    let files = ScriptedGitFiles::new(vec![
+        (path.into(), ScriptedPath::Unreachable(ErrorKind::PermissionDenied)),
+        (file.into(), ScriptedPath::File(vec![])),
+    ], None);
+    for (name, answer) in [
+        ("write", files.write(path, b"x")),
+        ("remove", files.remove_file(path)),
+        ("rename from", files.rename(path, file)),
+        ("rename to", files.rename(file, path)),
+    ] {
+        assert_eq!(answer.unwrap_err().kind(), ErrorKind::PermissionDenied, "{name}");
     }
 }

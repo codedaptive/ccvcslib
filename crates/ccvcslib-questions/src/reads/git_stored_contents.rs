@@ -1,7 +1,6 @@
-use crate::git_request;
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_text::is_revision_id;
@@ -27,6 +26,6 @@ pub fn git_stored_contents(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, 
     let input: Vec<u8> = ids.iter().flat_map(|id| [id.as_bytes(), b"\n"]).flatten().copied().collect();
     let args = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch"]].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited))?;
     parse_object_batch(&reply_bytes(reply)?, ids.len())
 }

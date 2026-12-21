@@ -1,7 +1,7 @@
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
-use ccvcslib_run_api::{GitLimit, GitReply, GitRun, reply_utf8_line};
+use ccvcslib_run_api::{GitLimit, GitReply, GitRequest, GitRun, reply_utf8_line};
 use ccvcslib_text::{GIT_ENV_STORED, GIT_NO_HOOKS, GIT_READ_CONFIG, run_failure};
-use crate::{exit_error_with_stdout, git_request, git_revision};
+use crate::{exit_error_with_stdout, git_revision};
 use std::path::Path;
 
 pub fn git_commit_index(
@@ -36,7 +36,7 @@ pub fn git_commit_index(
         policy, dir, true, &head_refs(run, policy, dir)?, false, false, false,
     ))?;
     let env = [GIT_ENV_STORED.as_slice(), &identity].concat();
-    let request = git_request(dir, &args, policy, &env, None, GitLimit::Unlimited);
+    let request = GitRequest::new(dir, &args, policy, &env, None, GitLimit::Unlimited);
     let (output, _) = run.locks_left_after(&locks, || run.output(&request));
     let output = output?;
     if !output.status.success() {
@@ -52,7 +52,7 @@ fn head_refs(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<
         return Ok(vec![head]);
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["symbolic-ref", "-q", "HEAD"]].concat();
-    match run.reply(&git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))? {
+    match run.reply(&GitRequest::new(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))? {
         GitReply::Exit { status: Some(1), .. } => Ok(vec![head]),
         reply => Ok(vec![head, reply_utf8_line(reply)?]),
     }

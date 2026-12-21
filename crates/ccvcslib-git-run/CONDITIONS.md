@@ -123,6 +123,7 @@
 - A stop lists locks noted in this scope rather than those in the inner error. `run_under_tests.rs::unit_run_under_maps_each_stop`
 - Noted locks do not change an unstopped success. `run_under_tests.rs::unit_run_under_maps_each_stop`
 - Leaves no stop active after returning. `run_under_tests.rs::unit_run_under_maps_each_stop`
+- class 1 (section 11): a deadline stops ls-remote against a remote that never answers. `tests/vcs/git_vcs_under.rs::deadline_stops_remote_refs`
 
 ## RealGitRun::armed
 - unarmed: Default control leaves the scope unarmed. `git_run_tests.rs::real_git_run_meets_contract`
@@ -154,6 +155,7 @@
 ## git_run
 - Keeps the line ending on successful rev-parse output. `git_run_tests.rs::a_successful_call_is_its_untrimmed_stdout`
 - Returns exit 128 outside a repository. `git_run_tests.rs::a_failing_call_is_its_exit`
+- Drains about 1 MB of stderr and answers git's exit with it, not Unavailable. `git_run_tests.rs::a_git_flooding_stderr_is_drained_and_answers`
 - Both policies select the requested repository. `git_run_tests.rs::child_answers_from_its_cwd_despite_inherited_git_variables`
 - Inherited GIT_DIR and GIT_WORK_TREE cannot redirect the child. `git_run_tests.rs::inherited_git_variables_are_removed_in_a_child_process`
 - Overrides inherited prompt, lock and pathspec controls. `git_run_tests.rs::inherited_git_controls_are_sanitized_in_a_child_process`
@@ -194,6 +196,14 @@
 - Rejects a symlink as the slot directory. `is_private_slot_folder_tests.rs::only_our_own_owner_only_directory_is_private`
 - Collects a completed reader result. `join_unless_stopped_tests.rs::a_finished_thread_joins_and_a_stopped_call_leaves_a_blocked_one`
 - Abandons a blocked reader when the call stops. `join_unless_stopped_tests.rs::a_finished_thread_joins_and_a_stopped_call_leaves_a_blocked_one`
+- class 1 (section 11): a deadline that passes while all N slots are held answers DeadlinePassed. `tests/vcs/git_vcs_under.rs::deadline_stops_wait_for_a_slot`
+- class 1 (section 6, item 1): the slot folder is made owner-only under the user's uid. `tests/vcs/git_vcs_process_cap.rs::the_slot_folder_is_made_owner_only_under_the_uid_name`
+- class 1 (section 6, item 5): a slot folder open to others or a link runs the call in the in-process limit. `tests/vcs/git_vcs_process_cap.rs::an_unusable_slot_folder_runs_the_call_in_the_in_process_limit`
+- class 1 (section 6, item 5): a slot file that is a dangling link, a hard link, a FIFO or group-readable does the same and creates nothing. `tests/vcs/git_vcs_process_cap.rs::an_unusable_slot_file_runs_the_call_in_the_in_process_limit`
+- class 1 (section 6, item 8): at most N gits run across processes. `tests/vcs/git_vcs_process_cap.rs::the_cap_holds_at_n_across_processes` `tests/vcs/git_vcs_process_cap.rs::cap_child`
+- class 1 (section 6, item 8): an unusable folder with more than N calls on threads of one process runs at most N at once. `tests/vcs/git_vcs_process_cap.rs::unusable_folder_limits_threads_to_n_gits`
+- class 1 (section 29): a start refused for want of file descriptors is Failed with EMFILE after three tries. `tests/vcs/git_vcs_start_failure.rs::no_file_descriptors_reports_start_failure_in_child` `tests/vcs/git_vcs_start_failure.rs::child_with_no_file_descriptors_reports_start_failure`
+- class 1 (section 29): a folder git may not enter is Failed with EACCES and is not tried again. `tests/vcs/git_vcs_start_failure.rs::inaccessible_folder_reports_start_failure_without_retry`
 
 ## git_run_with_input
 - Returns untrimmed stdout on success. `git_reply_from_tests.rs::git_reply_from_reads_each_exit_and_error_as_its_reply`
@@ -224,8 +234,8 @@
 - A protected SSH key reports a passphrase failure even when the caller has a terminal. `tests/vcs/git_vcs_signed_commits.rs::commit_tree_passphrase_key_has_no_terminal`
 
 ## git_run_lock_paths_full
-- Lists the linked index lock first. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
-- Lists the common config lock before the linked worktree config lock. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
+- class 1 (section 11): Lists the linked index lock first. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
+- class 1 (section 11): Lists the common config lock before the linked worktree config lock. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
 
 ## wait_bounded
 - Allows a busy child to finish past the stall interval. `src/wait_bounded_tests.rs::a_child_that_keeps_running_is_waited_for_past_the_stall_bound`
@@ -240,6 +250,10 @@
 - Activity sampling sees a sleeping process as not runnable. `read_child_activity_tests.rs::a_process_that_waits_is_not_runnable`
 - A reaped process supplies no activity reading. `read_child_activity_tests.rs::a_process_that_is_gone_has_no_reading`
 - An out-of-range process id supplies no activity reading. `read_child_activity_tests.rs::a_pid_beyond_the_platform_range_has_no_reading`
+
+## wait_until_stopped
+- A failed wait with no deadline or handle armed answers Failed with no exit status. `wait_until_stopped_tests.rs::a_failed_wait_answers_failed_with_no_exit_code_unarmed`
+- A failed wait while a deadline is armed answers Failed with no exit status. `wait_until_stopped_tests.rs::a_failed_wait_answers_failed_with_no_exit_code_armed`
 
 ## GitGroup::new
 - An unowned group permits stopping the individual child. `stop_failed_wait_tests.rs::an_unarmed_failed_wait_kills_git`
@@ -256,6 +270,8 @@
 - Windows stops the running hook child at the deadline. `git_stop_windows_tests.rs::deadline_stops_a_running_hook_and_its_child`
 - Windows stops a child holding the pipe after hook exit. `git_stop_windows_tests.rs::deadline_stops_a_call_whose_hook_left_a_child_on_the_pipe`
 - Windows stops the hook child on cancellation. `git_stop_windows_tests.rs::cancellation_stops_a_running_hook_and_its_child`
+- class 1 (section 11): a cancel from another thread stops the commit and its hook's child and leaves no lock file. `tests/vcs/git_vcs_under.rs::cancellation_stops_commit_and_hook_child`
+- class 1 (section 11): a deadline stops the commit's hook child and frees every slot. `tests/vcs/git_vcs_under.rs::deadline_stops_commit_child_and_frees_slots`
 
 ## ShortenedGitBoundsReset::drop
 - Leaves shortened bounds in effect until drop. `shortened_git_bounds_reset_tests.rs::unit_shortened_git_bounds_reset_clears_the_bounds_when_dropped`
@@ -279,6 +295,10 @@
 - An unarmed hook run releases its slot even if a descendant holds the pipe. `take_git_slot_tests.rs::an_unarmed_call_frees_its_slot_while_a_hook_child_holds_the_pipe`
 - An armed hook run holds one slot while a descendant keeps the pipe open. `take_git_slot_tests.rs::an_armed_call_keeps_its_slot_until_its_readers_end`
 - A stopped hook run releases its slot. `take_git_slot_tests.rs::a_stopped_call_frees_its_slot`
+- class 1 (section 6, item 8): a hook's question while its parent holds the slot finishes and holds the nested file. `tests/vcs/git_vcs_process_cap.rs::a_hook_inside_a_write_asks_a_question_without_waiting`
+- class 1 (section 6, item 8): two such questions at once in one hook run one at a time. `tests/vcs/git_vcs_process_cap.rs::two_hook_questions_share_the_nested_slot_one_at_a_time`
+- class 1 (section 6, item 8): question 74's pre-commit and commit-msg runs hold one slot, the one CCVCSLIB_GIT_SLOT names. `tests/vcs/git_vcs_process_cap.rs::hook_runs_hold_the_slot_named_in_their_environment`
+- class 1 (section 6, item 5): a hook under an in-process place passes in-process on and takes no slot file. `tests/vcs/git_vcs_process_cap.rs::hook_inherits_in_process_limit_without_taking_slot_files`
 
 ## RealGitRun::counted
 - Counts stdout as UTF-8 characters, not bytes, with the exit status and stderr. `git_run_tests.rs::real_git_run_other_entry_points`

@@ -1,7 +1,6 @@
 use ccvcslib_data::{GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{GitFiles, GitLimit, GitRun, reply_bytes};
+use ccvcslib_run_api::{GitFiles, GitLimit, GitRequest, GitRun, reply_bytes};
 use ccvcslib_text::{GIT_READ_CONFIG, path_from_bytes};
-use crate::git_request;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -17,7 +16,7 @@ pub(crate) fn mark_outside_cone(
     only_absent: bool,
 ) -> Result<(), VcsError> {
     let invoke = |args: &[&str], input: Option<&[u8]>, limit| {
-        run.reply(&git_request(top, &[config, GIT_READ_CONFIG.as_slice(), args].concat(), policy, env, input, limit))
+        run.reply(&GitRequest::new(top, &[config, GIT_READ_CONFIG.as_slice(), args].concat(), policy, env, input, limit))
     };
     let entries = reply_bytes(invoke(&["ls-files", "-z"], None, limit)?)?;
     let inside = reply_bytes(invoke(&["sparse-checkout", "check-rules", "-z"], Some(&entries), limit)?)?;

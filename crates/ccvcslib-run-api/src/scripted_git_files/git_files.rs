@@ -19,6 +19,7 @@ impl GitFiles for ScriptedGitFiles {
     fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
         match lookup(&paths(self, Asked::ReadDir(path.into())), path, true)? {
             ScriptedPath::Folder(entries) => Ok(entries.clone()),
+            ScriptedPath::Unreachable(kind) => Err((*kind).into()),
             _ => Err(io::Error::other("not a folder")),
         }
     }
@@ -29,11 +30,14 @@ impl GitFiles for ScriptedGitFiles {
             ScriptedPath::File(_) | ScriptedPath::Refused(_) => PathKind::File,
             ScriptedPath::Folder(_) => PathKind::Folder,
             ScriptedPath::Link(_) => PathKind::Link,
+            ScriptedPath::Other => PathKind::Other,
+            ScriptedPath::Unreachable(kind) => return Err((*kind).into()),
         })
     }
 
     fn exists(&self, path: &Path) -> bool {
-        lookup(&paths(self, Asked::Exists(path.into())), path, true).is_ok()
+        lookup(&paths(self, Asked::Exists(path.into())), path, true)
+            .is_ok_and(|entry| !matches!(entry, ScriptedPath::Unreachable(_)))
     }
 
     fn home(&self) -> Option<PathBuf> {

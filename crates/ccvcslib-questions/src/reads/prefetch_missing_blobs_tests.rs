@@ -1,6 +1,6 @@
 // codechi:test zut
 use crate::changes::git_check_tree_tests::*;
-use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
+use ccvcslib_data::{GitEnvPolicy, Revision, VcsError, VcsFailure};
 use ccvcslib_run_api::{GitScripted, ScriptedGitRun};
 use std::path::Path;
 
@@ -21,6 +21,8 @@ fn working_copy_run_prefetch() {
         ("config exit", vec![list(), missing(), exit(128, "not a git repository")], Err(VcsError::NotAWorkingCopy)),
         ("fetch", fetch(stdout(b"")), Ok(())),
         ("fetch exit", fetch(exit(128, "not a git repository")), Err(VcsError::NotAWorkingCopy)),
+        ("fetch refused", fetch(exit(128, "fatal: 'origin' does not appear to be a git repository")),
+            Err(VcsError::Failed(VcsFailure::new("fatal: 'origin' does not appear to be a git repository", Some(128))))),
     ] {
         let count = steps.len();
         let run = ScriptedGitRun::new(steps);

@@ -1,6 +1,6 @@
-use crate::{git_request, read_replay};
+use crate::read_replay;
 use ccvcslib_data::{GitEnvPolicy, ReplayOutcome, ReplayUsage, Revision, VcsError};
-use ccvcslib_run_api::{GitLimit, GitRun};
+use ccvcslib_run_api::{GitLimit, GitRequest, GitRun};
 use ccvcslib_text::{GIT_ENV_STORED, run_failure};
 use std::path::Path;
 
@@ -23,7 +23,7 @@ pub(crate) fn replay_with_usage(
         args.push("--ref-action=print");
     }
     args.extend(["--onto", onto.0.as_str(), "--end-of-options", range.as_str()]);
-    let output = run.output(&git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited))?;
+    let output = run.output(&GitRequest::new(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited))?;
     read_replay(output.status.code(), &output.stdout, &output.stderr)
         .map_err(|error| run_failure(error, &args, &output.status))
 }

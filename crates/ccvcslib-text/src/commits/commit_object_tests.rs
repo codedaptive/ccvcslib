@@ -13,6 +13,7 @@ fn commit_object_returns_a_commits_stored_bytes_or_fails() {
         ("an uppercase id", format!("{ID} commit 2\nab\n"), "ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD", Ok("ab")),
         ("missing", format!("{ID} missing\n"), ID, not_a_commit()),
         ("a tag", format!("{ID} tag 2\nab\n"), ID, not_a_commit()),
+        ("a tree", format!("{ID} tree 2\nab\n"), ID, not_a_commit()),
         ("another id", format!("{ID} commit 2\nab\n"), "1111111111111111111111111111111111111111", unexpected()),
         ("a size past the end", format!("{ID} commit 9\nab\n"), ID, unexpected()),
     ];

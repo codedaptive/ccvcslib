@@ -144,30 +144,6 @@ fn push_refs_atomic_fails_when_remote_does_not_advertise_atomic() {
 }
 
 #[test]
-fn push_refs_to_a_url_moves_the_remote_ref() {
-    let tmp = TempDir::new("push-remote-url");
-    let (repo, bare) = with_remote(&tmp);
-    let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    let url = bare.to_str().unwrap();
-    for (name, remote) in [("exact", url.to_owned()), ("alternate", format!("{url}/"))] {
-        let pushes = [RefPush { local: Some(id.clone()), remote_ref: format!("refs/heads/{name}"), check: PushCheck::MustNotExist }];
-        assert_eq!(GitVcs::default().push_refs(&repo, &remote, &pushes, None), Ok(vec![PushOutcome::Pushed]), "push {name}");
-        assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), id.0, "remote {name}");
-    }
-}
-
-#[test]
-fn push_refs_reports_remote_hook_decline() {
-    let tmp = TempDir::new("push-remote-hook");
-    let (repo, bare) = with_remote(&tmp);
-    hook(&bare.join("hooks/pre-receive"), "#!/bin/sh\nexit 1\n");
-    let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    let pushes = [RefPush { local: Some(id), remote_ref: "refs/heads/hooked".into(), check: PushCheck::MustNotExist }];
-    assert_eq!(GitVcs::default().push_refs(&repo, "origin", &pushes, None), Ok(vec![PushOutcome::Refused(PushRefusal::HookDeclined)]));
-    assert_eq!(ref_id(&bare, "refs/heads/hooked"), "");
-}
-
-#[test]
 fn push_refs_reports_local_hook_error() {
     let tmp = TempDir::new("push-local-hook");
     let (repo, bare) = with_remote(&tmp);

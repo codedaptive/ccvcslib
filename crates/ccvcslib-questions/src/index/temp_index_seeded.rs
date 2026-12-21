@@ -1,6 +1,6 @@
 use crate::TempIndex;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{reply_utf8_line, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_utf8_line, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::{GIT_ENV_STORED, GIT_READ_CONFIG};
 use std::path::Path;
 
@@ -15,7 +15,7 @@ impl<'a, F: GitFiles> TempIndex<'a, F> {
         let read = ["rev-parse", "--path-format=absolute", "--git-path", "index"];
         let args = [GIT_READ_CONFIG.as_slice(), &read].concat();
         let env = [GIT_ENV_STORED.as_slice(), env].concat();
-        let reply = run.reply(&crate::git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
+        let reply = run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?;
         let real = reply_utf8_line(reply)?;
         let temp = Self::make(files)?;
         match files.copy(Path::new(&real), temp.path()) {

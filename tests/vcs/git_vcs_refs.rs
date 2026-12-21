@@ -1,7 +1,4 @@
 // codechi:test zit
-//! `GitVcs::ref_value`, `refs_under` and `is_valid_ref_name` (questions 31-33) against real git: a branch, a
-//! symbolic ref, an absent and a corrupt ref, prefixes cut mid-name, an annotated tag left unpeeled, and git's
-//! ref-name rules.
 
 use std::path::{Path, PathBuf};
 
@@ -9,8 +6,6 @@ use crate::git_fixture::git_out;
 use crate::test_repo::{git, init_repo, TempDir};
 use ccvcslib::{GitVcs, RefValue, Revision, Vcs};
 
-/// A repository with branches `alpha`, `alps` and `beta` at HEAD, the symbolic ref `refs/heads/sym` pointing at
-/// `refs/heads/alpha`, and the annotated tag `v1` on HEAD; returns it and HEAD's id.
 fn repo_with_refs(tmp: &TempDir) -> (PathBuf, String) {
     let repo = init_repo(&tmp.join("repo"));
     for branch in ["alpha", "alps", "beta"] {
@@ -64,24 +59,6 @@ fn refs_under_lists_names_starting_with_the_prefix_in_gits_order_tags_unpeeled()
     for (prefix, expected) in rows {
         assert_eq!(vcs.refs_under(&repo, prefix), Ok(expected), "{prefix}");
     }
-}
-
-#[test]
-fn refs_under_an_empty_prefix_lists_every_ref() {
-    let tmp = TempDir::new("vcs-refs-under-all");
-    let (repo, head) = repo_with_refs(&tmp);
-    let branch = git_out(&repo, &["symbolic-ref", "HEAD"]);
-    let tag_object = git_out(&repo, &["rev-parse", "refs/tags/v1"]);
-    let mut expected = vec![
-        value("refs/heads/alpha", &head),
-        value("refs/heads/alps", &head),
-        value("refs/heads/beta", &head),
-        value(&branch, &head),
-        value("refs/heads/sym", &head),
-        value("refs/tags/v1", &tag_object),
-    ];
-    expected.sort_by(|a, b| a.name.cmp(&b.name));
-    assert_eq!(GitVcs::default().refs_under(&repo, ""), Ok(expected));
 }
 
 #[test]

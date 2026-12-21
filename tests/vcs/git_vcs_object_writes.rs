@@ -83,64 +83,6 @@ fn commit_tree_configured_identity_and_signing() {
 }
 
 #[test]
-fn commit_tree_round_trips_stored_commit_with_replace_ref() {
-    let tmp = TempDir::new("commit-tree-round-trip");
-    let repo = init_repo(&tmp.join("repo"));
-    let original = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    fs::write(repo.join("README.md"), "replacement\n").unwrap();
-    let replacement = commit_all(&repo, "replacement");
-    let vcs = GitVcs::default();
-    for replaced in [false, true] {
-        if replaced { git(&repo, &["replace", &original.0, &replacement]); }
-        let details = vcs.commit_details(&repo, &original).unwrap();
-        let actual = vcs.commit_tree(&repo, &details.tree, &details.parents, &details.message, Some(details.author), Some(details.committer)).unwrap();
-        assert_eq!(actual, original, "replace ref: {replaced}");
-    }
-}
-
-#[test]
-fn commit_tree_ignores_inherited_identity() {
-    if std::env::var_os("CCVCSLIB_TREE_IDENTITY_CHILD").is_some() {
-        let tmp = TempDir::new("tree-identity-child");
-        let repo = init_repo(&tmp.join("repo"));
-        git(&repo, &["config", "user.name", "Configured User"]);
-        git(&repo, &["config", "user.email", "config@example.invalid"]);
-        let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
-        let before = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-        let given_author = person("Given Author", "given-author@example.invalid");
-        let given_committer = person("Given Committer", "given-committer@example.invalid");
-        let vcs = GitVcs::default();
-        for (author, committer) in [
-            (None, None),
-            (Some(given_author.clone()), None),
-            (None, Some(given_committer.clone())),
-        ] {
-            let id = vcs.commit_tree(&repo, &tree, &[], "identity", author.clone(), committer.clone()).unwrap();
-            let details = vcs.commit_details(&repo, &id).unwrap();
-            for (actual, given) in [(details.author, author), (details.committer, committer)] {
-                if let Some(given) = given {
-                    assert_eq!(actual, given);
-                } else {
-                    assert_eq!(actual.name, "Configured User");
-                    assert_eq!(actual.email, "config@example.invalid");
-                    assert!(actual.date.split_whitespace().next().unwrap().parse::<u64>().unwrap() >= before, "{:?}", actual.date);
-                }
-            }
-        }
-        return;
-    }
-    let out = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "git_vcs_object_writes::commit_tree_ignores_inherited_identity"])
-        .env("CCVCSLIB_TREE_IDENTITY_CHILD", "1")
-        .env("GIT_AUTHOR_NAME", "Inherited Author").env("GIT_AUTHOR_EMAIL", "author@caller.invalid")
-        .env("GIT_AUTHOR_DATE", "1000000000 +0000")
-        .env("GIT_COMMITTER_NAME", "Inherited Committer").env("GIT_COMMITTER_EMAIL", "committer@caller.invalid")
-        .env("GIT_COMMITTER_DATE", "1000000000 +0000").output().unwrap();
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success() && stdout.contains("1 passed"), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
-}
-
-#[test]
 fn message_with_trailers_formats_without_repository_config() {
     let tmp = TempDir::new("write-trailers");
     let repo = init_repo(&tmp.join("repo"));

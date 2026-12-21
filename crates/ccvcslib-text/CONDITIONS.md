@@ -33,6 +33,11 @@
 - Requires the refs/ prefix. `check_full_ref_name_tests.rs::check_full_ref_name_refuses_what_git_may_not_get`
 - Rejects NUL and line breaks with the offending name escaped. `check_full_ref_name_tests.rs::check_full_ref_name_refuses_what_git_may_not_get`
 
+## short_branch_name
+- Returns the name after refs/heads/. `short_branch_name_tests.rs::short_branch_name_keeps_only_a_branch_ref`
+- Refuses a name check_full_ref_name refuses. `short_branch_name_tests.rs::short_branch_name_keeps_only_a_branch_ref`
+- Refuses a non-branch ref, an empty short name and an option-like short name with "not a branch ref". `short_branch_name_tests.rs::short_branch_name_keeps_only_a_branch_ref`
+
 ## check_full_revision_id
 - Accepts 40 or 64 hexadecimal digits regardless of case. `check_full_revision_id_tests.rs::check_full_revision_id_refuses_all_but_a_full_id`
 - Rejects incorrect lengths. `check_full_revision_id_tests.rs::check_full_revision_id_refuses_all_but_a_full_id`
@@ -61,7 +66,7 @@
 ## commit_object
 - Returns the stored bytes for the requested commit. `commit_object_tests.rs::commit_object_returns_a_commits_stored_bytes_or_fails`
 - Matches object IDs without regard to case. `commit_object_tests.rs::commit_object_returns_a_commits_stored_bytes_or_fails`
-- Rejects missing objects and tags. `commit_object_tests.rs::commit_object_returns_a_commits_stored_bytes_or_fails`
+- Rejects missing objects, tags and trees. `commit_object_tests.rs::commit_object_returns_a_commits_stored_bytes_or_fails`
 - Rejects mismatched IDs or truncated objects. `commit_object_tests.rs::commit_object_returns_a_commits_stored_bytes_or_fails`
 
 ## commit_tree_command
@@ -517,6 +522,7 @@
 ## parse_porcelain_status
 - Makes ordinary and untracked names relative to the prefix. `parse_porcelain_status_tests.rs::unit_a_ordinary_and_untracked_paths_are_relative_to_prefix`
 - Lists rename sources before destinations. `parse_porcelain_status_tests.rs::unit_a_rename_includes_from_before_to`
+- Keeps only the relative destination when a rename starts outside the prefix. `status/parse_porcelain_status_tests.rs::unit_a_rename_includes_from_before_to`
 - Reads the eleventh field of unmerged records. `parse_porcelain_status_tests.rs::unit_a_unmerged_path_is_the_eleventh_field`
 - Keeps the first occurrence only. `parse_porcelain_status_tests.rs::unit_a_keeps_only_first_occurrence_and_drops_empty_and_outside_prefix`
 - Drops empty paths and paths outside the prefix. `parse_porcelain_status_tests.rs::unit_a_keeps_only_first_occurrence_and_drops_empty_and_outside_prefix`

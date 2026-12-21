@@ -1,6 +1,6 @@
 use super::PrivateIndex;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{reply_bytes, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_bytes, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::{index_env_pairs, with_lock_suffix, GIT_ENV_STORED};
 use std::path::Path;
 
@@ -19,7 +19,7 @@ pub(crate) fn git_fill_through_own_index(
     };
     let env = [GIT_ENV_STORED.as_slice(), &index_env_pairs(path)].concat();
     let fill = |args: &[&str]| {
-        reply_bytes(run.reply(&crate::git_request(dir, args, policy, &env, None, GitLimit::Unlimited))?)
+        reply_bytes(run.reply(&GitRequest::new(dir, args, policy, &env, None, GitLimit::Unlimited))?)
     };
     fill(&["read-tree", "--reset", "--no-sparse-checkout", "HEAD"])?;
     fill(&["checkout-index", "-a", "-f", "-u", "--ignore-skip-worktree-bits"])?;

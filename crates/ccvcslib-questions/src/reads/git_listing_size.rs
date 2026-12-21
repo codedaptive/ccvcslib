@@ -1,8 +1,7 @@
-use crate::git_request;
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::exit_signal;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_run_api::GitReply;
@@ -42,7 +41,7 @@ pub fn git_listing_size(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, lis
     let args = listing_args(&listing)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let env = [[("GIT_LITERAL_PATHSPECS", Some("1"))].as_slice(), &GIT_READ_ENV].concat();
-    let (status, count, stderr) = run.counted(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
+    let (status, count, stderr) = run.counted(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     if status.success() {
         return Ok(count);
     }

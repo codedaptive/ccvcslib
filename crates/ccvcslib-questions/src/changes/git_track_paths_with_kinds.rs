@@ -1,7 +1,6 @@
 use ccvcslib_data::{GitEnvPolicy, IndexRecord, RevisionEntryKind, VcsError};
-use ccvcslib_run_api::{GitLimit, GitRun, reply_bytes};
+use ccvcslib_run_api::{GitLimit, GitRequest, GitRun, reply_bytes};
 use ccvcslib_text::{GIT_ENV_STORED, GIT_READ_CONFIG, mode_of, parse_index_records};
-use crate::git_request;
 use std::{collections::HashMap, path::Path};
 
 pub fn git_track_paths_with_kinds(
@@ -24,7 +23,7 @@ pub fn git_track_paths_with_kinds(
         .collect::<Result<Vec<_>, _>>()?;
     let names = paths.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>().join("\0");
     let locks = run.lock_paths(&crate::git_lock_request(policy, dir, true, &[], false, false, false))?;
-    let add = git_request(
+    let add = GitRequest::new(
         dir,
         &[
             "-c", "core.autocrlf=false", "--literal-pathspecs", "add", "-f", "--pathspec-from-file=-",
@@ -39,12 +38,12 @@ pub fn git_track_paths_with_kinds(
     reply_bytes(reply?)?;
     let show_prefix = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "--show-prefix"]].concat();
     let mut prefix =
-        reply_bytes(run.reply(&git_request(dir, &show_prefix, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))?)?;
+        reply_bytes(run.reply(&GitRequest::new(dir, &show_prefix, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))?)?;
     if prefix.last() == Some(&b'\n') {
         prefix.pop();
     }
     let listing = [GIT_READ_CONFIG.as_slice(), &["ls-files", "-s", "-z"]].concat();
-    let list = git_request(dir, &listing, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
+    let list = GitRequest::new(dir, &listing, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
     let records = parse_index_records(&reply_bytes(run.reply(&list)?)?)?;
     let mut listed: HashMap<&[u8], &IndexRecord> = HashMap::new();
     for record in &records {
@@ -66,7 +65,7 @@ pub fn git_track_paths_with_kinds(
         input.push(0);
     }
     let index_info = ["update-index", "-z", "--index-info"];
-    let write = git_request(dir, &index_info, policy, &GIT_ENV_STORED, Some(&input), GitLimit::Unlimited);
+    let write = GitRequest::new(dir, &index_info, policy, &GIT_ENV_STORED, Some(&input), GitLimit::Unlimited);
     let (reply, _) = run.locks_left_after(&locks, || run.reply(&write));
     reply_bytes(reply?).map(drop)
 }

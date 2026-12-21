@@ -1,6 +1,6 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::batch_check_missing;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_run_api::GitReply;
 use ccvcslib_text::is_usable_remote;
@@ -24,20 +24,20 @@ pub(crate) fn prefetch_missing_blobs(
     let check_env = [env, &[("GIT_NO_LAZY_FETCH", Some("1"))]].concat();
     let command = [GIT_READ_CONFIG.as_slice(), &["ls-tree", "-r", "-z", &tree.0, "--"]].concat();
     let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
-    let listing = run.reply(&crate::git_request(dir, &args, policy, &check_env, None, GitLimit::Unlimited))?;
+    let listing = run.reply(&GitRequest::new(dir, &args, policy, &check_env, None, GitLimit::Unlimited))?;
     let ids = listed_blob_ids(&reply_bytes(listing)?)?;
     if ids.is_empty() {
         return Ok(());
     }
     let input = one_per_line(&ids);
     let check = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch-check"]].concat();
-    let reply = run.reply(&crate::git_request(dir, &check, policy, &check_env, Some(&input), GitLimit::Unlimited))?;
+    let reply = run.reply(&GitRequest::new(dir, &check, policy, &check_env, Some(&input), GitLimit::Unlimited))?;
     let missing = batch_check_missing(&reply_bytes(reply)?);
     if missing.is_empty() {
         return Ok(());
     }
     let config = [GIT_READ_CONFIG.as_slice(), &["config", "-z", "--get-regexp", PROMISOR_KEYS]].concat();
-    let remote = match run.reply(&crate::git_request(dir, &config, policy, env, None, GitLimit::Unlimited))? {
+    let remote = match run.reply(&GitRequest::new(dir, &config, policy, env, None, GitLimit::Unlimited))? {
         GitReply::Ok(stdout) => parse_promisor_remote(&stdout),
         GitReply::Exit { status: Some(1), .. } => None,
         other => return Err(reply_error(other)),
@@ -60,7 +60,7 @@ pub(crate) fn prefetch_missing_blobs(
     ];
     let input = one_per_line(&missing);
     let locks = run.lock_paths(&crate::git_lock_request(policy, dir, false, &[], true, false, false))?;
-    reply_bytes(run.locks_left_after(&locks, || run.reply(&crate::git_request(dir, &fetch, policy, env, Some(&input), GitLimit::Unlimited))).0?)
+    reply_bytes(run.locks_left_after(&locks, || run.reply(&GitRequest::new(dir, &fetch, policy, env, Some(&input), GitLimit::Unlimited))).0?)
         .map(|_| ())
 }
 

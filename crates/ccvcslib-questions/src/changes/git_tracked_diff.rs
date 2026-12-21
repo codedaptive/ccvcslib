@@ -1,8 +1,7 @@
 use ccvcslib_run_api::GitRun;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_run_api::GitReply;
-use crate::git_request;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_run_api::reply_error;
 use ccvcslib_run_api::reply_text;
@@ -36,11 +35,11 @@ pub(crate) fn git_tracked_diff(
     pins: &[&str],
 ) -> Result<Vec<u8>, VcsError> {
     let rev_parse = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "-q", "--verify", "HEAD^{commit}"]].concat();
-    let base = match run.reply(&git_request(dir, &rev_parse, policy, env, None, GitLimit::Bounded))? {
+    let base = match run.reply(&GitRequest::new(dir, &rev_parse, policy, env, None, GitLimit::Bounded))? {
         GitReply::Ok(stdout) => String::from_utf8_lossy(&stdout).trim().to_string(),
         GitReply::Exit { status: Some(1), .. } => {
             let tree = [GIT_READ_CONFIG.as_slice(), &["hash-object", "-t", "tree", "--stdin"]].concat();
-            reply_text(run.reply(&git_request(dir, &tree, policy, env, Some(&[]), GitLimit::Bounded))?)?.trim().to_string()
+            reply_text(run.reply(&GitRequest::new(dir, &tree, policy, env, Some(&[]), GitLimit::Bounded))?)?.trim().to_string()
         }
         GitReply::Exit { status, stderr, args, signal } => {
             return Err(VcsError::Failed({
@@ -55,5 +54,5 @@ pub(crate) fn git_tracked_diff(
         }
     };
     let args = [GIT_READ_CONFIG.as_slice(), pins, &DIFF, &[base.as_str()]].concat();
-    reply_bytes(run.reply(&git_request(dir, &args, policy, env, None, GitLimit::Bounded))?)
+    reply_bytes(run.reply(&GitRequest::new(dir, &args, policy, env, None, GitLimit::Bounded))?)
 }

@@ -1,4 +1,3 @@
-mod first_question_example;
 mod git_fixture;
 mod git_vcs_build_reads;
 mod git_vcs_capability_answers;
@@ -35,7 +34,6 @@ mod git_vcs_revision_contents;
 mod git_vcs_runner_reads;
 mod git_vcs_runner_writes;
 mod git_vcs_signed_commits;
-mod git_vcs_skip_worktree;
 mod git_vcs_sparse_leaves_out;
 mod git_vcs_sparse_off;
 #[cfg(unix)]

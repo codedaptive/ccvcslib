@@ -1,9 +1,8 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use crate::git_request;
 use ccvcslib_text::is_revision_id;
 use ccvcslib_text::parse_name_status;
 use ccvcslib_run_api::reply_text;
@@ -28,6 +27,6 @@ pub fn git_changed_between(
     let diff = ["diff", "--name-status", "-z", "--no-renames", &from.0, &to.0, "--"];
     let args = [GIT_READ_CONFIG.as_slice(), &diff].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     reply_text(reply).map(|output| parse_name_status(&output))
 }

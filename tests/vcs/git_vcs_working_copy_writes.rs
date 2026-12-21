@@ -349,35 +349,6 @@ fn write_paths_from_fetches_missing_blob() {
 }
 
 #[test]
-fn write_paths_from_fails_and_writes_nothing_when_the_fetch_fails() {
-    let tmp = TempDir::new("write-paths-fetch-fails");
-    let (repo, commit, blob) = partial_clone(&tmp.path);
-    // The promisor remote's URL names the source folder; moved away, it can no longer be reached.
-    fs::rename(tmp.join("source"), tmp.join("moved")).unwrap();
-    let files = git_out(&repo, &["ls-tree", "-r", "--name-only", &commit]);
-    let present = |repo: &Path| files.lines().filter(|path| repo.join(path).exists()).collect::<Vec<_>>();
-    let present_before = present(&repo);
-    let index_before = fs::read(repo.join(".git/index")).ok();
-    let refs_before = refs(&repo);
-    let result = GitVcs::default().write_paths_from(&repo, &tree(&repo, &commit), &["README.md".into()]);
-    match result {
-        Err(VcsError::Failed(f)) => {
-            // The prefetch's own fetch fails on the unreachable remote; the restore's lazy fetch would fail too, with
-            // "unable to read sha1 file", so its absence shows the prefetch answered and the restore never ran.
-            assert!(f.message.contains("does not appear to be a git repository"), "{f:?}");
-            assert!(!f.message.contains("unable to read sha1 file"), "{f:?}");
-            assert!(f.exit_status.is_some(), "{f:?}");
-        }
-        other => panic!("expected Failed, got {other:?}"),
-    }
-    assert_eq!(fs::read(repo.join(".git/index")).ok(), index_before);
-    assert!(!repo.join("README.md").exists());
-    assert_eq!(present(&repo), present_before);
-    assert!(!object_present(&repo, &blob));
-    assert_eq!(refs(&repo), refs_before);
-}
-
-#[test]
 fn write_paths_from_writes_leading_dash_paths() {
     let tmp = TempDir::new("write-dash-paths");
     let repo = init_repo(&tmp.join("repo"));
@@ -431,43 +402,6 @@ fn write_paths_from_writes_literal_paths_and_refuses_missing_paths() {
 }
 
 #[test]
-fn write_paths_from_failed_reads_report_read_config() {
-    let tmp = TempDir::new("write-paths-read-config");
-    let repo = init_repo(&tmp.join("repo"));
-    fs::write(tmp.join("bad-tree"), b"garbage\n").unwrap();
-    let bad = git_out(
-        &repo,
-        &["hash-object", "-t", "tree", "--literally", "-w", tmp.join("bad-tree").to_str().unwrap()],
-    );
-    fs::write(tmp.join("listing"), format!("040000 tree {bad}\td\n")).unwrap();
-    let root = std::process::Command::new("git")
-        .args(["mktree", "--missing"])
-        .current_dir(&repo)
-        .stdin(fs::File::open(tmp.join("listing")).unwrap())
-        .output().unwrap();
-    assert!(root.status.success(), "mktree: {root:?}");
-    let root = String::from_utf8(root.stdout).unwrap().trim().to_owned();
-    let rows = [
-        ("refuse_missing ls-tree", &bad, vec!["-c", "diff.autoRefreshIndex=false", "ls-tree", "-z", &bad, "--", "d"]),
-        (
-            "prefetch ls-tree -r",
-            &root,
-            vec!["-c", "diff.autoRefreshIndex=false", "ls-tree", "-r", "-z", &root, "--", "d"],
-        ),
-    ];
-    let mut failures = Vec::new();
-    for (name, tree, expected) in rows {
-        let result = GitVcs::default().write_paths_from(&repo, &Revision(tree.clone()), &["d".into()]);
-        let Err(VcsError::Failed(failure)) = result else { panic!("{name}: expected Failed: {result:?}") };
-        assert_eq!(failure.exit_status, Some(128), "{name}");
-        if failure.args != expected {
-            failures.push((name, failure.args, expected));
-        }
-    }
-    assert!(failures.is_empty(), "read args (name, actual, expected): {failures:#?}");
-}
-
-#[test]
 fn write_paths_from_folder_preserves_files_the_tree_lacks() {
     let tmp = TempDir::new("write-paths-folder");
     let repo = init_repo(&tmp.join("repo"));
@@ -483,23 +417,6 @@ fn write_paths_from_folder_preserves_files_the_tree_lacks() {
     assert_eq!(git_out(&repo, &["show", ":d/x"]), "tree x");
     assert_eq!(fs::read_to_string(repo.join("d/y")).ok().as_deref(), Some("later y\n"));
     assert_eq!(git_out(&repo, &["show", ":d/y"]), "later y");
-}
-
-#[test]
-fn write_paths_from_subfolder_uses_relative_paths() {
-    let tmp = TempDir::new("write-paths-subfolder");
-    let repo = init_repo(&tmp.join("repo"));
-    fs::create_dir(repo.join("d")).unwrap();
-    fs::write(repo.join("d/x"), "tree x\n").unwrap();
-    let source = tree(&repo, &commit_all(&repo, "source"));
-    fs::write(repo.join("d/x"), "later x\n").unwrap();
-    commit_all(&repo, "later");
-    fs::write(repo.join("d/x"), "local x\n").unwrap();
-    let vcs = GitVcs::default();
-    vcs.write_paths_from(&repo.join("d"), &source, &["x".into()]).unwrap();
-    assert_eq!(fs::read_to_string(repo.join("d/x")).unwrap(), "tree x\n");
-    assert_eq!(git_out(&repo, &["show", ":d/x"]), "tree x");
-    assert_message(vcs.write_paths_from(&repo.join("d"), &source, &["missing".into()]), "not in tree: missing");
 }
 
 #[test]

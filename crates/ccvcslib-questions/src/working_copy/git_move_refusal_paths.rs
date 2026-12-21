@@ -1,6 +1,6 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::paths_in_the_way;
 use ccvcslib_run_api::reply_bytes;
@@ -17,7 +17,7 @@ pub(crate) fn git_move_refusal_paths(
 ) -> Result<Vec<String>, VcsError> {
     let read = |command: &[&str]| {
         let args = [GIT_READ_CONFIG.as_slice(), command].concat();
-        reply_bytes(run.reply(&crate::git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited))?)
+        reply_bytes(run.reply(&GitRequest::new(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited))?)
     };
     let changed = read(&["diff", "--name-only", "-z", "--no-renames", "--end-of-options", &from.0, &to.0, "--"])?;
     let staged = read(&["diff-index", "--cached", "--name-only", "-z", "--end-of-options", &from.0, "--"])?;

@@ -1,7 +1,7 @@
 use ccvcslib_data::{GitEnvPolicy, Revision, TreeEntry, TreeEntryAt, VcsError};
-use ccvcslib_run_api::{GitFiles, GitLimit, GitRun, reply_bytes};
+use ccvcslib_run_api::{GitFiles, GitLimit, GitRequest, GitRun, reply_bytes};
 use ccvcslib_text::{GIT_ENV_STORED, index_info_stdin, refuse_tree_entries};
-use crate::{TempIndex, git_request, reply_tree_id};
+use crate::{TempIndex, reply_tree_id};
 use std::path::Path;
 
 pub fn git_tree_of_entries(
@@ -17,7 +17,7 @@ pub fn git_tree_of_entries(
     let index = TempIndex::make(files)?;
     let env = [GIT_ENV_STORED.as_slice(), &index.env()].concat();
     let invoke = |args: &[&str], input: Option<&[u8]>| {
-        run.reply(&git_request(dir, args, policy, &env, input, GitLimit::BoundedWrite))
+        run.reply(&GitRequest::new(dir, args, policy, &env, input, GitLimit::BoundedWrite))
     };
     if !lines.is_empty() {
         reply_bytes(invoke(&["update-index", "-z", "--index-info"], Some(index_info_stdin(&lines, 0).as_slice()))?)?;

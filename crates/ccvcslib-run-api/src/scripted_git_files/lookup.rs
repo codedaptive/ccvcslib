@@ -25,7 +25,8 @@ pub(super) fn lookup<'a>(tree: &'a Tree, path: &Path, follow: bool) -> io::Resul
 pub(super) fn read(tree: &Tree, path: &Path) -> io::Result<Vec<u8>> {
     match lookup(tree, path, true)? {
         ScriptedPath::File(bytes) => Ok(bytes.clone()),
-        ScriptedPath::Refused(kind) => Err((*kind).into()),
+        ScriptedPath::Refused(kind) | ScriptedPath::Unreachable(kind) => Err((*kind).into()),
+        ScriptedPath::Other => Err(io::Error::other("not a file")),
         _ => Err(io::Error::other("is a folder")),
     }
 }

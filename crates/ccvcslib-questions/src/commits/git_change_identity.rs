@@ -1,9 +1,8 @@
 use ccvcslib_run_api::GitRun;
-use crate::git_request;
 use crate::fixed_diff_request;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_text::parse_patch_id;
@@ -55,6 +54,6 @@ pub fn git_change_identity(
         return Ok(None);
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["patch-id", "--stable"]].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), Some(&patch), GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), Some(&patch), GitLimit::Bounded))?;
     parse_patch_id(&reply_text(reply)?)
 }

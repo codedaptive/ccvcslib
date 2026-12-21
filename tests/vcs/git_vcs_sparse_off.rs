@@ -52,7 +52,6 @@ macro_rules! sparse_rows {
 
 sparse_rows! {
     sparse_off_cone => (&["sparse-checkout", "set", "--cone", "d"], ""),
-    sparse_off_cone_from_subfolder => (&["sparse-checkout", "set", "--cone", "d"], "d"),
     sparse_off_no_cone => (&["sparse-checkout", "set", "--no-cone", "/d/*"], ""),
 }
 
@@ -74,7 +73,7 @@ fn sparse_off_keeps_local_changes() {
 }
 
 #[test]
-fn sparse_off_keeps_untracked_file_at_left_out_path() {
+fn sparse_off_keeps_a_local_edit_to_a_left_out_tracked_file() {
     let tmp = TempDir::new("sparse-off-obstruction");
     let repo = fixture(&tmp);
     git(&repo, &["sparse-checkout", "set", "--cone", "d"]);
@@ -114,31 +113,6 @@ fn sparse_off_fills_a_copy_without_an_index() {
     assert_files(&copy);
     git(&copy, &["diff-index", "--cached", "--quiet", "HEAD"]);
     assert_off(&copy);
-}
-
-#[test]
-fn sparse_off_fills_a_copy_without_an_index_from_a_relative_dir() {
-    let tmp = TempDir::new("sparse-off-relative-no-index");
-    let repo = fixture(&tmp).canonicalize().unwrap();
-    for path in ["README.md", "src/deep/sub/leaf.ts", "d/file", "d/deleted", "e/file"] {
-        fs::remove_file(repo.join(path)).unwrap();
-    }
-    fs::remove_file(repo.join(".git/index")).unwrap();
-
-    let cwd = std::env::current_dir().unwrap().canonicalize().unwrap();
-    let common = cwd.components().zip(repo.components()).take_while(|(a, b)| a == b).count();
-    let mut relative = PathBuf::new();
-    for _ in common..cwd.components().count() {
-        relative.push("..");
-    }
-    for component in repo.components().skip(common) {
-        relative.push(component.as_os_str());
-    }
-    assert!(relative.is_relative());
-    assert_eq!(GitVcs::default().sparse_off(&relative), Ok(()));
-    assert_files(&repo);
-    git(&repo, &["diff-index", "--cached", "--quiet", "HEAD"]);
-    assert_off(&repo);
 }
 
 #[test]

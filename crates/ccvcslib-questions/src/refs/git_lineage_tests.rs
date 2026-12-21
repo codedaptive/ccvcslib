@@ -65,6 +65,9 @@ fn reads_inferred_layers() {
         Layer { branch: Some("topic".into()), commit: Revision(B.into()), base: Some(Revision(A.into())), changes: vec![] },
     ])));
     reads(&run, &[STATUS, CONFIG, MAIN, BASE, DIFF]);
+    let run = script(vec![ok("# branch.oid (initial)\0# branch.head main\0")]);
+    assert_eq!(git_lineage(&run, &files(), Hook, Path::new("w")), Err(VcsError::Failed("no commit".into())));
+    reads(&run, &[STATUS]);
     let run = script(vec![GitReply::NotAWorkingCopy]);
     assert_eq!(git_lineage(&run, &files(), Hook, Path::new("w")), Ok(Lineage::Flat));
     reads(&run, &[STATUS]);

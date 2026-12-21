@@ -1,13 +1,13 @@
 // codechi:test zut
-use crate::git_request;
+use super::GitRequest;
+use crate::GitLimit;
 use ccvcslib_data::GitEnvPolicy;
-use ccvcslib_run_api::GitLimit;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 #[test]
-fn git_request_carries_each_field_and_no_control() {
-    let request = git_request(
+fn new_carries_each_field_and_no_control() {
+    let request = GitRequest::new(
         Path::new("/w"),
         &["-c", "a=b", "status"],
         GitEnvPolicy::Lifecycle,

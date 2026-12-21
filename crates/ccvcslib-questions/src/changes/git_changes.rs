@@ -1,6 +1,6 @@
-use crate::{git_request, git_resolve_revision, TempIndex};
+use crate::{git_resolve_revision, TempIndex};
 use ccvcslib_data::{Changes, ChangesSince, GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{reply_text, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_text, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::{is_revision_id, parse_changes_status, GIT_ENV_STORED, GIT_READ_ENV};
 use std::path::Path;
 
@@ -22,7 +22,7 @@ pub fn git_changes(
         },
     };
     let env: Vec<_> = temp.iter().flat_map(TempIndex::env).chain(GIT_ENV_STORED).chain(GIT_READ_ENV).collect();
-    let diff = |args: &[&str]| run.reply(&git_request(dir, args, policy, &env, None, GitLimit::Bounded));
+    let diff = |args: &[&str]| run.reply(&GitRequest::new(dir, args, policy, &env, None, GitLimit::Bounded));
     let status =
         ["-c", "core.quotePath=false", "diff", "--name-status", "--find-renames", "--relative", "-z", range, "--"];
     let paths = parse_changes_status(&reply_text(diff(&status)?)?);

@@ -3,6 +3,7 @@ mod parse_push_urls;
 mod parse_ref_values;
 mod update_refs_input;
 mod check_full_ref_name;
+mod short_branch_name;
 mod is_at_expected;
 mod read_head_target;
 mod reftable_refs;
@@ -36,6 +37,8 @@ mod reftable_refs_tests;
 mod update_refs_input_tests;
 #[cfg(test)]
 mod check_full_ref_name_tests;
+#[cfg(test)]
+mod short_branch_name_tests;
 #[cfg(test)]
 mod is_at_expected_tests;
 #[cfg(test)]
@@ -78,5 +81,6 @@ pub use read_move_refusal::read_move_refusal;
 pub use read_remote_messages::read_remote_messages;
 pub use ref_lock_paths::ref_lock_paths;
 pub use reftable_refs::reftable_refs;
+pub use short_branch_name::short_branch_name;
 pub use update_refs_input::update_refs_input;
 pub use with_lock_suffix::with_lock_suffix;

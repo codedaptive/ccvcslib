@@ -1,7 +1,7 @@
 use ccvcslib_data::{GitEnvPolicy, MoveRefsOutcome, OperationLabel, RefMove, VcsError};
-use ccvcslib_run_api::{GitLimit, GitReply, GitRun, reply_error};
+use ccvcslib_run_api::{GitLimit, GitReply, GitRequest, GitRun, reply_error};
 use ccvcslib_text::{GIT_ENV_STORED, is_at_expected, label_env, update_refs_input};
-use crate::{git_ref_value, git_request};
+use crate::git_ref_value;
 use std::path::Path;
 
 pub fn git_move_refs(
@@ -20,7 +20,7 @@ pub fn git_move_refs(
     let args = ["update-ref", "--stdin", "-z"];
     let refs: Vec<String> = moves.iter().map(|movement| movement.name.clone()).collect();
     let locks = run.lock_paths(&crate::git_lock_request(policy, dir, false, &refs, false, false, false))?;
-    let request = git_request(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited);
+    let request = GitRequest::new(dir, &args, policy, &env, Some(&input), GitLimit::Unlimited);
     let (reply, _) = run.locks_left_after(&locks, || run.reply(&request));
     match reply? {
         GitReply::Ok(_) => Ok(MoveRefsOutcome::Moved),

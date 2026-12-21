@@ -1,9 +1,8 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use crate::git_request;
 use ccvcslib_text::is_option_like;
 use crate::optional_revision_reply;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
@@ -22,5 +21,5 @@ pub fn git_resolve_revision(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path,
     let rev_parse = ["-c", "core.quotePath=false", "rev-parse", "--verify", "--quiet", &commit];
     let args = [GIT_READ_CONFIG.as_slice(), &rev_parse].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    optional_revision_reply(run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?)
+    optional_revision_reply(run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?)
 }

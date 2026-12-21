@@ -2,6 +2,7 @@ use super::{git_layers, git_lineage_head, lineage_folder};
 use crate::read_request;
 use ccvcslib_data::{GitEnvPolicy, Lineage, Revision, VcsError, VcsFailure};
 use ccvcslib_run_api::{reply_error, reply_line, GitFiles, GitReply, GitRun};
+use ccvcslib_text::is_option_like;
 use std::path::Path;
 
 pub fn git_lineage_along(
@@ -37,7 +38,7 @@ fn invalid() -> VcsError {
 }
 
 fn refuse_names(above: &[&str]) -> Result<(), VcsError> {
-    if above.iter().any(|name| name.is_empty() || name.starts_with('-') || name.contains('\0')) {
+    if above.iter().any(|name| name.is_empty() || is_option_like(name) || name.contains('\0')) {
         return Err(invalid());
     }
     Ok(())

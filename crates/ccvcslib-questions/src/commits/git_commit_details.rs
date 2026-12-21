@@ -1,8 +1,7 @@
 use ccvcslib_run_api::GitRun;
-use crate::git_request;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_text::parse_commit_details;
@@ -29,7 +28,7 @@ pub fn git_commit_details(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, c
     let input = format!("{}\n", commit.0);
     let args = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch"]].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &env, Some(input.as_bytes()), GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &env, Some(input.as_bytes()), GitLimit::Bounded))?;
     let log_args = [
         GIT_READ_CONFIG.as_slice(),
         &[
@@ -48,6 +47,6 @@ pub fn git_commit_details(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, c
     ]
     .concat();
     parse_commit_details(&reply_bytes(reply)?, commit, || {
-        reply_bytes(run.reply(&git_request(dir, &log_args, policy, &env, None, GitLimit::Bounded))?)
+        reply_bytes(run.reply(&GitRequest::new(dir, &log_args, policy, &env, None, GitLimit::Bounded))?)
     })
 }

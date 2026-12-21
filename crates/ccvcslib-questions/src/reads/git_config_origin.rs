@@ -1,6 +1,5 @@
-use crate::git_request;
 use ccvcslib_data::{ConfigSetting, GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{reply_bytes, reply_error, GitFiles, GitLimit, GitReply, GitRun};
+use ccvcslib_run_api::{reply_bytes, reply_error, GitFiles, GitLimit, GitReply, GitRequest, GitRun};
 use ccvcslib_text::{is_config_key, parse_config_origin, top_level_line, GIT_ENV_STORED, GIT_READ_ENV};
 use std::path::{Path, PathBuf};
 
@@ -15,7 +14,7 @@ pub fn git_config_origin(
         return Err(VcsError::Failed("not a config key".into()));
     }
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    let setting = match run.reply(&git_request(
+    let setting = match run.reply(&GitRequest::new(
         dir,
         &["config", "--show-scope", "--show-origin", "-z", "--get", key],
         policy,
@@ -30,7 +29,7 @@ pub fn git_config_origin(
     if setting.origin.is_absolute() {
         return Ok(Some(setting));
     }
-    let base = match run.reply(&git_request(
+    let base = match run.reply(&GitRequest::new(
         dir, &["rev-parse", "--show-toplevel"], policy, &env, None, GitLimit::Bounded,
     ))? {
         GitReply::Exit { status: Some(128), stderr, .. }

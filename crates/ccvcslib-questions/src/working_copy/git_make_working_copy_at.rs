@@ -1,4 +1,4 @@
-use ccvcslib_run_api::{reply_bytes, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_bytes, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::GIT_ENV_STORED;
 use crate::git_top_level;
 use ccvcslib_text::is_revision_id;
@@ -28,10 +28,10 @@ pub fn git_make_working_copy_at(
     };
     let top = git_top_level(run, policy, dir, &[])?;
     let clone = ["clone", "--quiet", "--shared", "--no-checkout", "--", &top.to_string_lossy(), target];
-    let request = crate::git_request(parent, &clone, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
+    let request = GitRequest::new(parent, &clone, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
     reply_bytes(run.reply(&request)?)?;
     let checkout =
         ["-c", "core.autocrlf=false", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", &revision.0];
-    let request = crate::git_request(&into, &checkout, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
+    let request = GitRequest::new(&into, &checkout, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
     reply_bytes(run.reply(&request)?).map(drop)
 }

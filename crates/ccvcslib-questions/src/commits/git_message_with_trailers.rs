@@ -1,6 +1,5 @@
 use ccvcslib_run_api::GitRun;
-use crate::git_request;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use std::path::Path;
 use ccvcslib_run_api::reply_text;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
@@ -32,5 +31,5 @@ pub fn git_message_with_trailers(
     let options: Vec<String> = trailers.iter().map(|(key, value)| format!("--trailer={key}={value}")).collect();
     let mut args = vec!["interpret-trailers", "--no-divider"];
     args.extend(options.iter().map(String::as_str));
-    reply_text(run.no_config(&git_request(Path::new(""), &args, policy, &[], Some(message.as_bytes()), GitLimit::Bounded))?)
+    reply_text(run.no_config(&GitRequest::new(Path::new(""), &args, policy, &[], Some(message.as_bytes()), GitLimit::Bounded))?)
 }

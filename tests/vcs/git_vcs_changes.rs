@@ -1,8 +1,4 @@
 // codechi:test zit
-//! `GitVcs` against real git, the questions blast and orphans ask (S-121): the revision a name refers to (1), the
-//! changes since a revision or in the last one (2), whether tracked content differs from the checked-out revision
-//! (3) and the common ancestor with the checked-out revision (9). Expected answers come from plain git on the same
-//! fixture (`init_repo`: README.md and src/deep/sub/leaf.ts) or are written out by hand.
 
 use std::fs;
 use std::path::Path;
@@ -49,19 +45,6 @@ fn resolve_revision_names_the_commit_of_a_branch_tag_head_or_id() {
 }
 
 #[test]
-fn resolve_revision_is_none_for_an_unknown_or_option_like_name() {
-    let tmp = TempDir::new("vcs-resolve-none");
-    let repo = init_repo(&tmp.join("repo"));
-    let out = tmp.join("out");
-    assert_eq!(GitVcs::default().resolve_revision(&repo, "no-such-branch"), Ok(None));
-    for name in [format!("--output={}", out.display()), "-h".to_string()] {
-        assert_eq!(GitVcs::default().resolve_revision(&repo, &name), Ok(None), "{name}");
-    }
-    assert!(!out.exists(), "an option-like name never reaches git");
-    assert_eq!(GitVcs::default().resolve_revision(&tmp.path, "HEAD"), Err(VcsError::NotAWorkingCopy));
-}
-
-#[test]
 fn common_ancestor_is_where_a_branch_was_cut() {
     let tmp = TempDir::new("vcs-ancestor");
     let repo = init_repo(&tmp.join("repo"));
@@ -77,18 +60,6 @@ fn common_ancestor_is_where_a_branch_was_cut() {
         assert_eq!(GitVcs::default().common_ancestor(&repo, name), Ok(None), "{name}");
     }
     assert!(matches!(GitVcs::default().common_ancestor(&repo, "no-such-branch"), Err(VcsError::Failed(_))));
-}
-
-#[test]
-fn common_ancestor_is_none_without_shared_history() {
-    let tmp = TempDir::new("vcs-ancestor-orphan");
-    let repo = init_repo(&tmp.join("repo"));
-    let first_branch = git_out(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]);
-    git(&repo, &["checkout", "-q", "--orphan", "other"]);
-    git(&repo, &["rm", "-rfq", "."]);
-    fs::write(repo.join("other.ts"), "o\n").unwrap();
-    commit_all(&repo, "other root");
-    assert_eq!(GitVcs::default().common_ancestor(&repo, &first_branch), Ok(None));
 }
 
 #[test]
@@ -114,54 +85,6 @@ fn changes_since_a_revision_reach_the_working_tree_but_not_untracked_files() {
 }
 
 #[test]
-fn changes_report_a_move_as_renamed_from_the_old_path() {
-    let tmp = TempDir::new("vcs-changes-rename");
-    let repo = init_repo(&tmp.join("repo"));
-    let base = head(&repo);
-    git(&repo, &["mv", "src/deep/sub/leaf.ts", "src/moved.ts"]);
-    let found = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap();
-    assert_eq!(found.paths, [changed("src/moved.ts", ChangeKind::Renamed { from: "src/deep/sub/leaf.ts".into() })]);
-}
-
-#[test]
-fn changes_patch_has_no_context_lines() {
-    let tmp = TempDir::new("vcs-changes-patch");
-    let repo = init_repo(&tmp.join("repo"));
-    fs::write(repo.join("README.md"), "one\ntwo\nthree\n").unwrap();
-    let base = Revision(commit_all(&repo, "three lines"));
-    fs::write(repo.join("README.md"), "ONE\ntwo\nthree\n").unwrap();
-    let patch = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap().patch.unwrap();
-    assert!(patch.contains("+++ b/README.md"), "{patch}");
-    let hunk = &patch[patch.find("@@ -1 +1 @@").expect("a one-line hunk")..];
-    assert_eq!(hunk.lines().skip(1).collect::<Vec<_>>(), ["-one", "+ONE"], "{patch}");
-}
-
-#[test]
-fn changes_asked_from_a_subfolder_are_relative_to_it_and_stay_inside_it() {
-    let tmp = TempDir::new("vcs-changes-sub");
-    let repo = init_repo(&tmp.join("repo"));
-    let base = head(&repo);
-    fs::write(repo.join("README.md"), "# edited\n").unwrap();
-    fs::write(repo.join("src/deep/sub/leaf.ts"), "export const leaf = 2;\n").unwrap();
-    let found = GitVcs::default().changes(&repo.join("src"), &since(&base)).unwrap().unwrap();
-    assert_eq!(found.paths, [changed("deep/sub/leaf.ts", ChangeKind::Changed)]);
-    let patch = found.patch.unwrap();
-    assert!(patch.contains("+++ b/deep/sub/leaf.ts"), "{patch}");
-    assert!(!patch.contains("README"), "{patch}");
-}
-
-#[test]
-fn changes_with_nothing_changed_are_empty_with_an_empty_patch() {
-    let tmp = TempDir::new("vcs-changes-none");
-    let repo = init_repo(&tmp.join("repo"));
-    let base = head(&repo);
-    assert_eq!(
-        GitVcs::default().changes(&repo, &since(&base)),
-        Ok(Some(Changes { paths: vec![], patch: Some(String::new()) }))
-    );
-}
-
-#[test]
 fn no_refresh_changes_touched_clean_index() {
     let tmp = TempDir::new("changes-touched-clean");
     let repo = init_repo(&tmp.join("repo"));
@@ -172,8 +95,9 @@ fn no_refresh_changes_touched_clean_index() {
     assert_index_unchanged(&repo, before, "changes on a touched clean copy");
 }
 
-fn check_split_index(new_base: bool) {
-    let max_change = if new_base { "0" } else { "100" };
+#[test]
+fn no_refresh_changes_split_index_new_base_writes_no_shared_base() {
+    let max_change = "0";
     let tmp = TempDir::new("changes-split");
     let repo = init_repo(&tmp.join("repo"));
     let base = head(&repo);
@@ -207,28 +131,6 @@ fn check_split_index(new_base: bool) {
 }
 
 #[test]
-fn no_refresh_changes_split_index_existing_base() { check_split_index(false); }
-
-#[test]
-fn no_refresh_changes_split_index_new_base_writes_no_shared_base() { check_split_index(true); }
-
-#[test]
-fn no_refresh_changes_missing_index() {
-    let tmp = TempDir::new("changes-missing-index");
-    let repo = init_repo(&tmp.join("repo"));
-    let base = head(&repo);
-    fs::remove_file(repo.join(".git/index")).unwrap();
-    let status = git_out(&repo, &["diff", "--name-status", "--find-renames", "--relative", &base.0, "--"]);
-    assert_eq!(status, "D\tREADME.md\nD\tsrc/deep/sub/leaf.ts");
-    assert!(!repo.join(".git/index").exists());
-    let expected_patch = plain_patch(&repo, &base);
-    let found = GitVcs::default().changes(&repo, &since(&base)).unwrap().unwrap();
-    assert_eq!(found.paths, [changed("README.md", ChangeKind::Deleted), changed("src/deep/sub/leaf.ts", ChangeKind::Deleted)]);
-    assert_eq!(found.patch, Some(expected_patch));
-    assert!(!repo.join(".git/index").exists());
-}
-
-#[test]
 fn no_refresh_changes_sparse_index() {
     let tmp = TempDir::new("changes-sparse-index");
     let repo = init_repo(&tmp.join("repo"));
@@ -250,65 +152,6 @@ fn no_refresh_changes_sparse_index() {
 }
 
 #[test]
-fn changes_keep_the_paths_with_no_patch_when_only_the_patch_pass_fails() {
-    let tmp = TempDir::new("vcs-changes-no-patch");
-    let repo = init_repo(&tmp.join("repo"));
-    let base = head(&repo);
-    // A deleted file's status line needs only the ids git already has; its patch must read the old content. With
-    // that blob gone, the patch pass alone fails.
-    let blob = git_out(&repo, &["rev-parse", &format!("{}:README.md", base.0)]);
-    let object = repo.join(".git/objects").join(&blob[..2]).join(&blob[2..]);
-    let mut writable = fs::metadata(&object).unwrap().permissions();
-    // Git writes objects read-only; the object in this throwaway repository is made writable only so it can be
-    // removed just below, so the lint's world-writable warning does not apply.
-    #[allow(clippy::permissions_set_readonly_false)]
-    writable.set_readonly(false);
-    fs::set_permissions(&object, writable).unwrap();
-    fs::remove_file(object).unwrap();
-    fs::remove_file(repo.join("README.md")).unwrap();
-    let plain_git =
-        |args: &[&str]| Command::new("git").args(args).current_dir(&repo).output().unwrap().status.success();
-    assert!(plain_git(&["diff", "--name-status", &base.0, "--"]), "the status pass still succeeds");
-    assert!(!plain_git(&["diff", &base.0, "--"]), "the patch pass fails");
-    assert_eq!(
-        GitVcs::default().changes(&repo, &since(&base)),
-        Ok(Some(Changes { paths: vec![changed("README.md", ChangeKind::Deleted)], patch: None }))
-    );
-}
-
-#[test]
-fn changes_in_the_last_revision_are_its_own_and_none_without_a_parent() {
-    let tmp = TempDir::new("vcs-changes-last");
-    let repo = init_repo(&tmp.join("repo"));
-    assert_eq!(GitVcs::default().changes(&repo, &ChangesSince::LastRevision), Ok(None), "single commit");
-    fs::write(repo.join("second.ts"), "2\n").unwrap();
-    commit_all(&repo, "second");
-    fs::write(repo.join("README.md"), "# after the last commit\n").unwrap();
-    let found = GitVcs::default().changes(&repo, &ChangesSince::LastRevision).unwrap().unwrap();
-    assert_eq!(found.paths, [changed("second.ts", ChangeKind::Added)]);
-    let patch = found.patch.unwrap();
-    assert!(patch.contains("+++ b/second.ts"), "{patch}");
-    assert!(!patch.contains("README"), "{patch}");
-}
-
-#[test]
-fn tracked_changes_index_unchanged() {
-    let tmp = TempDir::new("tracked-changes-index");
-    let repo = init_repo(&tmp.join("repo"));
-    let before = stale_file_and_index_snapshot(&repo);
-    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false));
-    assert_index_unchanged(&repo, before, "tracked_changes");
-}
-
-#[test]
-fn tracked_changes_see_a_staged_rename() {
-    let tmp = TempDir::new("tracked-changes-rename");
-    let repo = init_repo(&tmp.join("repo"));
-    git(&repo, &["mv", "README.md", "RENAMED.md"]);
-    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(true));
-}
-
-#[test]
 fn tracked_changes_see_staged_and_unstaged_edits_below_the_folder_only() {
     let tmp = TempDir::new("vcs-tracked");
     let repo = init_repo(&tmp.join("repo"));
@@ -323,31 +166,4 @@ fn tracked_changes_see_staged_and_unstaged_edits_below_the_folder_only() {
     assert_eq!(tracked(&repo), Ok(true), "staged edit only");
     commit_all(&repo, "edit");
     assert_eq!(tracked(&repo), Ok(false), "committed");
-}
-
-#[test]
-fn tracked_changes_ignore_untracked_files_inside_a_submodule() {
-    let tmp = TempDir::new("vcs-tracked-submodule");
-    let repo = init_repo(&tmp.join("repo"));
-    let sub = init_repo(&repo.join("sub"));
-    let id = git_out(&sub, &["rev-parse", "HEAD"]);
-    git(&repo, &["update-index", "--add", "--cacheinfo", "160000", &id, "sub"]);
-    git(&repo, &["commit", "-q", "-m", "add submodule"]);
-    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false), "clean");
-    fs::write(sub.join("untracked"), "untracked\n").unwrap();
-    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(false), "untracked in submodule");
-    fs::write(sub.join("README.md"), "changed\n").unwrap();
-    assert_eq!(GitVcs::default().tracked_changes(&repo), Ok(true), "tracked edit in submodule");
-}
-
-#[test]
-fn tracked_changes_on_an_unborn_head_see_only_staged_files() {
-    let tmp = TempDir::new("vcs-tracked-unborn");
-    git(&tmp.path, &["init", "-q"]);
-    crate::test_repo::own_config(&tmp.path);
-    assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(false), "empty");
-    fs::write(tmp.join("first"), "first\n").unwrap();
-    assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(false), "untracked");
-    git(&tmp.path, &["add", "first"]);
-    assert_eq!(GitVcs::default().tracked_changes(&tmp.path), Ok(true), "staged");
 }

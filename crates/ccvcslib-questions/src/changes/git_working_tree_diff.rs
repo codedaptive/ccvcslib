@@ -1,9 +1,8 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use crate::git_request;
 use ccvcslib_text::is_revision_id;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
@@ -24,5 +23,5 @@ pub fn git_working_tree_diff(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["diff", "--no-ext-diff", "--binary", &base.0, "--"]].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    reply_bytes(run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Unlimited))?)
+    reply_bytes(run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Unlimited))?)
 }

@@ -1,9 +1,8 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use crate::git_request;
 use ccvcslib_text::parse_untracked_entries;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
@@ -17,5 +16,5 @@ use std::path::{Path, PathBuf};
 pub fn git_untracked_entries(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
     let args = [GIT_READ_CONFIG.as_slice(), &["ls-files", "-z", "-o", "--exclude-standard"]].concat();
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
-    parse_untracked_entries(&reply_bytes(run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Unlimited))?)?)
+    parse_untracked_entries(&reply_bytes(run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Unlimited))?)?)
 }

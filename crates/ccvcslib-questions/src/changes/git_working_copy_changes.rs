@@ -1,9 +1,8 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use crate::git_request;
 use ccvcslib_text::parse_working_copy_changes;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, VcsError, WorkingCopyChanges};
@@ -21,6 +20,6 @@ use std::path::Path;
 pub fn git_working_copy_changes(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<WorkingCopyChanges, VcsError> {
     let command = ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames"];
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &[GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat(), None, GitLimit::Bounded))?;
     parse_working_copy_changes(&reply_bytes(reply)?)
 }

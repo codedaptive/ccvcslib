@@ -77,31 +77,36 @@ fn sparse_off_fills_before_disabling_and_stops_on_install_failure() {
 
 #[test]
 fn sparse_off_disables_a_partial_copy_with_an_existing_index() {
-    let dir = Path::new("copy");
-    let index = dir.join(".git/index");
-    let files = ScriptedGitFiles::new(vec![(index.clone(), ScriptedPath::File(vec![]))], None);
-    let run = ScriptedGitRun::new(vec![
-        GitScripted::LockPaths(Ok(vec!["held".into()])),
-        GitScripted::Reply(Ok(GitReply::Ok(b".git/index\n".to_vec()))),
-        GitScripted::Reply(Ok(GitReply::Ok(b"true\n".to_vec()))),
-        GitScripted::LocksLeft(vec![]),
-        GitScripted::Reply(Ok(GitReply::Ok(vec![]))),
-    ]);
-    assert_eq!(git_sparse_off(&run, &files, Lifecycle, dir), Ok(()));
-    assert_eq!(files.asked(), [GitFilesAsked::Exists(index)]);
-    let asked = run.asked();
-    let [GitAsked::LockPaths(_), GitAsked::Reply(read), GitAsked::Reply(config),
-        GitAsked::LocksLeftAfter(paths), GitAsked::Reply(disable)] = asked.as_slice() else { panic!("{asked:?}") };
-    assert_eq!(paths, &[Path::new("held")]);
-    assert_eq!(read.args, ["-c", "diff.autoRefreshIndex=false", "rev-parse", "--git-path", "index"]);
-    assert_eq!(config.args, ["-c", "diff.autoRefreshIndex=false", "config", "--type=bool", "--get", "core.sparseCheckout"]);
-    assert_eq!(disable.args, ["sparse-checkout", "disable"]);
-    for (r, limit) in [(read, GitLimit::Bounded), (config, GitLimit::Bounded), (disable, GitLimit::Unlimited)] {
-        assert_eq!((&*r.cwd, r.policy, r.limit), (dir, Lifecycle, limit));
-        assert!(r.stdin.is_none() && r.control.is_none());
-        assert_eq!(r.env, [
-            ("GIT_NO_REPLACE_OBJECTS".into(), Some("1".into())),
-            ("GIT_GRAFT_FILE".into(), Some("/dev/null".into())), ("GIT_ADVICE".into(), Some("0".into())),
+    for (row, dir, reply, relative) in [
+        ("top", Path::new("copy"), ".git/index\n", ".git/index"),
+        ("subfolder", Path::new("copy/d"), "../.git/index\n", "../.git/index"),
+    ] {
+        let index = dir.join(relative);
+        let files = ScriptedGitFiles::new(vec![(index.clone(), ScriptedPath::File(vec![]))], None);
+        let run = ScriptedGitRun::new(vec![
+            GitScripted::LockPaths(Ok(vec!["held".into()])),
+            GitScripted::Reply(Ok(GitReply::Ok(reply.as_bytes().to_vec()))),
+            GitScripted::Reply(Ok(GitReply::Ok(b"true\n".to_vec()))),
+            GitScripted::LocksLeft(vec![]),
+            GitScripted::Reply(Ok(GitReply::Ok(vec![]))),
         ]);
+        assert_eq!(git_sparse_off(&run, &files, Lifecycle, dir), Ok(()), "{row}");
+        assert_eq!(files.asked(), [GitFilesAsked::Exists(index)], "{row}");
+        let asked = run.asked();
+        let [GitAsked::LockPaths(lock), GitAsked::Reply(read), GitAsked::Reply(config),
+            GitAsked::LocksLeftAfter(paths), GitAsked::Reply(disable)] = asked.as_slice() else { panic!("{row}: {asked:?}") };
+        assert_eq!(lock.dir, dir, "{row}");
+        assert_eq!(paths, &[Path::new("held")], "{row}");
+        assert_eq!(read.args, ["-c", "diff.autoRefreshIndex=false", "rev-parse", "--git-path", "index"], "{row}");
+        assert_eq!(config.args, ["-c", "diff.autoRefreshIndex=false", "config", "--type=bool", "--get", "core.sparseCheckout"], "{row}");
+        assert_eq!(disable.args, ["sparse-checkout", "disable"], "{row}");
+        for (r, limit) in [(read, GitLimit::Bounded), (config, GitLimit::Bounded), (disable, GitLimit::Unlimited)] {
+            assert_eq!((&*r.cwd, r.policy, r.limit), (dir, Lifecycle, limit), "{row}");
+            assert!(r.stdin.is_none() && r.control.is_none(), "{row}");
+            assert_eq!(r.env, [
+                ("GIT_NO_REPLACE_OBJECTS".into(), Some("1".into())),
+                ("GIT_GRAFT_FILE".into(), Some("/dev/null".into())), ("GIT_ADVICE".into(), Some("0".into())),
+            ], "{row}");
+        }
     }
 }

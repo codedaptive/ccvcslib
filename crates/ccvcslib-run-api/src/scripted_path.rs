@@ -6,5 +6,7 @@ pub enum ScriptedPath {
     File(Vec<u8>),
     Folder(Vec<PathBuf>),
     Link(PathBuf),
+    Other,
     Refused(ErrorKind),
+    Unreachable(ErrorKind),
 }

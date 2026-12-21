@@ -3,6 +3,10 @@ use ccvcslib_data::{CallControl, GitEnvPolicy};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+mod new;
+#[cfg(test)]
+mod new_tests;
+
 #[derive(Debug, Clone)]
 pub struct GitRequest {
     pub cwd: PathBuf,

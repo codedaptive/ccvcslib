@@ -16,6 +16,8 @@ fn files_requests_and_answers() {
     for (replies, args, probes, expected) in [
         (vec![ok("H 160000 abcd 0\tmodule\0"), ok("")], vec![staged, other], vec![],
             Ok(WorkingCopyFiles { nested: vec!["module".into()], ..empty.clone() })),
+        (vec![ok("S 160000 abcd 0\tvendor/lib\0"), ok("")], vec![staged, other], vec![],
+            Ok(WorkingCopyFiles { nested: vec!["vendor/lib".into()], ..empty.clone() })),
         (vec![ok("H 100644 abcd 0\tfile\0"), ok("")], vec![staged, other], vec![],
             Ok(WorkingCopyFiles { tracked: vec!["file".into()], ..empty.clone() })),
         (vec![ok("S 100644 abcd 0\tmissing\0"), ok("")], vec![staged, other],

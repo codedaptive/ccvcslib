@@ -1,7 +1,7 @@
 use ccvcslib_data::{GitEnvPolicy, OperationLabel, VcsError};
-use ccvcslib_run_api::{GitLimit, GitReply, GitRun, reply_error};
+use ccvcslib_run_api::{GitLimit, GitReply, GitRequest, GitRun, reply_error};
 use ccvcslib_text::{GIT_ENV_STORED, check_full_ref_name, label_env};
-use crate::{git_ref_value, git_request};
+use crate::git_ref_value;
 use std::path::Path;
 
 pub fn git_put_on_branch(
@@ -19,7 +19,7 @@ pub fn git_put_on_branch(
     let env: Vec<_> = GIT_ENV_STORED.into_iter().chain(label).collect();
     let args = ["symbolic-ref", "--end-of-options", "HEAD", branch];
     let locks = run.lock_paths(&crate::git_lock_request(policy, dir, false, &["HEAD".into()], false, false, false))?;
-    let request = git_request(dir, &args, policy, &env, None, GitLimit::Unlimited);
+    let request = GitRequest::new(dir, &args, policy, &env, None, GitLimit::Unlimited);
     let (reply, _) = run.locks_left_after(&locks, || run.reply(&request));
     match reply? {
         GitReply::Ok(_) => Ok(()),

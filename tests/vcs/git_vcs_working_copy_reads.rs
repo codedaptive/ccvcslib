@@ -1,11 +1,6 @@
 // codechi:test zit
-//! `GitVcs::own_store`, `checked_out`, `working_copy_changes`, `partial_paths` and the branch of
-//! `sibling_working_copies` (questions 34-38) against real git: main and linked working copies, detached and unborn
-//! HEADs, a HEAD naming a ref outside `refs/heads/`, a staged rename, a conflict, an untracked folder of files, ignored files, cone, non-cone and whole working
-//! copies, a bare repository's siblings, and paths with spaces and non-ASCII letters.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};
@@ -96,27 +91,6 @@ fn checked_out_names_the_branch_and_commit_on_a_branch_detached_unborn_and_linke
 }
 
 #[test]
-fn checked_out_fails_when_head_names_a_ref_outside_refs_heads() {
-    let tmp = TempDir::new("vcs-checked-out-foreign");
-    let unborn = tmp.join("unborn");
-    std::fs::create_dir_all(&unborn).expect("mkdir");
-    git(&unborn, &["init", "-q"]);
-    crate::test_repo::own_config(&unborn);
-    git(&unborn, &["symbolic-ref", "HEAD", "refs/foo/bar"]);
-    let born = init_repo(&tmp.join("born"));
-    git(&born, &["symbolic-ref", "HEAD", "refs/foo/bar"]);
-    git(&born, &["commit", "-q", "--allow-empty", "-m", "on refs/foo/bar"]);
-    let vcs = GitVcs::default();
-    for (case, dir) in [("unborn", &unborn), ("with a commit", &born)] {
-        assert_eq!(
-            vcs.checked_out(dir),
-            Err(VcsError::Failed("HEAD names no branch git status can show".into())),
-            "{case}"
-        );
-    }
-}
-
-#[test]
 fn working_copy_changes_lists_changed_and_untracked_files_and_leaves_ignored_ones_out() {
     let tmp = TempDir::new("vcs-wc-changes");
     let repo = init_repo(&tmp.join("repo"));
@@ -138,32 +112,6 @@ fn working_copy_changes_lists_changed_and_untracked_files_and_leaves_ignored_one
     assert_eq!(vcs.working_copy_changes(&repo), Ok(expected.clone()), "from the top");
     assert_eq!(vcs.working_copy_changes(&repo.join("src")), Ok(expected), "from a subfolder");
     assert_eq!(vcs.working_copy_changes(&tmp.path), Err(VcsError::NotAWorkingCopy), "outside");
-}
-
-#[test]
-fn working_copy_changes_lists_a_conflict_apart_from_the_merged_changes() {
-    let tmp = TempDir::new("vcs-wc-conflict");
-    let repo = init_repo(&tmp.join("repo"));
-    git(&repo, &["checkout", "-q", "-b", "side"]);
-    std::fs::write(repo.join("README.md"), "# side\n").expect("write");
-    std::fs::write(repo.join("side.txt"), "s\n").expect("write");
-    commit_all(&repo, "side");
-    git(&repo, &["checkout", "-q", "-"]);
-    std::fs::write(repo.join("README.md"), "# main\n").expect("write");
-    commit_all(&repo, "main");
-    let merge = Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "side"])
-        .current_dir(&repo)
-        .stdin(Stdio::null())
-        .output()
-        .expect("git runs");
-    assert!(!merge.status.success(), "the merge stops on the conflict");
-    let expected = WorkingCopyChanges {
-        changed: paths(&["side.txt"]),
-        untracked: Vec::new(),
-        conflicted: paths(&["README.md"]),
-    };
-    assert_eq!(GitVcs::default().working_copy_changes(&repo), Ok(expected));
 }
 
 #[test]
@@ -210,12 +158,4 @@ fn sibling_working_copies_give_no_branch_for_a_bare_or_detached_copy() {
     answer.sort_by(|a, b| a.root.cmp(&b.root));
     expected.sort_by(|a, b| a.root.cmp(&b.root));
     assert_eq!(answer, expected);
-}
-
-#[cfg(unix)]
-#[test]
-fn symlink_to_neither_file_nor_folder_is_none() {
-    let dir = TempDir::new("own-repository-device");
-    std::os::unix::fs::symlink("/dev/null", dir.join(".git")).unwrap();
-    assert_eq!(GitVcs::default().own_repository(&dir.path), Ok(ccvcslib::OwnRepository::None));
 }

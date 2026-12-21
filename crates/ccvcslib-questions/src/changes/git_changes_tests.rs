@@ -48,37 +48,45 @@ fn changes_uses_one_private_index_for_both_passes() {
     let root = Path::new(if cfg!(windows) { "C:/tmp" } else { "/tmp" });
     let folder = root.join("ccvcslib-run-0");
     let index = folder.join("index");
-    let files = ScriptedGitFiles::new(vec![
-        (root.into(), ScriptedPath::Folder(vec![])),
-        ("/store/custom index".into(), ScriptedPath::File(vec![1, 2])),
-    ], None).with_temp_dir(root.into());
     let id = "1111111111111111111111111111111111111111";
-    let run = script(vec![
-        GitReply::Ok(b"/store/custom index\n".to_vec()),
-        GitReply::Ok(b"A\0x\0".to_vec()),
-        GitReply::Ok(b"+++ b/x\n".to_vec()),
-    ]);
     let since = ChangesSince::Revision(Revision(id.into()));
-    assert_eq!(git_changes(&run, &files, Hook, Path::new("repo"), &since), Ok(Some(Changes {
-        paths: vec![ChangedPath { path: "x".into(), kind: ChangeKind::Added }],
-        patch: Some("+++ b/x\n".into()),
-    })));
-    assert_eq!(files.asked(), [
-        Asked::TempDir,
-        Asked::FreshName(root.into(), "ccvcslib-run".into()),
-        Asked::CreateDir(folder.clone()),
-        Asked::Copy("/store/custom index".into(), index.clone()),
-        Asked::RemoveDirAll(folder),
-    ]);
-    let asked = run.asked();
-    let [GitAsked::Reply(read), GitAsked::Reply(status), GitAsked::Reply(patch)] = asked.as_slice()
-    else { panic!("{asked:?}") };
-    assert_eq!(read.args, ["-c", "diff.autoRefreshIndex=false", "rev-parse", "--path-format=absolute", "--git-path", "index"]);
-    assert_eq!(read.env.last(), Some(&("GIT_NO_LAZY_FETCH".into(), Some("1".into()))));
-    for (diff, mode) in [(status, "--name-status"), (patch, "--unified=0")] {
-        assert_eq!(diff.args[2..4], ["diff", mode]);
-        assert_eq!(diff.args[diff.args.len() - 2..], [id, "--"]);
-        assert_eq!(diff.env[0], ("GIT_INDEX_FILE".into(), Some(index.to_str().unwrap().into())));
-        assert_eq!(diff.env[4..], read.env);
+    for (seed, status, patch, path, kind) in [
+        (Some(vec![1, 2]), "A\0x\0", "+++ b/x\n", "x", ChangeKind::Added),
+        (None, "D\0README.md\0", "--- a/README.md\n+++ /dev/null\n", "README.md", ChangeKind::Deleted),
+        (Some(b"DIRC\0\0\0\x03...sdir...".to_vec()), "M\0src/deep/sub/leaf.ts\0",
+            "+++ b/src/deep/sub/leaf.ts\n", "src/deep/sub/leaf.ts", ChangeKind::Changed),
+    ] {
+        let mut entries = vec![(root.into(), ScriptedPath::Folder(vec![]))];
+        if let Some(bytes) = seed {
+            entries.push(("/store/custom index".into(), ScriptedPath::File(bytes)));
+        }
+        let files = ScriptedGitFiles::new(entries, None).with_temp_dir(root.into());
+        let run = script(vec![
+            GitReply::Ok(b"/store/custom index\n".to_vec()),
+            GitReply::Ok(status.as_bytes().to_vec()),
+            GitReply::Ok(patch.as_bytes().to_vec()),
+        ]);
+        assert_eq!(git_changes(&run, &files, Hook, Path::new("repo"), &since), Ok(Some(Changes {
+            paths: vec![ChangedPath { path: path.into(), kind }],
+            patch: Some(patch.into()),
+        })), "{path}");
+        assert_eq!(files.asked(), [
+            Asked::TempDir,
+            Asked::FreshName(root.into(), "ccvcslib-run".into()),
+            Asked::CreateDir(folder.clone()),
+            Asked::Copy("/store/custom index".into(), index.clone()),
+            Asked::RemoveDirAll(folder.clone()),
+        ], "{path}");
+        let asked = run.asked();
+        let [GitAsked::Reply(read), GitAsked::Reply(status), GitAsked::Reply(patch)] = asked.as_slice()
+        else { panic!("{path}: {asked:?}") };
+        assert_eq!(read.args, ["-c", "diff.autoRefreshIndex=false", "rev-parse", "--path-format=absolute", "--git-path", "index"]);
+        assert_eq!(read.env.last(), Some(&("GIT_NO_LAZY_FETCH".into(), Some("1".into()))));
+        for (diff, mode) in [(status, "--name-status"), (patch, "--unified=0")] {
+            assert_eq!(diff.args[2..4], ["diff", mode]);
+            assert_eq!(diff.args[diff.args.len() - 2..], [id, "--"]);
+            assert_eq!(diff.env[0], ("GIT_INDEX_FILE".into(), Some(index.to_str().unwrap().into())), "{path}");
+            assert_eq!(diff.env[4..], read.env);
+        }
     }
 }

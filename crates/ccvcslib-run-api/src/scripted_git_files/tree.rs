@@ -1,12 +1,12 @@
 use super::lookup::{lookup, target};
 use super::Tree;
-use crate::ScriptedPath::{self, File, Folder, Refused};
+use crate::ScriptedPath::{self, File, Folder, Refused, Unreachable};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 pub(super) fn writable(tree: &Tree, path: &Path) -> io::Result<()> {
     match tree.get(path) {
-        Some(Refused(kind)) => Err((*kind).into()),
+        Some(Refused(kind) | Unreachable(kind)) => Err((*kind).into()),
         _ => Ok(()),
     }
 }

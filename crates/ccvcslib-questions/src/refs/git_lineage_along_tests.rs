@@ -1,11 +1,18 @@
 // codechi:test zut
 use super::git_lineage_along;
 use super::git_lineage_tests::*;
-use ccvcslib_data::Lineage;
+use ccvcslib_data::{Layer, Lineage};
 
 #[test]
 fn reads_named_layers() {
     let dir = Path::new("w");
+    let run = script(vec![head()]);
+    let attached = git_lineage_along(&run, &files(), Hook, dir, &[]).unwrap();
+    assert_eq!(attached.depth(), 0);
+    assert_eq!(attached, Lineage::Layers(vec![Layer {
+        branch: Some("topic".into()), commit: Revision(B.into()), base: None, changes: vec![],
+    }]));
+    reads(&run, &[STATUS]);
     let invalid = Err(VcsError::Failed("not a branch name".into()));
     for (folder, name) in [("w", ""), ("w", "-x"), ("w", "a\0b"), ("missing", "-x"), ("file", "")] {
         let run = script(vec![]);

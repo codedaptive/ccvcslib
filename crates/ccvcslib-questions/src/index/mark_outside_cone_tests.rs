@@ -11,21 +11,28 @@ fn mark_outside_cone_selects_only_outside_entries() {
     let root = if cfg!(windows) { "C:/tmp" } else { "/tmp" };
     let entries = b"in\0file\0link\0dir\0missing\0plain/blocked\0";
     let all = b"file\0link\0dir\0missing\0plain/blocked\0";
-    for (absent, limit, inside, marked, write) in [
-        (false, Bounded, &b"in\0"[..], &all[..], BoundedWrite),
-        (true, Unlimited, b"in\0", b"missing\0plain/blocked\0", Unlimited),
-        (false, Bounded, entries, b"", BoundedWrite),
+    let denied = if cfg!(windows) { r"cannot read repo\blocked: permission denied" } else {
+        "cannot read repo/blocked: permission denied"
+    };
+    for (absent, limit, entries, inside, marked, write, paths, expected) in [
+        (false, Bounded, &entries[..], &b"in\0"[..], &all[..], BoundedWrite, vec![], Ok(())),
+        (true, Unlimited, entries, b"in\0", b"missing\0plain/blocked\0", Unlimited,
+            vec!["file", "link", "dir", "missing", "plain/blocked"], Ok(())),
+        (false, Bounded, entries, entries, b"", BoundedWrite, vec![], Ok(())),
+        (true, Bounded, b"missing\0blocked\0", b"", b"", BoundedWrite, vec!["missing", "blocked"],
+            Err(ccvcslib_data::VcsError::Failed(denied.into()))),
     ] {
         let files = ScriptedGitFiles::new(vec![
             (top.join("file"), File(vec![])), (top.join("link"), Link("absent".into())),
             (top.join("dir"), Folder(vec![])),
             (top.join("plain"), File(vec![])),
+            (top.join("blocked"), Unreachable(std::io::ErrorKind::PermissionDenied)),
         ], None).with_temp_dir(root.into());
         let ok = |out: &[u8]| GitScripted::Reply(Ok(GitReply::Ok(out.to_vec())));
         let mut script = vec![ok(entries), ok(inside)];
         let mut calls = vec![
             (vec!["ls-files", "-z"], None, limit),
-            (vec!["sparse-checkout", "check-rules", "-z"], Some(entries.as_slice()), limit),
+            (vec!["sparse-checkout", "check-rules", "-z"], Some(entries), limit),
         ];
         if !marked.is_empty() {
             script.push(ok(b""));
@@ -34,8 +41,7 @@ fn mark_outside_cone_selects_only_outside_entries() {
         let run = ScriptedGitRun::new(script);
         let env = [("GIT_INDEX_FILE", Some("idx"))];
         let answer = mark_outside_cone(&run, &files, GitEnvPolicy::Hook, top, &env, &["-c", "a.b=c"], limit, absent);
-        assert_eq!(answer, Ok(()));
-        let paths = if absent { vec!["file", "link", "dir", "missing", "plain/blocked"] } else { vec![] };
+        assert_eq!(answer, expected, "{entries:?}");
         assert_eq!(files.asked(), paths.iter().map(|p| GitFilesAsked::Kind(top.join(p), false)).collect::<Vec<_>>());
         assert_eq!(run.asked().len(), calls.len());
         for (ask, (args, input, bound)) in run.asked().iter().zip(calls) {

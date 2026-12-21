@@ -1,4 +1,3 @@
-use crate::git_request;
 use ccvcslib_data::GitEnvPolicy;
 use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::{GIT_ENV_STORED, GIT_READ_CONFIG, GIT_READ_ENV};
@@ -27,7 +26,7 @@ pub(crate) fn fixed_diff_request(
     env: &[(&str, Option<&str>)],
     input: Option<&[u8]>,
 ) -> GitRequest {
-    git_request(
+    GitRequest::new(
         dir,
         &[FIXED_CONFIG.as_slice(), GIT_READ_CONFIG.as_slice(), args].concat(),
         policy,

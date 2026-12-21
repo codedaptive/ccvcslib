@@ -52,6 +52,7 @@ non_folder_test!(working_copy_root_rejects_non_folders, working_copy_root);
 non_folder_test!(system_version_rejects_non_folders, system_version);
 non_folder_test!(stage_all_rejects_non_folders, stage_all);
 non_folder_test!(make_repository_rejects_non_folders, make_repository);
+non_folder_test!(revision_rejects_non_folders, revision);
 
 #[test]
 fn system_version_outside_a_repository() {

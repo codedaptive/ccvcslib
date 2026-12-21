@@ -1,10 +1,9 @@
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::check_usable_path;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
-use crate::git_request;
 use ccvcslib_run_api::reply_bytes;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use std::path::Path;
@@ -19,6 +18,6 @@ pub fn git_tracks_path(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path, path
     check_usable_path(path, path)?;
     let args = [GIT_READ_CONFIG.as_slice(), &["ls-files", "-z", "--cached", "--", path]].concat();
     let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))], &GIT_READ_ENV].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     Ok(!reply_bytes(reply)?.is_empty())
 }

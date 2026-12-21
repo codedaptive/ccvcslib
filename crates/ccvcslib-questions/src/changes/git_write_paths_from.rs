@@ -1,7 +1,7 @@
 use ccvcslib_run_api::GitRun;
 use crate::git_check_tree;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::parse_tree_entry;
 use crate::prefetch_missing_blobs;
@@ -30,7 +30,7 @@ pub fn git_write_paths_from(
     let source = format!("--source={}", tree.0);
     let command = ["restore", "--overlay", &source, "--staged", "--worktree", "--"];
     let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
-    reply_bytes(run.locks_left_after(&locks, || run.reply(&crate::git_request(dir, &args, policy, &env, None, GitLimit::Unlimited))).0?)
+    reply_bytes(run.locks_left_after(&locks, || run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Unlimited))).0?)
         .map(|_| ())
 }
 
@@ -44,7 +44,7 @@ fn refuse_missing(
 ) -> Result<(), VcsError> {
     let command = [GIT_READ_CONFIG.as_slice(), &["ls-tree", "-z", &tree.0, "--"]].concat();
     let args = command.into_iter().chain(paths.iter().map(String::as_str)).collect::<Vec<_>>();
-    let stdout = reply_bytes(run.reply(&crate::git_request(dir, &args, policy, env, None, GitLimit::Unlimited))?)?;
+    let stdout = reply_bytes(run.reply(&GitRequest::new(dir, &args, policy, env, None, GitLimit::Unlimited))?)?;
     for path in paths {
         if parse_tree_entry(&stdout, path)?.is_none() {
             return Err(VcsError::Failed(format!("not in tree: {path}").into()));

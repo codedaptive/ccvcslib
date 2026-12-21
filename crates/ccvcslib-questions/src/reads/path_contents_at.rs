@@ -1,7 +1,6 @@
 use super::unhashed_content::unhashed_content;
-use crate::git_request;
 use ccvcslib_data::{GitEnvPolicy, PathContent, VcsError};
-use ccvcslib_run_api::{reply_text, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_text, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::{hash_ids_reply, path_from_bytes, stdin_path_line, GIT_ENV_STORED, GIT_READ_CONFIG, GIT_READ_ENV};
 use std::path::Path;
 
@@ -24,7 +23,7 @@ pub(crate) fn path_contents_at(
             .filter(|(_, answer)| answer.is_none())
             .flat_map(|(path, _)| stdin_path_line(path))
             .collect();
-        let reply = run.reply(&git_request(
+        let reply = run.reply(&GitRequest::new(
             top,
             &[GIT_READ_CONFIG.as_slice(), &["hash-object", "--stdin-paths"]].concat(),
             policy,

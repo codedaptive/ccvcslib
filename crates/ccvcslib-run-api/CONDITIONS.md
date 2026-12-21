@@ -1,3 +1,6 @@
+## GitRequest::new
+- Carries the folder, args, policy, env pairs, stdin and limit as given, with no control. `git_request/new_tests.rs::new_carries_each_field_and_no_control`
+
 ## GitRun::reply
 - deadline: Records the version Reply request with control present and returns scripted DeadlinePassed with no locks. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
 - cancel: Records the version Reply request with control present and returns scripted Cancelled with no locks. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
@@ -190,17 +193,31 @@
 ## ScriptedGitFiles::write
 - Lists a new file once in its parent directory. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
 - Returns the refused path's error kind. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
+- Returns an unreachable path's error kind. `scripted_git_files_tests.rs::unreachable_rejects_changes`
 
 ## ScriptedGitFiles::remove_file
 - Returns the refused path's error kind. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
+- Returns an unreachable path's error kind. `scripted_git_files_tests.rs::unreachable_rejects_changes`
 
 ## ScriptedGitFiles::rename
+- Returns the scripted error kind for an unreachable source or destination. `scripted_git_files_tests.rs::unreachable_rejects_changes`
 - Moves a folder's descendants to the new path. `scripted_git_files_tests.rs::scripted_tree_updates_and_records_operations`
 
 ## ScriptedGitFiles::fresh_name
 - Consecutive fresh names advance even when neither file has been created. `scripted_git_files_tests.rs::fresh_name_advances_without_creating_files`
 
+## ScriptedGitFiles::read_bytes
+- Other is not a file; an unreachable path returns its scripted error kind. `scripted_git_files_tests.rs::reads_and_presence_distinguish_other_from_unreachable`
+
+## ScriptedGitFiles::read_dir
+- Other is not a folder; an unreachable path returns its scripted error kind. `scripted_git_files_tests.rs::reads_and_presence_distinguish_other_from_unreachable`
+
+## ScriptedGitFiles::exists
+- Other exists; an unreachable path does not report presence. `scripted_git_files_tests.rs::reads_and_presence_distinguish_other_from_unreachable`
+
 ## ScriptedGitFiles::kind
+- Other has kind Other both directly and through a followed link. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
+- An unreachable path returns its scripted error kind with or without following links. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
 - A refused file still has file kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
 - A link to a refused file resolves to file kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`
 - An unfollowed broken link has link kind. `scripted_git_files_tests.rs::kind_distinguishes_links_targets_and_refused_files`

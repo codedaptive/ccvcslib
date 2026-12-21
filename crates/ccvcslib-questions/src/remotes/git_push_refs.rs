@@ -1,6 +1,6 @@
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitRun;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_run_api::GitReply;
 use ccvcslib_text::label_env;
 use ccvcslib_text::push_tracking_refs;
@@ -28,7 +28,7 @@ pub fn git_push_refs(
     let args = push_refs_args(remote, pushes, atomic)?;
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let locks = tracking_lock_paths(run, policy, dir, remote, pushes)?;
-    let req = crate::git_request(
+    let req = GitRequest::new(
         dir, &args, policy, &[GIT_ENV_STORED.as_slice(), label.as_slice()].concat(), None, GitLimit::Unlimited,
     );
     let (output, _) = run.locks_left_after(&locks, || run.output(&req));
@@ -49,7 +49,7 @@ fn tracking_lock_paths(
         return Ok(Vec::new());
     }
     let args = ["config", "-z", "--get-regexp", r"^remote\..*\.(url|fetch)$"];
-    let config = match run.reply(&crate::git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))? {
+    let config = match run.reply(&GitRequest::new(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Bounded))? {
         GitReply::Ok(bytes) => bytes,
         GitReply::Exit { status: Some(1), .. } => Vec::new(),
         other => return Err(reply_error(other)),

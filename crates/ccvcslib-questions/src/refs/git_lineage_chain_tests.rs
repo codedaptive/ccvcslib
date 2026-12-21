@@ -4,6 +4,10 @@ use super::git_lineage_tests::*;
 
 #[test]
 fn reads_candidates() {
+    let run = script(vec![exit(128, "fatal: 'refs/heads/missing' - not a valid ref\n")]);
+    assert_eq!(git_lineage_chain(&run, Hook, Path::new("w"),
+        b"branch.topic.remote\n.\0branch.topic.merge\nrefs/heads/missing\0", Some("topic")), Ok(vec![]));
+    reads(&run, &[&["show-ref", "--verify", "--end-of-options", "refs/heads/missing"]]);
     let config = b"branch.topic.ccvcslibparent\ngone\0branch.topic.remote\n.\0branch.topic.merge\nrefs/heads/zone\0\
         ccvcslib.trunk\nmain\0branch.main.ccvcslibparent\ntopic\0";
     let run = script(vec![exit(128, "fatal: 'refs/heads/gone' - not a valid ref\n"),

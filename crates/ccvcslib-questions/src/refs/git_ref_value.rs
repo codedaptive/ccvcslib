@@ -1,7 +1,6 @@
-use crate::git_request;
 use ccvcslib_run_api::GitRun;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use crate::ref_value_reply;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
@@ -25,5 +24,5 @@ pub fn git_ref_value(
     }
     let args = [GIT_READ_CONFIG.as_slice(), &["show-ref", "--verify", "--end-of-options", name]].concat();
     let env = [GIT_ENV_STORED.as_slice(), env].concat();
-    ref_value_reply(run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?, name)
+    ref_value_reply(run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?, name)
 }

@@ -1,4 +1,4 @@
-use ccvcslib_run_api::{reply_bytes, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_bytes, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_text::GIT_NO_HOOKS;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
@@ -17,6 +17,6 @@ pub fn git_make_repository(
         Vec::new()
     };
     let args = ["-c", GIT_NO_HOOKS, "init", "-q"];
-    let request = crate::git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
+    let request = GitRequest::new(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited);
     reply_bytes(run.locks_left_after(&locks, || run.reply(&request)).0?).map(drop)
 }

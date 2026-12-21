@@ -1,6 +1,6 @@
 use crate::git_is_sparse;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{reply_bytes, reply_utf8_line, GitFiles, GitLimit, GitRun};
+use ccvcslib_run_api::{reply_bytes, reply_utf8_line, GitFiles, GitLimit, GitRequest, GitRun};
 use ccvcslib_text::{GIT_ENV_STORED, GIT_READ_CONFIG};
 use std::path::Path;
 
@@ -11,7 +11,7 @@ pub fn git_sparse_off(
     dir: &Path,
 ) -> Result<(), VcsError> {
     let locks = run.lock_paths(&crate::git_lock_request(policy, dir, true, &[], false, true, true))?;
-    let reply = |args: &[&str], limit| run.reply(&crate::git_request(dir, args, policy, &GIT_ENV_STORED, None, limit));
+    let reply = |args: &[&str], limit| run.reply(&GitRequest::new(dir, args, policy, &GIT_ENV_STORED, None, limit));
     let index_read = [GIT_READ_CONFIG.as_slice(), &["rev-parse", "--git-path", "index"]].concat();
     let index = dir.join(reply_utf8_line(reply(&index_read, GitLimit::Bounded)?)?);
     if !files.exists(&index) {

@@ -1,10 +1,9 @@
 use ccvcslib_run_api::GitRun;
-use crate::git_request;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::commit_object;
 use ccvcslib_text::exit_signal;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_run_api::GitReply;
@@ -42,7 +41,7 @@ pub fn git_commit_signature(
     let env = [GIT_ENV_STORED.as_slice(), &GIT_READ_ENV].concat();
     let input = format!("{}\n", commit.0);
     let batch_args = [GIT_READ_CONFIG.as_slice(), &["cat-file", "--batch"]].concat();
-    let reply = run.reply(&git_request(dir, &batch_args, policy, &env, Some(input.as_bytes()), GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &batch_args, policy, &env, Some(input.as_bytes()), GitLimit::Bounded))?;
     let batch = reply_bytes(reply)?;
     let object = commit_object(&batch, commit)?;
     let log = [
@@ -56,7 +55,7 @@ pub fn git_commit_signature(
         "--",
     ];
     let args = [GIT_READ_CONFIG.as_slice(), &log].concat();
-    let output = run.output(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
+    let output = run.output(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     if !output.status.success() {
         let (status, signal) = (output.status.code(), exit_signal(&output.status));

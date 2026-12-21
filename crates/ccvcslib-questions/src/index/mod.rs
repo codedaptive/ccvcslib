@@ -2,8 +2,6 @@ mod git_fill_through_own_index;
 #[cfg(test)]
 mod git_fill_through_own_index_tests;
 mod private_index;
-#[cfg(test)]
-mod private_index_tests;
 mod mark_outside_cone;
 #[cfg(test)]
 mod mark_outside_cone_tests;

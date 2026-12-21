@@ -1,7 +1,7 @@
 use ccvcslib_data::{GitEnvPolicy, Revision, RevisionEntryKind, TreeEntry, TreeWithPathsOutcome, TreeWithPathsRefusal, VcsError};
-use ccvcslib_run_api::{GitFiles, GitLimit, GitRun, reply_bytes};
+use ccvcslib_run_api::{GitFiles, GitLimit, GitRequest, GitRun, reply_bytes};
 use ccvcslib_text::{GIT_ENV_STORED, GIT_READ_CONFIG, check_full_revision_id, index_info_stdin, parse_tree_entry, refuse_tree_paths};
-use crate::{TempIndex, git_request, reply_tree_id};
+use crate::{TempIndex, reply_tree_id};
 use std::path::Path;
 
 pub fn git_tree_with_paths(
@@ -33,7 +33,7 @@ pub fn git_tree_with_paths(
     let index = TempIndex::make(files)?;
     let env = [GIT_ENV_STORED.as_slice(), &index.env()].concat();
     let invoke = |args: &[&str], input: Option<&[u8]>| {
-        run.reply(&git_request(dir, args, policy, &env, input, GitLimit::BoundedWrite))
+        run.reply(&GitRequest::new(dir, args, policy, &env, input, GitLimit::BoundedWrite))
     };
     reply_bytes(invoke(&["read-tree", "--end-of-options", &base.0], None)?)?;
     reply_bytes(invoke(&["update-index", "-z", "--index-info"], Some(index_info_stdin(&lines, base.0.len()).as_slice()))?)?;
@@ -50,7 +50,7 @@ fn entries_at(
     let command = [&["ls-tree", "-z", "--full-tree", "--end-of-options", &tree.0, "--"], paths].concat();
     let args = [GIT_READ_CONFIG.as_slice(), &command].concat();
     let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))]].concat();
-    let stdout = reply_bytes(run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?)?;
+    let stdout = reply_bytes(run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?)?;
     paths.iter().map(|path| parse_tree_entry(&stdout, path)).collect()
 }
 

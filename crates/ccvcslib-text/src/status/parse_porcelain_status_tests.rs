@@ -11,6 +11,8 @@ fn unit_a_ordinary_and_untracked_paths_are_relative_to_prefix() {
 fn unit_a_rename_includes_from_before_to() {
     let status = "2 R. N... 100644 100644 100644 abc def R100 sub/new name\0sub/old name\0";
     assert_eq!(parse_porcelain_status(status, "sub/"), vec!["old name", "new name"]);
+    let across = "2 R. N... 100644 100644 100644 abc def R100 sub/moved.txt\0top.txt\0";
+    assert_eq!(parse_porcelain_status(across, "sub/"), vec!["moved.txt"]);
 }
 
 #[test]

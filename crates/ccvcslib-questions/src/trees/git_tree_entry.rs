@@ -1,8 +1,7 @@
 use ccvcslib_run_api::GitRun;
-use crate::git_request;
 use ccvcslib_text::check_full_revision_id;
 use ccvcslib_text::GIT_ENV_STORED;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::GIT_READ_ENV;
 use ccvcslib_text::parse_tree_entry;
@@ -46,7 +45,7 @@ pub fn git_tree_entry(
     ];
     let args: Vec<&OsStr> = GIT_READ_CONFIG.iter().map(OsStr::new).chain(command).collect();
     let env = [GIT_ENV_STORED.as_slice(), &[("GIT_LITERAL_PATHSPECS", Some("1"))], &GIT_READ_ENV].concat();
-    let reply = run.reply(&git_request(dir, &args, policy, &env, None, GitLimit::Bounded))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &env, None, GitLimit::Bounded))?;
     parse_tree_entry(&reply_bytes(reply)?, bytes)
 }
 

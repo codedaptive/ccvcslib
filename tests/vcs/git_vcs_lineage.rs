@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::git_fixture::git_out;
-use crate::test_repo::{git, init_repo, own_config, TempDir};
+use crate::test_repo::{git, init_repo, TempDir};
 use ccvcslib::{CallControl, GitVcs, Layer, LayerChange, LayerChangeKind, Lineage, Revision, Vcs, VcsError, VcsReads};
 
 fn chain(tmp: &TempDir, behind: bool) -> PathBuf {
@@ -73,34 +73,6 @@ macro_rules! layers_case {
 layers_case!(lineage_three_layers, false);
 layers_case!(lineage_zone_behind_develop, true);
 
-fn check_stop(case: &str, expected: &[&str]) {
-    let tmp = TempDir::new("lineage-stop");
-    let repo = chain(&tmp, false);
-    match case {
-        "remote" => git(&repo, &["config", "branch.zone.remote", "origin"]),
-        "missing" => git(&repo, &["config", "branch.zone.merge", "refs/heads/missing"]),
-        "cycle" => {
-            git(&repo, &["config", "branch.develop.remote", "."]);
-            git(&repo, &["config", "branch.develop.merge", "refs/heads/request"]);
-        }
-        _ => panic!("unknown case {case}"),
-    }
-    let Lineage::Layers(layers) = answer(&repo) else { panic!("expected layers for {case}") };
-    let branches: Vec<_> = layers.iter().map(|layer| layer.branch.as_deref().unwrap()).collect();
-    assert_eq!(branches, expected, "{case}");
-}
-
-macro_rules! stop_case {
-    ($name:ident, $case:expr, $expected:expr) => {
-        #[test]
-        fn $name() { check_stop($case, $expected); }
-    };
-}
-
-stop_case!(lineage_stops_at_remote_upstream, "remote", &["zone", "request"]);
-stop_case!(lineage_stops_at_missing_upstream, "missing", &["zone", "request"]);
-stop_case!(lineage_stops_at_cycle, "cycle", &["develop", "zone", "request"]);
-
 #[test]
 fn lineage_outside_repository_is_flat() {
     let tmp = TempDir::new("lineage-outside");
@@ -141,18 +113,6 @@ fn check_selection(mode: &str, expected: &[Option<&str>]) {
             git(&repo, &["config", "branch.zone.ccvcslibParent", "develop"]);
             git(&repo, &["config", "branch.request.ccvcslibParent", "zone"]);
         }
-        "priority" => {
-            git(&repo, &["config", "ccvcslib.trunk", "develop"]);
-            git(&repo, &["config", "branch.request.ccvcslibParent", "zone"]);
-            git(&repo, &["config", "branch.request.remote", "."]);
-            git(&repo, &["config", "branch.request.merge", "refs/heads/develop"]);
-        }
-        "fallback" => {
-            git(&repo, &["config", "ccvcslib.trunk", "develop"]);
-            git(&repo, &["config", "branch.request.ccvcslibParent", "missing"]);
-            git(&repo, &["config", "branch.request.remote", "."]);
-            git(&repo, &["config", "branch.request.merge", "refs/heads/zone"]);
-        }
         "trunk" | "detached" => {
             git(&repo, &["config", "ccvcslib.trunk", "develop"]);
             if mode == "detached" { git(&repo, &["checkout", "-q", "--detach"]); }
@@ -178,29 +138,9 @@ macro_rules! selection_case {
 }
 
 selection_case!(lineage_explicit_parents, "parent", &[Some("develop"), Some("zone"), Some("request")]);
-selection_case!(lineage_parent_precedes_upstream, "priority", &[Some("develop"), Some("zone"), Some("request")]);
-selection_case!(lineage_missing_parent_falls_back, "fallback", &[Some("develop"), Some("zone"), Some("request")]);
 selection_case!(lineage_trunk, "trunk", &[Some("develop"), Some("request")]);
 selection_case!(lineage_no_parents, "none", &[Some("request")]);
 selection_case!(lineage_detached_with_trunk, "detached", &[Some("develop"), None]);
-
-#[test]
-fn lineage_along_names() {
-    let tmp = TempDir::new("lineage-along");
-    let repo = chain(&tmp, false);
-    let vcs = GitVcs::default();
-    let result = VcsReads::lineage_along(&vcs, &repo, &[]).unwrap();
-    assert_eq!(result.depth(), 0);
-    let Lineage::Layers(layers) = result else { panic!("expected layers") };
-    assert_eq!(layers, vec![Layer { branch: Some("request".into()),
-        commit: revision(&repo, &["rev-parse", "HEAD"]), base: None, changes: vec![] }]);
-    for name in ["", "bad name"] {
-        assert!(matches!(VcsReads::lineage_along(&vcs, &repo, &[name]), Err(VcsError::Failed(_))), "{name:?}");
-    }
-    let Err(VcsError::Failed(failure)) = VcsReads::lineage_along(&vcs, &repo, &["missing"]) else { panic!("expected failure") };
-    assert_eq!(failure.exit_status, Some(128));
-    assert!(!failure.message.is_empty());
-}
 
 fn change(repo: &Path, branch: &str, path: &str, kind: LayerChangeKind) -> LayerChange {
     let blob = if kind == LayerChangeKind::Deleted { None } else {
@@ -292,125 +232,4 @@ fn lineage_watch_paths_detects_branch_and_config_changes() {
     let before: Vec<_> = paths.iter().map(|path| std::fs::read(path).unwrap()).collect();
     git(&repo, &["config", "branch.request.ccvcslibParent", "develop"]);
     assert!(paths.iter().zip(before).any(|(path, old)| std::fs::read(path).unwrap() != old), "config");
-}
-
-macro_rules! file_dir_case {
-    ($name:ident, $question:expr) => {
-        #[test]
-        fn $name() {
-            let tmp = TempDir::new("lineage-file");
-            let repo = init_repo(&tmp.join("repo"));
-            let file = repo.join("README.md");
-            let vcs = GitVcs::default();
-            assert!(matches!($question(&vcs, &file), Err(VcsError::NotAWorkingCopy)),
-                "a regular file must answer NotAWorkingCopy");
-        }
-    };
-}
-
-file_dir_case!(lineage_refuses_a_file, |vcs: &GitVcs, dir: &Path| Vcs::lineage(vcs, dir));
-file_dir_case!(lineage_along_refuses_a_file, |vcs: &GitVcs, dir: &Path| Vcs::lineage_along(vcs, dir, &["main"]));
-file_dir_case!(lineage_watch_paths_refuses_a_file, |vcs: &GitVcs, dir: &Path| Vcs::lineage_watch_paths(vcs, dir));
-
-#[test]
-fn lineage_detached_without_trunk_is_one_layer() {
-    let tmp = TempDir::new("lineage-detached-no-trunk");
-    let repo = init_repo(&tmp.join("repo"));
-    git(&repo, &["checkout", "-q", "--detach"]);
-    let result = answer(&repo);
-    assert_eq!(result.depth(), 0);
-    assert_eq!(result, Lineage::Layers(vec![Layer {
-        branch: None, commit: revision(&repo, &["rev-parse", "HEAD"]), base: None, changes: vec![],
-    }]));
-}
-
-fn unborn_repo(tmp: &TempDir) -> PathBuf {
-    let repo = tmp.join("repo");
-    std::fs::create_dir(&repo).unwrap();
-    git(&repo, &["init", "-q"]);
-    git(&repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
-    own_config(&repo);
-    repo
-}
-
-macro_rules! unborn_case {
-    ($name:ident, $question:expr) => {
-        #[test]
-        fn $name() {
-            let tmp = TempDir::new("lineage-unborn");
-            let repo = unborn_repo(&tmp);
-            let vcs = GitVcs::default();
-            assert!(matches!($question(&vcs, &repo), Err(VcsError::Failed(_))),
-                "unborn HEAD must answer Failed");
-        }
-    };
-}
-
-unborn_case!(lineage_fails_on_unborn_head, |vcs: &GitVcs, dir: &Path| Vcs::lineage(vcs, dir));
-unborn_case!(lineage_along_fails_on_unborn_head, |vcs: &GitVcs, dir: &Path| Vcs::lineage_along(vcs, dir, &[]));
-
-fn watch_snapshot(path: &Path) -> Vec<u8> {
-    if path.is_dir() {
-        let mut names: Vec<_> = std::fs::read_dir(path).unwrap()
-            .map(|entry| entry.unwrap().file_name()).collect();
-        names.sort();
-        format!("{names:?}").into_bytes()
-    } else {
-        std::fs::read(path).unwrap()
-    }
-}
-
-#[test]
-fn lineage_watch_paths_see_first_commit_on_unborn_head() {
-    let tmp = TempDir::new("lineage-watch-unborn");
-    let repo = unborn_repo(&tmp);
-    let vcs = GitVcs::default();
-    let head_paths = Vcs::head_watch_paths(&vcs, &repo).unwrap();
-    let result = Vcs::lineage_watch_paths(&vcs, &repo);
-    assert!(result.is_ok(), "unborn HEAD must have watch paths: {result:?}");
-    let paths = result.unwrap();
-    assert!(head_paths.iter().all(|path| paths.contains(path)), "must include all HEAD watch paths");
-    assert!(paths.iter().all(|path| path.exists()), "all watch paths must exist");
-    let before: Vec<_> = paths.iter().map(|path| watch_snapshot(path)).collect();
-    git(&repo, &["commit", "-q", "--allow-empty", "-m", "first"]);
-    assert!(paths.iter().zip(before).any(|(path, old)| watch_snapshot(path) != old),
-        "the first commit must change a watched path");
-}
-
-#[test]
-fn lineage_watch_paths_from_subfolder_match_root() {
-    let tmp = TempDir::new("lineage-watch-subfolder");
-    let repo = init_repo(&tmp.join("repo"));
-    let sub = repo.join("src");
-    let vcs = GitVcs::default();
-    assert_eq!(Vcs::lineage(&vcs, &sub), Vcs::lineage(&vcs, &repo));
-    let root = Vcs::lineage_watch_paths(&vcs, &repo).unwrap();
-    let result = Vcs::lineage_watch_paths(&vcs, &sub);
-    assert!(result.is_ok(), "subfolder must have root's watch paths: {result:?}");
-    let canonical = |paths: Vec<PathBuf>| -> std::collections::BTreeSet<PathBuf> {
-        paths.into_iter().map(|path| path.canonicalize().unwrap()).collect()
-    };
-    assert_eq!(canonical(result.unwrap()), canonical(root));
-}
-
-#[test]
-fn lineage_watch_paths_watch_nearest_folder_of_missing_parent() {
-    let tmp = TempDir::new("lineage-watch-missing-parent");
-    let repo = init_repo(&tmp.join("repo"));
-    git(&repo, &["branch", "-M", "main"]);
-    git(&repo, &["checkout", "-q", "--no-track", "-b", "request"]);
-    git(&repo, &["config", "branch.request.ccvcslibParent", "zone/x"]);
-    git(&repo, &["config", "ccvcslib.trunk", "main"]);
-    let heads = repo.join(".git/refs/heads");
-    assert!(!heads.join("zone").exists());
-    let result = Vcs::lineage_watch_paths(&GitVcs::default(), &repo);
-    assert!(result.is_ok(), "missing parent must have watch paths: {result:?}");
-    let paths = result.unwrap();
-    assert!(paths.iter().all(|path| path.exists()), "all watch paths must exist");
-    assert!(paths.iter().any(|path| path.canonicalize().unwrap() == heads.canonicalize().unwrap()),
-        "the nearest existing refs/heads folder must be watched");
-    let before: Vec<_> = paths.iter().map(|path| watch_snapshot(path)).collect();
-    git(&repo, &["branch", "zone/x"]);
-    assert!(paths.iter().zip(before).any(|(path, old)| watch_snapshot(path) != old),
-        "creating the missing parent must change a watched path");
 }

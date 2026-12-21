@@ -1,6 +1,6 @@
 use ccvcslib_text::GIT_ENV_STORED;
 use ccvcslib_run_api::GitRun;
-use ccvcslib_run_api::GitLimit;
+use ccvcslib_run_api::{GitLimit, GitRequest};
 use ccvcslib_text::GIT_READ_CONFIG;
 use ccvcslib_text::is_option_like;
 use ccvcslib_text::is_usable_remote;
@@ -24,7 +24,7 @@ pub fn git_remote_refs(
     }
     let mut args = [GIT_READ_CONFIG.as_slice(), &["ls-remote", "--end-of-options", remote]].concat();
     args.extend(patterns.iter().map(String::as_str));
-    let reply = run.reply(&crate::git_request(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited))?;
+    let reply = run.reply(&GitRequest::new(dir, &args, policy, &GIT_ENV_STORED, None, GitLimit::Unlimited))?;
     let refs = parse_ref_values(&reply_bytes(reply)?, '\t')?;
     Ok(refs.into_iter().filter(|value| !value.name.ends_with("^{}")).collect())
 }

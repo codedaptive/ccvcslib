@@ -53,6 +53,35 @@ fn a_failing_call_is_its_exit() {
     assert!(matches!(reply, GitReply::Exit { status: Some(128), .. }), "{reply:?}");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_git_flooding_stderr_is_drained_and_answers() {
+    let tmp = TempDir::new("grun-noisy");
+    let repo = init_repo(&tmp.join("repo"));
+    let bare = tmp.join("remote.git");
+    let flood = "sh -c 'yes flooded-stderr-line | head -c 1000000 >&2; exit 3'";
+    for args in [
+        ["init", "-q", "--bare", bare.to_str().unwrap()],
+        ["remote", "add", "origin", bare.to_str().unwrap()],
+        ["config", "--local", "remote.origin.uploadpack", flood],
+    ] {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(&repo)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_COMMON_DIR")
+            .stdin(Stdio::null())
+            .status()
+            .expect("git runs");
+        assert!(status.success(), "git {args:?} failed");
+    }
+    let reply = git_run(&repo, &["ls-remote", "--tags", "origin"], GitEnvPolicy::Lifecycle);
+    let GitReply::Exit { stderr, .. } = reply else { panic!("not git's exit: {reply:?}") };
+    assert_eq!(stderr.lines().take_while(|line| *line == "flooded-stderr-line").count(), 50_000);
+}
+
 #[test]
 fn git_run_output_keeps_stdout_on_a_failed_exit() {
     let tmp = TempDir::new("grun-output-fail");

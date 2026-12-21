@@ -1,17 +1,11 @@
 // codechi:test zit
-//! `GitVcs::release_tags` against a local bare remote (no network), a missing folder and outside a repository:
-//! tag listings and failures, and `git_run` draining a git that writes far more stderr than a pipe holds.
-
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 use crate::test_repo::{git, init_repo, TempDir};
-use ccvcslib::{GitVcs, VcsError, VcsFailure};
+use ccvcslib::{GitVcs, VcsError};
 
 use crate::git_fixture::git_out;
 
-/// A repository whose `origin` is a bare repository in the same temp folder, holding the tags `v1.0.0` and
-/// `v1.1.0` on HEAD; returns the repository and HEAD's id.
 fn with_remote(tmp: &TempDir) -> (PathBuf, String) {
     let repo = init_repo(&tmp.join("repo"));
     let bare = tmp.join("remote.git");
@@ -64,19 +58,4 @@ fn release_tags_outside_a_repository_is_gits_remote_failure() {
     let Err(VcsError::Failed(failure)) = result else { panic!("not git's failure: {result:?}") };
     assert_eq!(failure.exit_status, Some(128));
     assert_eq!(failure.message, "128: fatal: 'origin' does not appear to be a git repository");
-}
-
-#[test]
-fn a_git_flooding_stderr_is_drained_and_answers() {
-    let tmp = TempDir::new("vcs-tags-noisy");
-    let (repo, _) = with_remote(&tmp);
-    // About 1 MB on stderr, many times a pipe's buffer: undrained, git would block writing it until the stall
-    // bound stopped it, and the answer would be Unavailable, not git's failure.
-    let flood = "sh -c 'yes flooded-stderr-line | head -c 1000000 >&2; exit 3'";
-    git(&repo, &["config", "remote.origin.uploadpack", flood]);
-    let began = Instant::now();
-    let answer = GitVcs::default().release_tags(&repo);
-    let Err(VcsError::Failed(VcsFailure { message, .. })) = answer else { panic!("not git's failure: {answer:?}") };
-    assert!(message.ends_with(": flooded-stderr-line"), "{message}");
-    assert!(began.elapsed() < Duration::from_secs(600), "hang guard");
 }

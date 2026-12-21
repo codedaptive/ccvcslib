@@ -12,6 +12,7 @@ fn classifies_entry() {
     for (label, entry, target, read, answer) in [
         ("missing", None, None, false, OwnRepository::None),
         ("dangling", link(), None, false, OwnRepository::None),
+        ("linked other", link(), Some(Other), false, OwnRepository::None),
         ("folder", Some(Folder(vec![])), None, false, Embedded),
         ("linked folder", link(), Some(Folder(vec![])), false, Embedded),
         ("linked file", link(), pointer(b"gitdir: .git/worktrees/w"), true, OtherWorkingCopy),

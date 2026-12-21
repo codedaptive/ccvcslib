@@ -27,3 +27,33 @@ fn git_replay_onto_requests_and_answers() {
     }
     assert!(run.asked().is_empty());
 }
+
+#[test]
+fn git_replay_onto_asks_no_lock_paths() {
+    use super::git_replay_usage_tests::PROBES;
+    use ccvcslib_data::{Expected, RefMove, ReplayOutcome};
+    use ccvcslib_run_api::{GitAsked, GitScripted, scripted_output};
+
+    let _guard = PROBES.lock().unwrap();
+    let update = format!("update refs/heads/topic {} {}\n", "4".repeat(40), "5".repeat(40));
+    let run = ScriptedGitRun::new(vec![
+        GitScripted::Program(Ok("replay-onto-no-locks".into())),
+        GitScripted::Output(Ok(scripted_output(129, b"", b"git replay --ref-action"))),
+        GitScripted::Output(Ok(scripted_output(0, update.as_bytes(), b""))),
+    ]);
+    assert_eq!(
+        git_replay_onto(
+            &run, GitEnvPolicy::Lifecycle, Path::new("repo"), &Revision("1".repeat(40)),
+            "refs/heads/topic", &Revision("2".repeat(40)), &Revision("3".repeat(40)),
+        ),
+        Ok(ReplayOutcome::Moves(vec![RefMove {
+            name: "refs/heads/topic".into(),
+            expected: Expected::At(Revision("5".repeat(40))),
+            new: Some(Revision("4".repeat(40))),
+        }]))
+    );
+    let [GitAsked::Program, GitAsked::Output(probe), GitAsked::Output(_)] = &run.asked()[..] else {
+        panic!("expected only program lookup, usage probe and replay")
+    };
+    assert!(probe.args.ends_with(&["replay".into(), "-h".into()]));
+}
