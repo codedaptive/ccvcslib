@@ -1821,11 +1821,16 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    each answers the same values and errors the inline call answers now, so no question's outcome changes:
    - reads: `read_bytes`, `read_dir`, `kind(path, follow)` (`follow` false for a check that does not follow a
      link), `exists` (follows links);
-   - writes: `write`, `copy`, `rename`, `create_new`, `remove_file`, `create_dir`, `remove_dir_all`, `temp_dir`;
+   - writes: `write`, `copy`, `rename`, `create_new`, `remove_file`, `create_dir`, `remove_dir_all`, `temp_dir`,
+     `fresh_name(dir, stem)` (a path in `dir` whose name starts with `<stem>-` and at which nothing exists when
+     asked, no link included; each call answers a different path; it creates nothing and never fails);
    - the process: `home` (`HOME`, then `USERPROFILE`), `absolute(path)` (against the process's folder).
-   - **The stand-in** answers scripted contents, entries, results and errors per path and records each call.
+   - **The stand-in** answers scripted contents, entries, results and errors per path and records each call. A
+     path below a scripted file answers `NotADirectory`, as the real folder does on macOS and Linux; a path not
+     scripted answers `NotFound`.
    - **The contract suite** runs against `ccvcslib-git-run` (a real temporary folder, zit) and against the stand-in
-     (zut): one row per method, each with its success and its refusal.
+     (zut): one row per method, each with its success and its refusal (`fresh_name`, which has none, with two
+     calls answering two different unused paths).
    - Questions' composite runs and helpers (the temporary index and its run folder, the fill through an own index,
      the commit message file, and the like) live in `ccvcslib-questions` over `GitRun` and `GitFiles`.
    - Until a question moves onto `GitFiles` in its wave, its inline reads stay and its edge is on rule 1's allowlist.
