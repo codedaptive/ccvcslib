@@ -7,9 +7,10 @@ pub fn parse_layer_changes(stdout: &[u8]) -> Result<Vec<LayerChange>, VcsError> 
     let mut fields = stdout.split_inclusive(|byte| *byte == 0);
     let mut changes = Vec::new();
     while let Some(field) = fields.next() {
-        let header = field.strip_suffix(b"\0").ok_or_else(|| bad_record(field))?;
-        let bad = || bad_record(header);
-        let path = fields.next().and_then(|p| p.strip_suffix(b"\0")).filter(|p| !p.is_empty()).ok_or_else(bad)?;
+        let header = field.strip_suffix(b"\0").ok_or_else(|| bad_record(field, b""))?;
+        let raw: &[u8] = fields.next().unwrap_or_default();
+        let bad = || bad_record(header, raw.strip_suffix(b"\0").unwrap_or(raw));
+        let path = raw.strip_suffix(b"\0").filter(|p| !p.is_empty()).ok_or_else(bad)?;
         let header = std::str::from_utf8(header).map_err(|_| bad())?;
         let path = std::str::from_utf8(path).map_err(|_| bad())?;
         let (kind, blob) = parse_header(header).ok_or_else(bad)?;
@@ -36,6 +37,7 @@ fn parse_header(header: &str) -> Option<(LayerChangeKind, Option<Revision>)> {
     Some((kind, Some(Revision(dst.to_owned()))))
 }
 
-fn bad_record(header: &[u8]) -> VcsError {
-    VcsError::Failed(format!("diff-tree record {:?}", String::from_utf8_lossy(header)).into())
+fn bad_record(header: &[u8], path: &[u8]) -> VcsError {
+    let record = [header, b"\0", path].concat();
+    VcsError::Failed(format!("diff-tree record {:?}", String::from_utf8_lossy(&record)).into())
 }

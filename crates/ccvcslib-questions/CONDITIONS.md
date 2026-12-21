@@ -420,7 +420,8 @@
 - Invalid input: Refuses NUL messages, unusable keys and line breaks or NUL in values without asking git. `commits/git_message_with_trailers_tests.rs::git_message_with_trailers_refuses_before_any_run`
 - Formatting: Sends ordered trailer arguments and unchanged stdin without config, including the empty trailer list, and retains the final newline. `commits/git_message_with_trailers_tests.rs::git_message_with_trailers_requests_and_answers`
 - Failure: Distinguishes a git exit from a run-folder failure without an exit status. `commits/git_message_with_trailers_tests.rs::git_message_with_trailers_requests_and_answers`
-- Class 1 (section 5, checked on git): Formats messages with or without trailers as git does without repository configuration. `tests/vcs/git_vcs_object_writes.rs::message_with_trailers_formats_without_repository_config`
+- Class 1 (section 5 q60, by git's trailer rules): Formats messages with or without trailers as git does without repository configuration. `tests/vcs/git_vcs_object_writes.rs::message_with_trailers_formats_without_repository_config`
+- Class 3 (contract: GitVcs reaches q60, declared on VcsReads): GitVcsUnder under the default control formats a message as GitVcs does. `tests/vcs/git_vcs_capability_answers.rs::reads_answers`
 
 ## git_revision_distance
 - Invalid endpoints: Rejects an option or revision expression before any run. `commits/git_revision_distance_tests.rs::git_revision_distance_requests_and_answers`
@@ -972,10 +973,10 @@
 - Class 3 (contract: GitVcs reaches q57): Snapshots edited and new files with literal excludes without changing refs, HEAD or the index. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_snapshots_files_and_literal_excludes`
 - Class 1 (section 5, checked on git): Applies folder and exact-path excludes while adding files, retaining excluded tracked entries from the base. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_excludes_folders_and_exact_paths_while_adding`
 - Class 1 (section 5, checked on git): Treats metacharacters in excludes literally and keeps similarly named paths. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_excludes_literal_metacharacters`
-- Class 1 (section 5, checked on git): Keeps absent paths outside the sparse cone at their base versions while taking edits inside it. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_preserves_paths_outside_sparse_cone`
-- Class 1 (section 5, checked on git): Includes files present on disk outside the sparse cone. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_takes_files_outside_sparse_cone`
+- Class 1 (section 5): Keeps absent paths outside the sparse cone at their base versions while taking edits inside it. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_preserves_paths_outside_sparse_cone`
+- Class 1 (section 5): Includes files present on disk outside the sparse cone. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_takes_files_outside_sparse_cone`
 - Class 1 (section 5, what git leaves on disk): Snapshots changed and untracked files without rewriting the split index or creating a shared base. `tests/vcs/git_vcs_tree_writes.rs::no_refresh_files_as_tree_split_index_writes_no_shared_base`
-- Class 1 (section 5 q57, checked on git): a copy with core.sparseCheckout=true and no pattern file is Failed with git's exit status and moves no ref or index. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_fails_in_sparse_copy_without_pattern_file`
+- Class 1 (section 5 q57): a copy with core.sparseCheckout=true and no pattern file is Failed with git's exit status and moves no ref or index. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_fails_in_sparse_copy_without_pattern_file`
 - Asks only its own reads and temporary-index writes, and no lock paths. `trees/git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 
 ## git_index_as_tree
@@ -1096,7 +1097,7 @@
 - Removes its own lock after a failed rename and reports the installation failure. `index/git_fill_through_own_index_tests.rs::fill_uses_a_private_index_and_cleans_up_on_failure`
 - A refused checkout leaves no installed index and removes the private file and lock. `index/git_fill_through_own_index_tests.rs::fill_uses_a_private_index_and_cleans_up_on_failure`
 - Class 1 (spec section 17: a copy just made by question 64 is filled whole): Installs the checked-out revision's index after writing every file. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_fills_a_copy_without_an_index`
-- class 1 (section 11): A stopped fill leaves no installed index or held working-copy locks, and a retry writes every file. `tests/vcs/git_vcs_under_locks.rs::sparse_off_repeat_after_stopped_fill_writes_every_file`
+- class 1 (sections 11 and 17): A stopped fill leaves no installed index or held working-copy locks, and a retry writes every file. `tests/vcs/git_vcs_under_locks.rs::sparse_off_repeat_after_stopped_fill_writes_every_file`
 
 ## git_sparse_off
 - A missing index starts the private fill before disable and an installation failure stops the operation. `sparse/git_sparse_off_tests.rs::sparse_off_fills_before_disabling_and_stops_on_install_failure`
@@ -1111,7 +1112,7 @@
 - Class 1 (spec section 17, question 85's tests): Repeating a completed operation leaves the result unchanged. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_second_call_leaves_the_result_unchanged`
 - Class 1 (spec section 17, question 85's tests): Finishes an interrupted sparse disable. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_finishes_a_stopped_run`
 - class 1 (section 11): Names the index and configuration locks of a stopped linked-worktree operation. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
-- class 1 (section 11): Retries a stopped private fill from an absent index and writes every file. `tests/vcs/git_vcs_under_locks.rs::sparse_off_repeat_after_stopped_fill_writes_every_file`
+- class 1 (section 17): Retries a stopped private fill from an absent index and writes every file. `tests/vcs/git_vcs_under_locks.rs::sparse_off_repeat_after_stopped_fill_writes_every_file`
 
 ## git_set_index
 - Class 3 (contract: GitVcs reaches q61): Preserves sparse state and working files when replacing the index. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`

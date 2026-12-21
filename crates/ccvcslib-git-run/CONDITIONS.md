@@ -153,7 +153,8 @@
 - Searches PATH again when the cached git file is gone. `git_program_tests.rs::git_program_searches_path_again_when_the_kept_file_is_gone` `git_program_tests.rs::child_git_program_searches_path_again`
 
 ## git_spawn_sets
-- A cwd that is missing or not a folder answers NotAWorkingCopy before a slot is taken or git starts. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
+- A cwd that is missing or a file answers NotAWorkingCopy, and no path is made. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
+- On unix, a cwd that is a link to nothing (section 26) answers NotAWorkingCopy, as a missing path does. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
 
 ## git_run
 - Keeps the line ending on successful rev-parse output. `git_run_tests.rs::a_successful_call_is_its_untrimmed_stdout`
@@ -224,7 +225,7 @@
 - class 3 (contract: GitVcs reaches q48): ignores repository trailer separators. `tests/vcs/git_vcs_tree_and_misc_reads.rs::message_trailers`
 - class 3 (contract: GitVcs reaches q48): ignores global and system trailer separators. `tests/vcs/git_vcs_tree_and_misc_reads.rs::message_trailers`
 - class 3 (contract: GitVcs reaches q48): works without a repository. `tests/vcs/git_vcs_tree_and_misc_reads.rs::message_trailers`
-- class 1 (section 5, checked on git): ignores repository trailer placement when formatting. `tests/vcs/git_vcs_object_writes.rs::message_with_trailers_formats_without_repository_config`
+- class 1 (section 5 q60, by git's trailer rules): ignores repository trailer placement when formatting. `tests/vcs/git_vcs_object_writes.rs::message_with_trailers_formats_without_repository_config`
 
 ## git_run_signing
 - Returns Unavailable when a pipe remains open past the limit with or without an armed call. `git_run_signing_tests.rs::a_pipe_held_after_git_exits_ends_at_the_limit_with_its_holder_stopped`
