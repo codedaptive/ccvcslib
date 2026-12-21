@@ -14,7 +14,8 @@ What changes:
   per-ref `outcomes` that 69 and 69a answer, and beside them `remote_messages`, the lines the remote printed for the
   whole push, in order and not tied to any ref (spec section 36).
 - `GitEnvPolicy::Hook` keeps the caller's four identity variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
-  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`); dates and every other `GIT_*` are still removed (spec section 37).
+  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`) beside `GIT_EXEC_PATH`; dates and every other `GIT_*` are still
+  removed (spec section 37).
 - Every test declares its level; the git 2.46.0 floor tests run only on the floor build and fail on any other git.
 - Existing signatures are unchanged.
 

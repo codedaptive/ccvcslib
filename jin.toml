@@ -1,5 +1,9 @@
 levels = ["zut", "zit", "rit"]
 
+[feedback]
+programs = ["ccvcslib"]
+interfaces = ["ccvcslib-api", "ccvcslib-run-api"]
+
 [[runner]]
 name = "rs"
 kind = "cargo"
