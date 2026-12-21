@@ -1338,12 +1338,11 @@ newcomer docs (creator #1648) is to fix the code where it does not do what a new
   folder that does not exist. A caller that read `Unavailable` as "no git" now reads it more truly; a caller that took
   a missing folder's `Unavailable` as "no working copy" now gets `NotAWorkingCopy`, which it already handles.
 
-A missing path or a file answering `NotAWorkingCopy` before git starts is the crate's own guard, proven by a zut
-(`ccvcslib-git-run`). Tests (ZITs): `working_copy_root`, `system_version`, a write (`stage_all`) and
-`make_repository` in an empty folder
-outside any repository answer as they do now, `NotAWorkingCopy` for those that need a repository. A call with no git
-on `PATH` still answers `Unavailable`. `GitVcs::release_tags` given a missing folder answers `NotAWorkingCopy` and
-makes no folder; outside any repository it answers `Failed` with exit status 128 and the message `128: fatal:
+A missing path or a file answering `NotAWorkingCopy` before git starts, `GitVcs::release_tags` included, is the
+crate's own guard, proven by a ZIT (`ccvcslib-git-run`). Tests (ZITs): `working_copy_root`, `system_version`, a write
+(`stage_all`) and `make_repository` in an empty folder outside any repository answer as they do now,
+`NotAWorkingCopy` for those that need a repository. A call with no git on `PATH` still answers `Unavailable`.
+`GitVcs::release_tags` outside any repository answers `Failed` with exit status 128 and the message `128: fatal:
 'origin' does not appear to be a git repository` (tests/vcs/git_vcs_release_tags.rs).
 
 ## 27. Commits signed as git's configuration says (v0.7.3; Bob, 2026-12-11, creator #13922)
