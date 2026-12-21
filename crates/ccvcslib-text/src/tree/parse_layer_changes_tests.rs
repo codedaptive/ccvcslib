@@ -11,8 +11,6 @@ fn lineage_changes_read_raw_records() {
     let added = format!(":000000 100644 {ZERO} {B} A");
     let deleted = format!(":100644 000000 {A} {ZERO} D");
     let modified = format!(":100644 100644 {A} {B} M");
-    let mut invalid_path = format!("{modified}\0").into_bytes();
-    invalid_path.extend_from_slice(b"caf\xff\0");
     for (bytes, expected) in [
         (vec![], vec![]),
         (format!("{deleted}\0old\0{added}\0new\0").into_bytes(), vec![
@@ -25,21 +23,22 @@ fn lineage_changes_read_raw_records() {
         (format!(":100644 120000 {A} {B} T\0link\0").into_bytes(), vec![
             LayerChange { path: "link".into(), kind: Modified, blob: Some(Revision(B.into())) },
         ]),
-        (invalid_path, vec![LayerChange { path: "caf�".into(), kind: Modified, blob: Some(Revision(B.into())) }]),
     ] {
         assert_eq!(parse_layer_changes(&bytes), Ok(expected), "{bytes:?}");
     }
     for (header, suffix) in [
-        (format!(":100644 100644 {A} {B} R"), "\0x\0"),
-        (format!("100644 100644 {A} {B} M"), "\0x\0"),
-        (format!(":bad 100644 {A} {B} M"), "\0x\0"),
-        (format!(":100644 100644 {A} bad M"), "\0x\0"),
-        (format!("{modified} extra"), "\0x\0"),
-        (added, "\0\0"),
-        (modified, "\0x"),
-        (deleted, ""),
+        (format!(":100644 100644 {A} {B} R"), b"\0x\0".as_slice()),
+        (format!("100644 100644 {A} {B} M"), b"\0x\0"),
+        (format!(":bad 100644 {A} {B} M"), b"\0x\0"),
+        (format!(":100644 100644 {A} bad M"), b"\0x\0"),
+        (format!("{modified} extra"), b"\0x\0"),
+        (added, b"\0\0"),
+        (modified.clone(), b"\0caf\xff\0"),
+        (modified.clone(), b"\xff\0x\0"),
+        (modified, b"\0x"),
+        (deleted, b""),
     ] {
-        let result = parse_layer_changes(format!("{header}{suffix}").as_bytes());
+        let result = parse_layer_changes(&[header.as_bytes(), suffix].concat());
         assert!(matches!(&result, Err(VcsError::Failed(why)) if why.message.contains(&header)), "{result:?}");
     }
 }

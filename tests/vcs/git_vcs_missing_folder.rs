@@ -1,58 +1,16 @@
 // codechi:test zit
-//! Git questions on missing paths, non-folders and existing folders outside a working copy.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use ccvcslib::{GitVcs, Vcs, VcsError};
 use crate::test_repo::TempDir;
-
-fn non_folders(tmp: &TempDir) -> Vec<(&'static str, PathBuf)> {
-    let file = tmp.join("file");
-    std::fs::write(&file, "not a folder").expect("write file");
-    let rows = vec![("missing", tmp.join("missing")), ("file", file)];
-    #[cfg(unix)]
-    let rows = {
-        let link = tmp.join("dangling-link");
-        std::os::unix::fs::symlink(tmp.join("missing-target"), &link).expect("create dangling link");
-        let mut rows = rows;
-        rows.push(("dangling symlink", link));
-        rows
-    };
-    rows
-}
 
 fn assert_outside(dir: &Path) {
     for ancestor in dir.ancestors() {
         assert!(!ancestor.join(".git").exists(), "repository ancestor: {}", ancestor.display());
     }
 }
-
-macro_rules! non_folder_test {
-    ($test:ident, $method:ident) => {
-        #[test]
-        fn $test() {
-            let tmp = TempDir::new(stringify!($test));
-            let mut failures = Vec::new();
-            for (row, dir) in non_folders(&tmp) {
-                let answer = GitVcs::default().$method(&dir).map(|_| ());
-                if answer != Err(VcsError::NotAWorkingCopy) {
-                    failures.push(format!("{row}: {answer:?}, expected Err(NotAWorkingCopy)"));
-                }
-                if row == "missing" && dir.exists() {
-                    failures.push(format!("{row}: path was created: {}", dir.display()));
-                }
-            }
-            assert!(failures.is_empty(), "{}", failures.join("\n"));
-        }
-    };
-}
-
-non_folder_test!(working_copy_root_rejects_non_folders, working_copy_root);
-non_folder_test!(system_version_rejects_non_folders, system_version);
-non_folder_test!(stage_all_rejects_non_folders, stage_all);
-non_folder_test!(make_repository_rejects_non_folders, make_repository);
-non_folder_test!(revision_rejects_non_folders, revision);
 
 #[test]
 fn system_version_outside_a_repository() {

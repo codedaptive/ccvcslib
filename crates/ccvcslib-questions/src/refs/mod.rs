@@ -44,7 +44,6 @@ mod lineage_watch_root;
 mod git_lineage_config;
 mod git_lineage_head;
 mod git_lineage_chain;
-mod layer_above_candidates;
 mod git_layers;
 mod git_lineage;
 mod git_lineage_along;
@@ -55,7 +54,6 @@ pub(crate) use lineage_watch_root::lineage_watch_root;
 pub(crate) use git_lineage_config::git_lineage_config;
 pub(crate) use git_lineage_head::git_lineage_head;
 pub(crate) use git_lineage_chain::git_lineage_chain;
-pub(crate) use layer_above_candidates::layer_above_candidates;
 pub(crate) use git_layers::git_layers;
 pub use git_lineage::git_lineage;
 pub use git_lineage_along::git_lineage_along;
@@ -72,8 +70,6 @@ mod git_lineage_config_tests;
 mod git_lineage_head_tests;
 #[cfg(test)]
 mod git_lineage_chain_tests;
-#[cfg(test)]
-mod layer_above_candidates_tests;
 #[cfg(test)]
 mod git_layers_tests;
 #[cfg(test)]

@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::git_fixture::git_out;
-use crate::test_repo::{git, init_repo, TempDir};
+use crate::test_repo::{git, init_repo, own_config, TempDir};
 use ccvcslib::{CallControl, GitVcs, Layer, LayerChange, LayerChangeKind, Lineage, Revision, Vcs, VcsError, VcsReads};
 
 fn chain(tmp: &TempDir, behind: bool) -> PathBuf {
@@ -210,6 +210,43 @@ macro_rules! changes_case {
 changes_case!(lineage_deleted_and_renamed, false, false);
 changes_case!(lineage_behind_restores_parent_content, true, false);
 changes_case!(lineage_sparse_includes_absent_paths, false, true);
+
+fn unborn_repo(tmp: &TempDir) -> PathBuf {
+    let repo = tmp.join("repo");
+    std::fs::create_dir(&repo).unwrap();
+    git(&repo, &["init", "-q"]);
+    git(&repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+    own_config(&repo);
+    repo
+}
+
+fn watch_snapshot(path: &Path) -> Vec<u8> {
+    if path.is_dir() {
+        let mut names: Vec<_> = std::fs::read_dir(path).unwrap()
+            .map(|entry| entry.unwrap().file_name()).collect();
+        names.sort();
+        format!("{names:?}").into_bytes()
+    } else {
+        std::fs::read(path).unwrap()
+    }
+}
+
+#[test]
+fn lineage_watch_paths_see_first_commit_on_unborn_head() {
+    let tmp = TempDir::new("lineage-watch-unborn");
+    let repo = unborn_repo(&tmp);
+    let vcs = GitVcs::default();
+    let head_paths = Vcs::head_watch_paths(&vcs, &repo).unwrap();
+    let result = Vcs::lineage_watch_paths(&vcs, &repo);
+    assert!(result.is_ok(), "unborn HEAD must have watch paths: {result:?}");
+    let paths = result.unwrap();
+    assert!(head_paths.iter().all(|path| paths.contains(path)), "must include all HEAD watch paths");
+    assert!(paths.iter().all(|path| path.exists()), "all watch paths must exist");
+    let before: Vec<_> = paths.iter().map(|path| watch_snapshot(path)).collect();
+    git(&repo, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    assert!(paths.iter().zip(before).any(|(path, old)| watch_snapshot(path) != old),
+        "the first commit must change a watched path");
+}
 
 #[test]
 fn lineage_watch_paths_detects_branch_and_config_changes() {

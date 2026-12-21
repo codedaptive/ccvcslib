@@ -1,10 +1,10 @@
 use super::{
     git_dirs, git_head_watch_paths, git_lineage_chain, git_lineage_checked_out, git_lineage_config,
-    layer_above_candidates, lineage_watch_root, ref_watch_paths,
+    lineage_watch_root, ref_watch_paths,
 };
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use ccvcslib_run_api::{GitFiles, GitRun};
-use ccvcslib_text::lineage_trunk;
+use ccvcslib_text::{layer_above_candidates, lineage_trunk};
 use std::path::{Path, PathBuf};
 
 pub fn git_lineage_watch_paths(

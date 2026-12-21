@@ -1,7 +1,7 @@
-use super::{git_ref_value, layer_above_candidates};
+use super::git_ref_value;
 use ccvcslib_data::{GitEnvPolicy, Revision, VcsError};
 use ccvcslib_run_api::GitRun;
-use ccvcslib_text::GIT_READ_ENV;
+use ccvcslib_text::{layer_above_candidates, GIT_READ_ENV};
 use std::path::Path;
 
 pub(crate) fn git_lineage_chain(

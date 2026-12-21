@@ -8,6 +8,8 @@ mod git_hook_run;
 #[cfg(test)]
 mod git_program_tests;
 #[cfg(test)]
+mod git_spawn_sets_tests;
+#[cfg(test)]
 mod git_limit_bounds_tests;
 #[cfg(test)]
 mod start_retry_tests;

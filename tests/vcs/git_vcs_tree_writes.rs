@@ -300,6 +300,21 @@ fn files_as_tree_takes_files_outside_sparse_cone() {
 }
 
 #[test]
+fn files_as_tree_fails_in_sparse_copy_without_pattern_file() {
+    let tmp = TempDir::new("files-tree-no-patterns");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    git(&repo, &["config", "core.sparseCheckout", "true"]);
+    assert!(!repo.join(".git/info/sparse-checkout").exists());
+    let index = stale_file_and_index_snapshot(&repo);
+    let before_refs = refs(&repo);
+    let answer = GitVcs::default().files_as_tree(&repo, &base, &[]);
+    assert!(matches!(&answer, Err(VcsError::Failed(failure)) if failure.exit_status.is_some()), "{answer:?}");
+    assert_eq!(refs(&repo), before_refs);
+    assert_index_unchanged(&repo, index, "files_as_tree without a pattern file");
+}
+
+#[test]
 fn index_as_tree_reads_staged_not_working_copy_from_any_folder() {
     let tmp = TempDir::new("index-tree");
     let repo = init_repo(&tmp.join("repo"));

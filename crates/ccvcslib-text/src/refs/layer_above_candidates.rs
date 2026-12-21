@@ -1,6 +1,6 @@
-use ccvcslib_text::{lineage_config_records, lineage_trunk};
+use super::{lineage_config_records, lineage_trunk};
 
-pub(crate) fn layer_above_candidates(config: &[u8], branch: Option<&str>) -> Vec<String> {
+pub fn layer_above_candidates(config: &[u8], branch: Option<&str>) -> Vec<String> {
     let trunk = lineage_trunk(config);
     let Some(branch) = branch else {
         return trunk.into_iter().collect();

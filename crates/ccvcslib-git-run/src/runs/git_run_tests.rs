@@ -56,10 +56,19 @@ fn a_failing_call_is_its_exit() {
 #[cfg(unix)]
 #[test]
 fn a_git_flooding_stderr_is_drained_and_answers() {
+    assert_stderr_drained("sh -c 'yes flooded-stderr-line | head -c 1000000 >&2; exit 3'");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_git_flooding_stderr_is_drained_and_answers_on_windows() {
+    assert_stderr_drained("yes flooded-stderr-line | head -c 1000000 >&2; exit 3");
+}
+
+fn assert_stderr_drained(flood: &str) {
     let tmp = TempDir::new("grun-noisy");
     let repo = init_repo(&tmp.join("repo"));
     let bare = tmp.join("remote.git");
-    let flood = "sh -c 'yes flooded-stderr-line | head -c 1000000 >&2; exit 3'";
     for args in [
         ["init", "-q", "--bare", bare.to_str().unwrap()],
         ["remote", "add", "origin", bare.to_str().unwrap()],

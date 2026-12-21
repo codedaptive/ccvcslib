@@ -42,6 +42,7 @@ pub(crate) fn lock(row: &str, asked: &[GitAsked], shallow: bool) {
 #[test]
 fn working_copy_run_tree_check() {
     for (row, id, script, expected) in [
+        ("empty", "", vec![], Err(VcsError::Failed("not a revision id".into()))),
         ("short", "abc", vec![], Err(VcsError::Failed("not a revision id".into()))),
         ("tree", TREE, vec![stdout(b"tree\n")], Ok(())),
         ("commit", TREE, vec![stdout(b"commit\n")], Err(VcsError::Failed("not a tree id".into()))),

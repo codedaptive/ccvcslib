@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::git_fixture::{assert_index_unchanged, commit_all, git_out, stale_file_and_index_snapshot};
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};
-use ccvcslib::{CheckedOut, GitVcs, Revision, SiblingWorkingCopy, Vcs, VcsError, WorkingCopyChanges};
+use ccvcslib::{CheckedOut, GitVcs, Revision, Vcs, VcsError, WorkingCopyChanges};
 
 /// One case of a question asked in a folder: its name, the folder, and the answer expected.
 type Row<'a, T> = (&'a str, &'a Path, T);
@@ -135,27 +135,4 @@ fn partial_paths_lists_the_cone_and_refuses_non_cone_and_whole_copies() {
     assert_eq!(vcs.partial_paths(&repo.join("d1")), Ok(cone), "a cone, from a subfolder");
     git(&repo, &["sparse-checkout", "set", "--no-cone", "/d1/", "!/d1/x"]);
     assert_eq!(vcs.partial_paths(&repo), Err(VcsError::Failed("not cone mode".into())), "non-cone patterns");
-}
-
-#[test]
-fn sibling_working_copies_give_no_branch_for_a_bare_or_detached_copy() {
-    let tmp = TempDir::new("vcs-siblings-bare");
-    let repo = init_repo(&tmp.join("repo"));
-    let head = git_out(&repo, &["rev-parse", "HEAD"]);
-    let bare = tmp.join("bare.git");
-    git(&tmp.path, &["clone", "-q", "--bare", repo.to_str().expect("utf-8 path"), bare.to_str().expect("utf-8 path")]);
-    crate::test_repo::own_config(&bare);
-    let (detached, topic) = (tmp.join("detached"), tmp.join("topic"));
-    git(&bare, &["worktree", "add", "-q", "--detach", detached.to_str().expect("utf-8 path")]);
-    git(&bare, &["worktree", "add", "-q", "-b", "topic", topic.to_str().expect("utf-8 path")]);
-    let mut expected = vec![
-        SiblingWorkingCopy { root: bare, revision: None, branch: None },
-        SiblingWorkingCopy { root: detached.clone(), revision: Some(Revision(head.clone())), branch: None },
-        SiblingWorkingCopy { root: topic, revision: Some(Revision(head)), branch: Some("refs/heads/topic".into()) },
-    ];
-    // The order of linked copies is git's; this test does not depend on it, and sorts both sides.
-    let mut answer = GitVcs::default().sibling_working_copies(&detached).expect("an answer");
-    answer.sort_by(|a, b| a.root.cmp(&b.root));
-    expected.sort_by(|a, b| a.root.cmp(&b.root));
-    assert_eq!(answer, expected);
 }

@@ -4,11 +4,6 @@
 //! NotAWorkingCopy here, before any slot is taken. A git the system refuses to start is Failed (`start_retry`, which
 //! on every system but Windows tries EAGAIN, EMFILE and ENFILE twice more while the slot is kept; Windows answers at
 //! once; a call stopped between tries is Stopped).
-//!
-//! No sibling unit tests: it runs git, which a unit test may not; its ZITs are the cap's in
-//! `tests/vcs/git_vcs_process_cap.rs` (`the_cap_holds_at_n_across_processes`,
-//! `hook_runs_hold_the_slot_named_in_their_environment`), the commits' in `tests/vcs/git_vcs_commit_writes.rs` and the
-//! signed commits' in `tests/vcs/git_vcs_signed_commits.rs`.
 
 use crate::CallScope;
 use crate::git_command;

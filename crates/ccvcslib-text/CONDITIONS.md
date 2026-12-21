@@ -311,6 +311,18 @@
 - Passes an allowed name and value unchanged. `label_env_tests.rs::label_env_sets_an_allowed_label_and_refuses_the_rest`
 - Rejects a disallowed label. `label_env_tests.rs::label_env_sets_an_allowed_label_and_refuses_the_rest`
 
+## layer_above_candidates
+- Orders parent, local upstream and trunk for an exact dotted branch name. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Excludes the current branch as a trunk fallback. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Returns only the trunk for detached HEAD. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Returns no candidates without settings. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Excludes upstreams with a nonlocal remote. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Excludes merges outside refs/heads/. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Excludes upstreams missing either key. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Skips empty names. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Keeps only the first occurrence of a candidate. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+- Uses the last setting for each branch key. `layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
+
 ## levels_exclude
 - Uses the deepest matching verdict. `levels_exclude_tests.rs::levels_exclude_applies_the_deepest_verdict`
 - Falls back to shallower matches. `levels_exclude_tests.rs::levels_exclude_applies_the_deepest_verdict`
@@ -482,7 +494,7 @@
 - Reads deletions without a blob and additions with the destination id in order. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
 - Reads modifications with the destination id, preserving path newlines. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
 - Treats type changes as modifications. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
-- Decodes non-UTF-8 paths lossily. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
+- Fails naming the record for a non-UTF-8 path or header. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
 - Fails naming the record for an unknown status. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
 - Fails naming malformed headers, modes or ids. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`
 - Fails naming records with empty paths or missing terminators. `parse_layer_changes_tests.rs::lineage_changes_read_raw_records`

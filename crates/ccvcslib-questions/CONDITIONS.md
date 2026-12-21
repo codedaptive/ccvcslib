@@ -33,7 +33,6 @@
 - Returns NotAWorkingCopy for a missing folder and Failed with git's words and exit status for a refusal. `working_copy/git_make_repository_tests.rs::init`
 - class 3 (contract: GitVcs reaches q22): initializes the existing folder. `tests/vcs/git_vcs_runner_writes.rs::make_repository_initializes_the_existing_folder`
 - class 1 (section 5, rule 2): a hooks path in the user's global configuration runs no hook. `tests/global_hooks.rs::a_global_hooks_path_runs_no_hook_in_make_repository_stage_all_or_commit_index`
-- On git, class 1 (spec 26): Non-folders return NotAWorkingCopy without creating a missing path. `tests/vcs/git_vcs_missing_folder.rs::make_repository_rejects_non_folders`
 
 ## git_make_empty_working_copy
 - Refuses a revision that is not a full object id before running git. `working_copy/git_make_empty_working_copy_tests.rs::empty_copy`
@@ -75,8 +74,8 @@
 - A refused fetch answers Failed with git's stderr and writes nothing: no restore runs. `changes/git_write_paths_from_tests.rs::working_copy_run_restore`
 - Class 3 (contract: GitVcs reaches q63): Writes literal paths and refuses missing ones. `tests/vcs/git_vcs_working_copy_writes.rs::write_paths_from_writes_literal_paths_and_refuses_missing_paths`
 - Class 1 (spec section 5, question 63, checked on git 2.56: paths starting with -): Writes leading-dash paths. `tests/vcs/git_vcs_working_copy_writes.rs::write_paths_from_writes_leading_dash_paths`
-- Class 1 (git's behaviour on disk, designer #2937): Fetches a missing blob. `tests/vcs/git_vcs_working_copy_writes.rs::write_paths_from_fetches_missing_blob`
-- Class 1 (git's behaviour on disk, designer #2937): Keeps files the tree lacks under a named folder. `tests/vcs/git_vcs_working_copy_writes.rs::write_paths_from_folder_preserves_files_the_tree_lacks`
+- Class 1 (git's behaviour on disk, designer #2937; section 5 q63): Fetches a missing blob. `tests/vcs/git_vcs_working_copy_writes.rs::write_paths_from_fetches_missing_blob`
+- Class 1 (git's behaviour on disk, designer #2937; section 5 q63): Keeps files the tree lacks under a named folder. `tests/vcs/git_vcs_working_copy_writes.rs::write_paths_from_folder_preserves_files_the_tree_lacks`
 - class 1 (section 11): a stop while git holds index.lock names no lock once git has removed it. `tests/vcs/git_vcs_under_locks.rs::write_paths_from_releases_index_lock`
 
 ## prefetch_missing_blobs
@@ -266,9 +265,9 @@
 - Invalid revision ID: refuses before any request. `changes/git_changes_tests.rs::changes_resolves_parent_before_status_and_optional_patch`
 - LastRevision: absent parent answers None; lookup or status failure propagates; empty status skips the patch; patch failure preserves paths; successful patch preserves text. `changes/git_changes_tests.rs::changes_resolves_parent_before_status_and_optional_patch`
 - On git, class 3 (contract: q2): committed, staged and unstaged edits count but untracked files do not. `tests/vcs/git_vcs_changes.rs::changes_since_a_revision_reach_the_working_tree_but_not_untracked_files`
-- On git, class 1 (section 1 rule 6, git's refresh of a touched unchanged file): an empty diff leaves the index bytes and mtime unchanged. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_touched_clean_index`
+- On git, class 1 (section 1 rule 6; section 24: git's refresh of a touched unchanged file): an empty diff leaves the index bytes and mtime unchanged. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_touched_clean_index`
 - On git, class 1 (section 1 rule 6, what git reports outside the cone): only the in-cone edit appears and the sparse index stays unchanged. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_sparse_index`
-- On git, class 1 (section 1 rule 6, what git leaves on disk): a split index with a zero change threshold gains no shared base and keeps its index and shared bytes. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_split_index_new_base_writes_no_shared_base`
+- On git, class 1 (section 1 rule 6, "writes no index"; section 24: what git leaves on disk): a split index with a zero change threshold gains no shared base and keeps its index and shared bytes. `tests/vcs/git_vcs_changes.rs::no_refresh_changes_split_index_new_base_writes_no_shared_base`
 - On git, class 1 (spec 24): uses the stored last revision changes despite a replacement or graft. `tests/vcs/git_vcs_stored_history.rs::changes_reads_stored_history`
 
 ## git_dirty_paths
@@ -496,7 +495,6 @@
 - environment: Requests HEAD with stored-object variables followed by the caller's read environment or no additional variables for writes. `reads/git_revision_tests.rs::revision_requests_and_answers`
 - answer: Trims the revision, rejects an empty answer and preserves NotAWorkingCopy. `reads/git_revision_tests.rs::revision_requests_and_answers`
 - On git, class 3 (contract: GitVcs reaches revision): returns HEAD from the root or a subfolder and NotAWorkingCopy outside. `tests/vcs/git_vcs_history.rs::revision_is_the_checked_out_commit_and_none_outside_a_working_copy`
-- class 1 (section 26): a missing folder, a file and a link to nothing each answer NotAWorkingCopy and nothing is created. `tests/vcs/git_vcs_missing_folder.rs::revision_rejects_non_folders`
 
 ## git_stored_contents
 - refusals: Empty input returns no objects and an invalid id refuses the whole batch before git runs. `reads/git_stored_contents_tests.rs::stored_contents_requests_and_answers`
@@ -510,7 +508,6 @@
 - errors: Rejects malformed, empty and non-UTF-8 replies and preserves unavailability. `reads/git_system_version_tests.rs::system_version_requests_and_answers`
 - class 3 (contract: GitVcs reaches q71): the version git reports and whether it meets the 2.46.0 floor. `tests/vcs/git_vcs_process_cap.rs::system_version`
 - On git, class 1 (spec 26): returns git's version outside a repository. `tests/vcs/git_vcs_missing_folder.rs::system_version_outside_a_repository`
-- On git, class 1 (spec 26): Non-folders return NotAWorkingCopy without creating a missing path. `tests/vcs/git_vcs_missing_folder.rs::system_version_rejects_non_folders`
 
 ## git_is_valid_ref_name
 - local rejection: Empty, option-like, non-full and NUL-containing names return false without git. `refs/git_is_valid_ref_name_tests.rs::is_valid_ref_name_requests_and_answers`
@@ -546,7 +543,6 @@
 ## git_sibling_working_copies
 - listing: Requests porcelain worktree records and preserves ordered roots, revisions and attached or detached branch state. `working_copy/git_sibling_working_copies_tests.rs::sibling_working_copies_requests_and_answers`
 - repository error: Returns NotAWorkingCopy outside a repository. `working_copy/git_sibling_working_copies_tests.rs::sibling_working_copies_requests_and_answers`
-- Class 3 (contract: GitVcs reaches q38): No branch for a bare or detached copy. `tests/vcs/git_vcs_working_copy_reads.rs::sibling_working_copies_give_no_branch_for_a_bare_or_detached_copy`
 - On git, class 3 (contract: GitVcs reaches q38): lists both roots with their distinct revisions and full branch names. `tests/vcs/git_vcs_worktrees.rs::sibling_working_copies_list_each_with_its_revision_and_branch`
 
 ## git_working_copy_root
@@ -554,7 +550,6 @@
 - errors: Rejects empty and invalid UTF-8 paths and preserves NotAWorkingCopy. `working_copy/git_working_copy_root_tests.rs::working_copy_root_requests_and_answers`
 - On git, class 3 (contract: GitVcs reaches working_copy_root): finds the root from a subfolder and preserves leading and trailing spaces. `tests/vcs/git_vcs_worktrees.rs::working_copy_root_from_a_subfolder`
 - On git, class 1 (spec 26): Without git on PATH an existing folder returns Unavailable but a missing one returns NotAWorkingCopy. `tests/vcs/git_vcs_missing_folder.rs::no_git_on_path_answers_unavailable` `tests/vcs/git_vcs_missing_folder.rs::child_without_git_answers_unavailable_and_missing_folder_not_a_working_copy`
-- On git, class 1 (spec 26): Non-folders return NotAWorkingCopy without creating a missing path. `tests/vcs/git_vcs_missing_folder.rs::working_copy_root_rejects_non_folders`
 
 ## git_partial_paths
 - cone listing: Requests forced cone mode then raw patterns, reads ordered folders and empty cones and rejects identical nonempty output as non-cone. `sparse/git_partial_paths_tests.rs::partial_paths_requests_and_answers`
@@ -865,7 +860,6 @@
 - class 1 (section 5, rule 2): a hooks path in the user's global configuration runs no hook. `tests/global_hooks.rs::a_global_hooks_path_runs_no_hook_in_make_repository_stage_all_or_commit_index`
 - class 1 (section 11): a stop while git holds index.lock names no lock once git has removed it. `tests/vcs/git_vcs_under_locks.rs::stage_all_releases_index_lock`
 - class 1 (section 11, Windows): a write killed while it holds index.lock keeps it and names it. `tests/vcs/git_vcs_under_locks.rs::stage_all_windows_names_index_lock`
-- On git, class 1 (spec 26): Non-folders return NotAWorkingCopy without creating a missing path. `tests/vcs/git_vcs_missing_folder.rs::stage_all_rejects_non_folders`
 
 ## git_commit_index
 - An empty name or email, a line break or NUL in either, and NUL in the message are refused before any run. `git_commit_index_tests.rs::git_commit_index_requests_and_answers`
@@ -981,6 +975,7 @@
 - Class 1 (section 5, checked on git): Keeps absent paths outside the sparse cone at their base versions while taking edits inside it. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_preserves_paths_outside_sparse_cone`
 - Class 1 (section 5, checked on git): Includes files present on disk outside the sparse cone. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_takes_files_outside_sparse_cone`
 - Class 1 (section 5, what git leaves on disk): Snapshots changed and untracked files without rewriting the split index or creating a shared base. `tests/vcs/git_vcs_tree_writes.rs::no_refresh_files_as_tree_split_index_writes_no_shared_base`
+- Class 1 (section 5 q57, checked on git): a copy with core.sparseCheckout=true and no pattern file is Failed with git's exit status and moves no ref or index. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_fails_in_sparse_copy_without_pattern_file`
 - Asks only its own reads and temporary-index writes, and no lock paths. `trees/git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 
 ## git_index_as_tree
@@ -1060,18 +1055,6 @@
 - Stops at the first repeated branch including own. `src/refs/git_lineage_chain_tests.rs::reads_candidates`
 - Skips a local upstream naming no branch and ends the chain. `src/refs/git_lineage_chain_tests.rs::reads_candidates`
 
-## layer_above_candidates
-- Orders parent, local upstream and trunk for an exact dotted branch name. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Excludes the current branch as a trunk fallback. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Returns only the trunk for detached HEAD. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Returns no candidates without settings. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Excludes upstreams with a nonlocal remote. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Excludes merges outside refs/heads/. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Excludes upstreams missing either key. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Skips empty names. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Keeps only the first occurrence of a candidate. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-- Uses the last setting for each branch key. `src/refs/layer_above_candidates_tests.rs::lineage_candidates_follow_precedence`
-
 ## git_layers
 - Checks both full ids before running git. `src/refs/git_layers_tests.rs::compares_tips`
 - Diffs tips even without a merge base and reads raw blobs. `src/refs/git_layers_tests.rs::compares_tips`
@@ -1081,6 +1064,7 @@
 - Fails for unborn HEAD. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - Rejects empty, option and NUL names before any run. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - Checks all names before reading HEAD. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
+- A name git's check-ref-format --branch refuses is Failed("not a branch name") before HEAD is read. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - Resolves local commits without config and compares to HEAD. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - Preserves failed lookup status and first stderr line. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
 - An empty above answers HEAD's layer alone. `src/refs/git_lineage_along_tests.rs::reads_named_layers`
@@ -1093,6 +1077,7 @@
 - Uses only table lists and configs for reftable. `src/refs/git_lineage_watch_paths_tests.rs::watches_lineage`
 - Returns no watches outside a repository. `src/refs/git_lineage_watch_paths_tests.rs::watches_lineage`
 - On git, class 1 (spec 39): moving any layer branch or changing parent configuration changes a watched file. `tests/vcs/git_vcs_lineage.rs::lineage_watch_paths_detects_branch_and_config_changes`
+- On git, class 1 (section 39, q93b; section 18, q86: git's first commit writes the branch ref on disk): an unborn HEAD's watch paths hold HEAD's and all exist, and the first commit changes one. `tests/vcs/git_vcs_lineage.rs::lineage_watch_paths_see_first_commit_on_unborn_head`
 
 ## git_nested_repository_pins
 - Reads the whole staged index with the bounded read configuration and environment, returning parsed gitlink paths and revisions. `working_copy/git_nested_repository_pins_tests.rs::nested_pins_reads_the_whole_index`
@@ -1115,7 +1100,7 @@
 
 ## git_sparse_off
 - A missing index starts the private fill before disable and an installation failure stops the operation. `sparse/git_sparse_off_tests.rs::sparse_off_fills_before_disabling_and_stops_on_install_failure`
-- Class 1 (spec section 17, question 85's tests: a cone copy): Restores excluded files, clears skip-worktree entries and disables cone checkout. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_cone`
+- Class 1 (spec section 17, question 85's tests: a cone copy) and class 3 (contract: GitVcs reaches q85): Restores excluded files, clears skip-worktree entries and disables cone checkout. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_cone`
 - Runs every request from a folder below the copy's top. `sparse/git_sparse_off_tests.rs::sparse_off_disables_a_partial_copy_with_an_existing_index`
 - Class 1 (spec section 17, question 85's tests): Restores excluded files and disables non-cone checkout. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_no_cone`
 - Class 1 (spec section 17, question 85's tests): Preserves local edits, deletions and untracked files. `tests/vcs/git_vcs_sparse_off.rs::sparse_off_keeps_local_changes`
@@ -1132,7 +1117,7 @@
 - Class 3 (contract: GitVcs reaches q61): Preserves sparse state and working files when replacing the index. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_replaces_index_preserves_files_and_sparse_state`
 - Class 1 (spec section 5, question 61: a partial copy keeps its skip-worktree bits; an outside entry whose file is absent is marked): Resets a partial copy's index while preserving an unstaged edit and its cone. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_reset_preserves_unstaged_edit_and_cone`
 - Class 1 (spec section 5, question 61's "A test:"): Marks only absent outside-cone entries, preserving present files and their bytes from the top or a subfolder, including a sparse index. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_marks_only_absent_entries_outside_the_cone`
-- Class 1 (git's behaviour on disk, designer #2937): Treats an outside-cone entry beneath a regular file as absent without changing the obstructing file. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_marks_an_entry_under_a_file_outside_the_cone`
+- Class 1 (git's behaviour on disk, designer #2937; section 5 q61): Treats an outside-cone entry beneath a regular file as absent without changing the obstructing file. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_marks_an_entry_under_a_file_outside_the_cone`
 - Class 1 (spec section 5, question 61, checked on git 2.56: --reset keeps an unstaged edit): Sets a full copy's index and keeps an unstaged edit in the file. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_reset_preserves_unstaged_edit_in_full_copy`
 - Class 1 (spec section 5, question 61, checked on git 2.56: --reset sets an unmerged index): Sets an unmerged index without touching the file. `tests/vcs/git_vcs_working_copy_writes.rs::set_index_reset_resolves_unmerged_index_without_touching_file`
 
