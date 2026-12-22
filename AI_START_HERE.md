@@ -13,11 +13,11 @@ writes need git 2.46.0 or later.
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "1.1.0"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+That adds `ccvcslib = "1.2.0"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.1.0" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.2.0" }
 ```
 
 To remove it, run `cargo remove ccvcslib`.
