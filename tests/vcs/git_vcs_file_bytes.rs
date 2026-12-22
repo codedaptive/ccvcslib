@@ -18,6 +18,27 @@ fn file_bytes_at_revision_preserves_bytes_and_resolves_paths_from_the_directory(
 }
 
 #[test]
+fn file_bytes_at_revision_takes_a_dash_path_as_it_is() {
+    let tmp = TempDir::new("revision-bytes-dash");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir(repo.join("a")).unwrap();
+    fs::write(repo.join("-x"), b"top\0\xff").unwrap();
+    fs::write(repo.join("a/-y"), b"nested\0\xfe").unwrap();
+    let revision = Revision(commit_all(&repo, "dash paths"));
+    let cases = [
+        (&repo, "-x", Some(b"top\0\xff".to_vec())),
+        (&repo.join("a"), "-y", Some(b"nested\0\xfe".to_vec())),
+        (&repo, "a/-y", Some(b"nested\0\xfe".to_vec())),
+        (&repo, "-nope", None),
+    ];
+    let failures: Vec<_> = cases.into_iter().filter_map(|(dir, path, expected)| {
+        let actual = GitVcs::default().file_bytes_at_revision(dir, &revision, path);
+        (actual != Ok(expected.clone())).then_some((dir, path, actual, expected))
+    }).collect();
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
 fn file_bytes_at_revision_does_not_fetch_missing_blob() {
     let tmp = TempDir::new("revision-bytes-no-lazy-fetch");
     let (repo, commit, blob) = partial_clone(&tmp.path);

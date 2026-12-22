@@ -457,14 +457,18 @@
 - On git, class 3 (contract: GitVcs reaches q50): counts disk bytes of unique objects but not shared ones. `tests/vcs/git_vcs_tree_and_misc_reads.rs::bytes_only_reached_by`
 
 ## git_file_at_revision
-- refusals: Rejects invalid revision ids before considering option-like paths and answers None for an option-like path without running git. `reads/git_file_at_revision_tests.rs::file_at_revision_requests_and_answers`
+- refusals: Rejects invalid revision ids before running git, whatever the path. `reads/git_file_at_revision_tests.rs::file_at_revision_requests_and_answers`
+- dash path: Requests a path starting with `-` as `<revision>:./<path>` like any other. `reads/git_file_at_revision_tests.rs::file_at_revision_requests_and_answers`
 - text: Requests the directory-relative object, preserves whitespace, replaces invalid UTF-8 and distinguishes absence from repository errors. `reads/git_file_at_revision_tests.rs::file_at_revision_requests_and_answers`
+- On git, class 1 (section 1 rule 4): a path starting with `-` answers its file, from the top and from a folder; a missing one answers None. `tests/vcs/git_vcs_file_at_revision.rs::file_at_revision_takes_a_dash_path_as_it_is`
 - On git, class 3 (contract: file_at_revision): committed text keeps its spaces and blank lines; a path the revision lacks and a file only on disk both answer None. `tests/vcs/git_vcs_file_at_revision.rs::a_committed_file_is_its_exact_text_untrimmed`
 - On git, class 1 (spec 24): reads the child's text rather than the replacement's. `tests/vcs/git_vcs_stored_history.rs::file_at_revision_reads_stored_tree`
 
 ## git_file_bytes_at_revision
-- refusals: Checks revision ids before option-like paths without running git. `reads/git_file_bytes_at_revision_tests.rs::file_bytes_at_revision_requests_and_answers`
+- refusals: Rejects invalid revision ids before running git, whatever the path. `reads/git_file_bytes_at_revision_tests.rs::file_bytes_at_revision_requests_and_answers`
+- dash path: Requests a path starting with `-` as `<revision>:./<path>` like any other. `reads/git_file_bytes_at_revision_tests.rs::file_bytes_at_revision_requests_and_answers`
 - bytes: Requests the directory-relative object with quoting disabled, retains raw bytes and distinguishes absence from repository errors. `reads/git_file_bytes_at_revision_tests.rs::file_bytes_at_revision_requests_and_answers`
+- On git, class 1 (section 1 rule 4): a path starting with `-` answers its file, from the top and from a folder; a missing one answers None. `tests/vcs/git_vcs_file_bytes.rs::file_bytes_at_revision_takes_a_dash_path_as_it_is`
 - On git, class 3 (contract: file_bytes_at_revision): paths are folder-relative and binary bytes stay intact. `tests/vcs/git_vcs_file_bytes.rs::file_bytes_at_revision_preserves_bytes_and_resolves_paths_from_the_directory`
 - On git, class 1 (section 1 rule 6): a missing blob fails without a lazy fetch. `tests/vcs/git_vcs_file_bytes.rs::file_bytes_at_revision_does_not_fetch_missing_blob`
 - On git, class 1 (spec 24): reads the child's bytes rather than the replacement's. `tests/vcs/git_vcs_stored_history.rs::file_bytes_at_revision_reads_stored_tree`

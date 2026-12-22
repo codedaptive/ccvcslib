@@ -175,7 +175,7 @@ pub trait VcsReads {
 
     /// 12. The text of `path`, relative to `dir` (unlike `uncommitted_paths`' paths, relative to the top level), at
     /// `revision`, which must be an object id (Failed otherwise, before anything runs); None when the revision has
-    /// nothing there, and None without running anything for a path beginning with `-`. A path naming a folder in the
+    /// nothing there; a path starting with `-` is taken as it is. A path naming a folder in the
     /// revision answers the system's listing of that folder (git: `tree <name>`, a blank line, then one name per
     /// line), not a file's text. Text, not bytes: the caller
     /// searches it for whole words, and the fork decodes it as UTF-8 with invalid bytes replaced, so a binary or
@@ -219,8 +219,8 @@ pub trait VcsReads {
     }
 
     /// 17. The bytes of `path`, relative to `dir` (as in `file_at_revision`), at `revision`, which must be an object
-    /// id (Failed otherwise, before anything runs), exactly as stored; None when the revision has nothing there,
-    /// and None without running anything for a path beginning with `-`. A path naming a folder in the revision
+    /// id (Failed otherwise, before anything runs), exactly as stored; None when the revision has nothing there;
+    /// a path starting with `-` is taken as it is. A path naming a folder in the revision
     /// answers the bytes of the system's listing of that folder (as in `file_at_revision`), not a file's. The bytes form of `file_at_revision`. A
     /// system that cannot answer keeps this default, Unavailable.
     fn file_bytes_at_revision(
