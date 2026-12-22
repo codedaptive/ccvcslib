@@ -4,6 +4,18 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.3.1 — 2026-12-22
+
+**A path starting with `-` is read like any other path at a revision.**
+
+What changes:
+
+- `file_at_revision` (question 12) and `file_bytes_at_revision` (question 17) ask git for a path starting with `-`
+  as they ask for any path, instead of answering None without running git. Git reads `<revision>:./<path>` as one
+  object name, so such a path gets every path's answers: its text or bytes, None when the revision has nothing
+  there, and git's own error as `Failed`, as in a partial clone missing that path's objects (spec section 1, rule 4).
+- Signatures are unchanged.
+
 ## 1.3.0 — 2026-12-22
 
 **Paths as stored in a revision's listing, and the first bytes of stored objects.**
