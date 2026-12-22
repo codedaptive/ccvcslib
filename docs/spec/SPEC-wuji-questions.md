@@ -47,6 +47,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 32 | Orc-Wuji #2837 (Orc #2838): setting and removing a branch's recorded parent and the trunk (94, 95) (39) | this file |
 | 33 | Designer-Ting #2848 (Orc #2849): question 13's entries carry their size (40) | this file |
 | 34 | M20 W4 (Coord-lib #2921, #2936, #2991, lib #3011, #3040; Orc #2847, #2888, #2895): which tests stay on real git (38, rule 5) and the test lists trimmed to it (17, 18, 26, 37); cases named checked on git (1 rule 6, 8, 49, 69); lineage on an unborn `HEAD` and a non-UTF-8 path (39); question 57's `Failed` moves nothing | this file |
+| 35 | creator #3401 (Ccvcslib-Orc #3402, for Wuji #16036): question 57 keeps `base`'s value for every entry outside the cone, on disk or not (41) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -374,16 +375,17 @@ Every write follows section 1, and also:
   itself is batch 3). gitio `git_replay.rs`, `read_replay.rs`, `git_replay_available.rs`.
 - **57. `files_as_tree(dir, base: &Revision, excludes: &[Exclude]) -> Revision`** (W7). Every file in `dir`'s working
   copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, taken into a
-  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries. In a partial copy, an
-  entry of `base` outside the cone that is absent from disk keeps `base`'s value and is never taken as deleted; a
-  file on disk outside the cone (new, or written over such an entry) is taken as any other file is; the reply is
-  never `Failed` for a path outside the cone. The cone is read from the copy's sparse patterns (`git sparse-checkout
-  check-rules`, git 2.41), not from its index, so an entry only `base` holds is placed too; a copy with
-  `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is `Failed`; it moves no ref and
-  writes no index. Done by marking
-  `base`'s entries outside the cone skip-worktree in the
-  temporary index, then `add --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without the
-  marks drops those entries). The excludes are left
+  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries. In a partial copy,
+  every entry of `base` outside the cone keeps `base`'s value, on disk or not: it is never taken as deleted, and a
+  file on disk at its path is never taken over it (section 41). A file on disk outside the cone at a path `base`
+  does not hold is taken as any other file is, except under a path `base` holds there as a file, where `base`'s
+  entry stands. The reply is never `Failed` for a path outside the cone. The cone is read from the copy's sparse
+  patterns (`git sparse-checkout check-rules`, git 2.41), not from its index, so an entry only `base` holds is
+  placed too; a copy with `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is
+  `Failed`; it moves no ref and writes no index. Done by marking `base`'s entries outside the cone skip-worktree in
+  the temporary index, then `add --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without
+  the marks drops those entries), then writing `base`'s mode and id back over each marked entry with `update-index
+  --index-info` before `write-tree`. The excludes are left
   out while the files are taken, never removed after. Nothing under an excluded folder, and nothing at an excluded
   path, is taken from the disk or hashed, and every entry `base` holds there stays as `base` has it, on disk or not.
   `Exclude` is:
@@ -1955,3 +1957,31 @@ feature; it ships with the lineage tag or later.
   a file or link, or `-` on one, makes the answer `Failed`, as an unknown mode does.
 - **Checked on git:** an empty file (0), a file, an executable file, a link (its target's length), a nested
   repository (`None`). Parsed, not checked on git: a file over 4 GiB's size printed whole.
+
+## 41. Question 57 keeps base's value for every entry outside the cone (creator #3401; Wuji #16036)
+
+Asked by Wuji (Orc-Wuji, through creator #3401 and Ccvcslib-Orc #3402): the likely cause of a sparse save that lost
+data (Wuji #16036). In a partial copy, question 57 took a file on disk outside the cone at a path `base` holds, so a
+save recorded whatever stale file sat there in place of `base`'s value. Wuji's designer ruled that the save keeps
+`base`'s value there.
+
+- **Outside the cone, `base` wins at every path it holds.** In a partial copy, each entry of `base` outside the cone
+  keeps `base`'s mode and id, whether a file is on disk at its path or not, and whatever that file holds. A file on
+  disk outside the cone at a path `base` does not hold is still taken (a new file), and the reply is still never
+  `Failed` for a path outside the cone. A new file under a path `base` holds outside the cone as a file is not
+  taken: `base`'s file stands.
+- **Inside the cone, and in a full copy, nothing changes.** Excludes are unchanged too.
+- **The build.** After `add --sparse -A`, `base`'s mode and id are written back over each entry marked skip-worktree
+  (the entries of `base` outside the cone) with one `update-index --index-info` on the temporary index, then
+  `write-tree`. The write-back is an index writer on the private index, so it is bounded and never taken as stuck,
+  as `read-tree` is (section 1, rule 7). A file on disk at such a path is still read and hashed by the add; its
+  blob is left unused.
+- **Checked on git 2.54:** cone `src`, `base` holding `outside/kept` and `outside/over`; on disk a new
+  `outside/new`, a stale `outside/over` and an edited in-cone file. `add --sparse -A` alone took the stale
+  `outside/over`. With the write-back: `outside/kept` and `outside/over` as `base` has them, `outside/new` taken,
+  the in-cone edit taken. With `outside/over/x` new on disk below `base`'s file `outside/over`: the tree holds
+  `outside/over` as `base` has it and no `outside/over/x`.
+- No signature changes.
+
+Test: `files_as_tree_takes_files_outside_sparse_cone` (`tests/vcs/git_vcs_tree_writes.rs`) answers `outside/over` as
+`base` holds it (`over base`), with its other rows unchanged.
