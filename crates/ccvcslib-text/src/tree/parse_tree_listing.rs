@@ -15,5 +15,7 @@ fn entry(bytes: &[u8]) -> Result<RevisionEntry, VcsError> {
         _ if size.bytes().all(|byte| byte.is_ascii_digit()) => Some(size.parse().map_err(|_| bad())?),
         _ => return Err(bad()),
     };
-    Ok(RevisionEntry::new(kind, id, path).with_size(size))
+    Ok(RevisionEntry::new(kind, id, String::from_utf8_lossy(path))
+        .with_size(size)
+        .with_path_bytes(path.to_vec()))
 }

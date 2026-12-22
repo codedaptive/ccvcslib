@@ -109,6 +109,10 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::stored_contents(vcs, dir, ids))
     }
 
+    fn stored_contents_up_to(&self, dir: &Path, ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
+        self.run(|vcs| Vcs::stored_contents_up_to(vcs, dir, ids, max_bytes))
+    }
+
     fn file_at_revision(&self, dir: &Path, revision: &Revision, path: &str) -> Result<Option<String>, VcsError> {
         self.run(|vcs| Vcs::file_at_revision(vcs, dir, revision, path))
     }

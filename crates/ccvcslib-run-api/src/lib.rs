@@ -29,6 +29,12 @@ mod git_run_contract;
 #[cfg(any(test, feature = "test-support"))]
 mod git_run_scope_rows;
 #[cfg(any(test, feature = "test-support"))]
+mod git_run_object_heads_rows;
+mod object_heads_cut;
+#[cfg(test)]
+mod object_heads_cut_tests;
+pub use object_heads_cut::ObjectHeadsCut;
+#[cfg(any(test, feature = "test-support"))]
 mod git_files_fixture;
 #[cfg(any(test, feature = "test-support"))]
 mod git_files_contract;

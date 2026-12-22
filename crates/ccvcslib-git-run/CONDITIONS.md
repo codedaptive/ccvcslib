@@ -309,6 +309,17 @@
 - Counts stdout as UTF-8 characters, not bytes, with the exit status and stderr. `git_run_tests.rs::real_git_run_other_entry_points`
 - A non-UTF-8 argument answers Failed (argument is not UTF-8) before git runs. `git_run_tests.rs::real_git_run_other_entry_points`
 
+## RealGitRun::object_heads
+- A rejected cat-file option returns Failed with git's exit code, arguments and diagnostic. `git_run_tests.rs::object_heads_nonzero_exit`
+- Drains a large blob after a missing id and returns the missing-object error. `git_run_tests.rs::object_heads_drains_after_cut_error`
+- A longer object yields only its first max_bytes bytes. `git_run_tests.rs::real_git_run_meets_contract`
+- Shorter and exact-length objects retain all bytes. `git_run_tests.rs::real_git_run_meets_contract`
+- An empty object yields an empty head. `git_run_tests.rs::real_git_run_meets_contract`
+- A zero limit yields one empty head per object. `git_run_tests.rs::real_git_run_meets_contract`
+- Repeated ids yield repeated heads. `git_run_tests.rs::real_git_run_meets_contract`
+- A missing object or an overlong header answers Failed. `git_run_tests.rs::real_git_run_meets_contract`
+- A non-UTF-8 argument answers Failed (argument is not UTF-8) before git runs. `git_run_tests.rs::real_git_run_other_entry_points`
+
 ## RealGitRun::signing
 - Passes stdin through and answers git's reply. `git_run_tests.rs::real_git_run_other_entry_points`
 - No stdin is an empty input. `git_run_tests.rs::real_git_run_other_entry_points`

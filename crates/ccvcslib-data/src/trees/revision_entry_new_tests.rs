@@ -10,6 +10,7 @@ fn new_keeps_the_kind_id_and_path() {
         RevisionEntryKind::NestedRepository,
     ] {
         let entry = RevisionEntry::new(kind, "abc123", "src/a.rs");
+        assert_eq!(entry.path_bytes(), b"src/a.rs", "{kind:?}");
         assert_eq!((entry.kind(), entry.id.as_str(), entry.path.as_str()), (kind, "abc123", "src/a.rs"), "{kind:?}");
     }
 }

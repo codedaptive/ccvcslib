@@ -482,6 +482,7 @@
 - malformed size: Returns Failed naming the record without another request. `reads/git_files_at_revision_tests.rs::files_at_revision_requests_and_answers`
 - On git, class 3 (contract: files_at_revision): each revision lists its whole tree from a subfolder. `tests/vcs/git_vcs_revision_contents.rs::files_at_revision_lists_the_whole_tree_at_each_revision`
 - On git, class 1 (spec 24): lists the stored tree including the file absent from the replacement. `tests/vcs/git_vcs_stored_history.rs::files_at_revision_reads_stored_tree`
+- On git, class 1 (spec 42): lists every path with its stored bytes and replaces invalid UTF-8 only for display. `tests/vcs/git_vcs_revision_contents.rs::files_at_revision_keeps_stored_path_bytes`
 
 ## git_listing_size
 - refusals: Rejects incomplete or invalid revision ids and option-like or NUL-containing paths before running git. `reads/git_listing_size_tests.rs::listing_size_requests_and_answers`
@@ -496,6 +497,14 @@
 - environment: Requests HEAD with stored-object variables followed by the caller's read environment or no additional variables for writes. `reads/git_revision_tests.rs::revision_requests_and_answers`
 - answer: Trims the revision, rejects an empty answer and preserves NotAWorkingCopy. `reads/git_revision_tests.rs::revision_requests_and_answers`
 - On git, class 3 (contract: GitVcs reaches revision): returns HEAD from the root or a subfolder and NotAWorkingCopy outside. `tests/vcs/git_vcs_history.rs::revision_is_the_checked_out_commit_and_none_outside_a_working_copy`
+
+## object_batch_request
+- validation: No ids builds no request, a bad id refuses the batch, and valid ids keep order and repeats on stdin. `reads/object_batch_request_tests.rs::batch_request_validates_and_orders_ids`
+
+## git_stored_contents_up_to
+- refusals: No ids and invalid ids run nothing; a missing object or wrong object count is Failed. `reads/git_stored_contents_up_to_tests.rs::stored_contents_up_to_requests_and_answers`
+- batch: Sends every id with stored-object read variables and unlimited duration, passing the per-object byte limit even at zero. `reads/git_stored_contents_up_to_tests.rs::stored_contents_up_to_requests_and_answers`
+- On git, class 1 (spec 42): Reads past a blob larger than the read buffer and returns its prefix followed by the next blob. `tests/vcs/git_vcs_stored_objects.rs::stored_contents_up_to_reads_past_large_blob`
 
 ## git_stored_contents
 - refusals: Empty input returns no objects and an invalid id refuses the whole batch before git runs. `reads/git_stored_contents_tests.rs::stored_contents_requests_and_answers`

@@ -1,6 +1,41 @@
 ## GitRequest::new
 - Carries the folder, args, policy, env pairs, stdin and limit as given, with no control. `git_request/new_tests.rs::new_carries_each_field_and_no_control`
 
+## ObjectHeadsCut::new
+- Accepts zero through u64::MAX without allocating for the limit. `object_heads_cut_tests.rs::batch_frames`
+
+## ObjectHeadsCut::push
+- Holds at most 16 bytes after every push of a 100000-byte body with a 16-byte limit. `object_heads_cut_tests.rs::large_body_stays_bounded`
+- Keeps at most the requested bytes and drains the rest, including the trailer. `object_heads_cut_tests.rs::batch_frames`
+- Accepts a 1024-byte header and fails immediately at 1025 pending bytes. `object_heads_cut_tests.rs::batch_frames`
+- Rejects missing objects. `object_heads_cut_tests.rs::batch_frames`
+- Rejects invalid UTF-8 headers. `object_heads_cut_tests.rs::batch_frames`
+- Rejects missing, empty or extra fields. `object_heads_cut_tests.rs::batch_frames`
+- Rejects signed or overflowing sizes. `object_heads_cut_tests.rs::batch_frames`
+- Rejects a non-newline trailer. `object_heads_cut_tests.rs::batch_frames`
+- Preserves binary heads across every split and single-byte pushes. `object_heads_cut_tests.rs::every_byte_boundary`
+
+## ObjectHeadsCut::finish
+- Returns heads in order, including empty and repeated objects. `object_heads_cut_tests.rs::batch_frames`
+- Rejects an unfinished header. `object_heads_cut_tests.rs::batch_frames`
+- Rejects an unfinished body even after the head is complete. `object_heads_cut_tests.rs::batch_frames`
+- Rejects a missing trailer. `object_heads_cut_tests.rs::batch_frames`
+
+## GitRun::object_heads
+- Records the batch arguments, stdin, unlimited run limit and byte cap. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- longer: Keeps only the head. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- shorter: Keeps the entire object. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- exact: Keeps every byte including the final content newline. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- empty: Returns one empty head. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- zero: Returns an empty head per id. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- missing: Fails even with a zero cap. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- repeat: Returns both heads. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+- overlong: Fails on more than 1024 pending header bytes. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
+
+## ScriptedGitRun::object_heads
+- Records an errored batch and consumes only its answer. `scripted_git_run_tests.rs::batch_error_consumes_one_answer_and_records_the_call`
+- Panics naming the method for a wrong answer kind. `scripted_git_run_tests.rs::object_heads_requires_batch`
+
 ## GitRun::reply
 - deadline: Records the version Reply request with control present and returns scripted DeadlinePassed with no locks. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
 - cancel: Records the version Reply request with control present and returns scripted Cancelled with no locks. `git_run_contract_tests.rs::scripted_git_run_meets_contract`

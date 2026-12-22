@@ -73,3 +73,16 @@ fn stored_contents_reads_stored_blob() {
     git(&repo, &["replace", &original, &replacement]);
     assert_eq!(GitVcs::default().stored_contents(&repo, &[original]), Ok(vec![b"# fixture\n".to_vec()]));
 }
+
+#[test]
+fn stored_contents_up_to_reads_past_large_blob() {
+    let tmp = TempDir::new("stored-large-blob");
+    let repo = init_repo(&tmp.join("repo"));
+    let mut bytes = b"0123456789".to_vec();
+    bytes.resize(200_000, 0);
+    fs::write(repo.join("large"), bytes).unwrap();
+    let large = git_out(&repo, &["hash-object", "-w", "large"]);
+    let small = git_out(&repo, &["rev-parse", "HEAD:README.md"]);
+    assert_eq!(GitVcs::default().stored_contents_up_to(&repo, &[large, small], 10),
+        Ok(vec![b"0123456789".to_vec(), b"# fixture\n".to_vec()]));
+}

@@ -52,6 +52,13 @@
 - Stores the supplied entry kind. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
 - Keeps the object ID unchanged. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
 - Keeps the path unchanged. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
+- Initializes the stored bytes from the supplied path. `revision_entry_new_tests.rs::new_keeps_the_kind_id_and_path`
+
+## RevisionEntry::path_bytes
+- Returns the stored name even when the display path changes. `revision_entry_path_bytes_tests.rs::path_bytes_keeps_the_stored_name`
+
+## RevisionEntry::with_path_bytes
+- Sets the raw bytes without changing kind, ID, display path or size. `revision_entry_with_path_bytes_tests.rs::with_path_bytes_only_changes_bytes`
 
 ## RevisionEntry::size
 - Returns None for every kind built by new. `revision_entry_size_tests.rs::new_entries_have_unknown_size`

@@ -1,8 +1,8 @@
 use super::RealGitRun;
 use crate::{git_hook_run, git_program, locks_noted_after, CallScope};
 use crate::{
-    git_run_counted, git_run_lock_paths_full, git_run_no_config, git_run_output, git_run_signing,
-    git_run_with_input, run_under,
+    git_run_counted, git_run_lock_paths_full, git_run_no_config, git_run_object_heads, git_run_output,
+    git_run_signing, git_run_with_input, run_under,
 };
 use ccvcslib_data::{CallControl, VcsError};
 use ccvcslib_run_api::{GitLockPathsRequest, GitReply, GitRequest, GitRun};
@@ -58,6 +58,15 @@ impl GitRun for RealGitRun {
     fn counted(&self, request: &GitRequest) -> Result<(ExitStatus, u64, Vec<u8>), VcsError> {
         controlled(&request.control, || {
             git_run_counted(&request.cwd, &text_args(request)?, request.policy, &env(request), request.limit)
+        })
+    }
+
+    fn object_heads(&self, request: &GitRequest, max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
+        controlled(&request.control, || {
+            git_run_object_heads(
+                &request.cwd, &text_args(request)?, request.policy, &env(request), request.stdin.as_deref(),
+                request.limit, max_bytes,
+            )
         })
     }
 

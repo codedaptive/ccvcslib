@@ -358,7 +358,7 @@
 - Keeps spaces and tabs in paths. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 - Names records with missing or extra fields, including an empty ID or missing size. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 - Rejects empty paths. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
-- Rejects non-UTF-8 headers or paths. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
+- Rejects non-UTF-8 headers and keeps path bytes unchanged. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
 
 ## ls_tree_record_bytes
 - Splits the three header fields at spaces. `ls_tree_record_bytes_tests.rs::ls_tree_record_bytes_splits_the_record`
@@ -612,6 +612,7 @@
 - Rejects unsupported modes. `parse_tree_entry_tests.rs::parse_tree_entry_fails_on_bad_records`
 
 ## parse_tree_listing
+- Keeps non-UTF-8 path bytes and displays invalid sequences as U+FFFD. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
 - Returns files, executables and links with byte sizes and nested repositories with None in order. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
 - Reads zero and sizes beyond 32 bits. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`
 - Preserves Unicode and spaces in paths. `parse_tree_listing_tests.rs::parse_tree_listing_reads_records_in_order`

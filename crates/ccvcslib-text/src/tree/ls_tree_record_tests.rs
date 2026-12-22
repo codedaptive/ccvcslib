@@ -4,7 +4,7 @@ use ccvcslib_data::VcsError;
 
 const A: &str = "8baef1b4abc478178b004d62031cf7fe6db6f903";
 
-type Fields<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str);
+type Fields<'a> = (&'a str, &'a str, &'a str, &'a str, &'a [u8]);
 
 type Row<'a> = (Vec<u8>, Result<Fields<'a>, VcsError>);
 
@@ -19,8 +19,8 @@ fn ls_tree_record_splits_or_names_the_record() {
     let mut bad_header = b"100644 bl\xffob ".to_vec();
     bad_header.extend_from_slice(format!("{A} 12\tfile").as_bytes());
     let rows: Vec<Row> = vec![
-        (format!("100644 blob {A}      12\tsrc/my notes.rs").into_bytes(), Ok(("100644", "blob", A, "12", "src/my notes.rs"))),
-        (b"abc tree abcd -\ta\tb".to_vec(), Ok(("abc", "tree", "abcd", "-", "a\tb"))),
+        (format!("100644 blob {A}      12\tsrc/my notes.rs").into_bytes(), Ok(("100644", "blob", A, "12", b"src/my notes.rs"))),
+        (b"abc tree abcd -\ta\tb".to_vec(), Ok(("abc", "tree", "abcd", "-", b"a\tb"))),
         (
             format!("100644 blob {A} 12 file").into_bytes(),
             failed("ls-tree record \"100644 blob 8baef1b4abc478178b004d62031cf7fe6db6f903 12 file\""),
@@ -40,10 +40,7 @@ fn ls_tree_record_splits_or_names_the_record() {
             format!("100644 blob {A} 12\t").into_bytes(),
             failed("ls-tree record \"100644 blob 8baef1b4abc478178b004d62031cf7fe6db6f903 12\\t\""),
         ),
-        (
-            bad_path,
-            failed("ls-tree record \"100644 blob 8baef1b4abc478178b004d62031cf7fe6db6f903 12\\tsrc/a\u{fffd}.rs\""),
-        ),
+        (bad_path, Ok(("100644", "blob", A, "12", b"src/a\xfe.rs"))),
         (
             bad_header,
             failed("ls-tree record \"100644 bl\u{fffd}ob 8baef1b4abc478178b004d62031cf7fe6db6f903 12\\tfile\""),

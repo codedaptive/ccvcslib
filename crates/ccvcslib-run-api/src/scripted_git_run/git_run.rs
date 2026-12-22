@@ -26,6 +26,15 @@ impl GitRun for ScriptedGitRun {
         }
     }
 
+    fn object_heads(&self, request: &GitRequest, max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
+        let Some(GitScripted::Batch(stdout)) = self.next(GitAsked::ObjectHeads(request.clone(), max_bytes)) else {
+            panic!("object_heads: missing or wrong scripted answer");
+        };
+        let mut cut = crate::ObjectHeadsCut::new(max_bytes);
+        cut.push(&stdout?)?;
+        cut.finish()
+    }
+
     fn signing(&self, request: &GitRequest) -> Result<GitReply, VcsError> {
         match self.next(GitAsked::Signing(request.clone())) {
             Some(GitScripted::Reply(answer)) => answer,

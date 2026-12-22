@@ -67,6 +67,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         file_at_revision(dir, &id, "f"),
         files_at_revision(dir, &id),
         stored_contents(dir, &[]),
+        stored_contents_up_to(dir, &[], 10),
         tracked_entries(dir),
         file_bytes_at_revision(dir, &id, "f"),
         added_lines(dir, &id, &[]),
@@ -116,6 +117,13 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
 
 #[test]
 fn git_vcs_answers_through_vcs_reads() {
-    // A name not starting with `refs/` is Failed before anything runs.
     assert_eq!(main_ref(&GitVcs::default()), Err(VcsError::Failed("not a full ref name".into())));
+}
+
+#[test]
+fn git_vcs_answers_stored_contents_up_to_through_vcs_reads() {
+    fn read(vcs: &impl VcsReads) -> Result<Vec<Vec<u8>>, VcsError> {
+        vcs.stored_contents_up_to(Path::new(DIR), &["HEAD".into()], 10)
+    }
+    assert_eq!(read(&GitVcs::default()), Err(VcsError::Failed("not a revision id".into())));
 }

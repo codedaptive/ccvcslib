@@ -66,6 +66,25 @@ fn asked_records_each_method_and_request_in_answer_order() {
 }
 
 #[test]
+fn batch_error_consumes_one_answer_and_records_the_call() {
+    use ccvcslib_data::VcsError;
+    let run = ScriptedGitRun::new(vec![
+        GitScripted::Batch(Err(VcsError::Unavailable)),
+        GitScripted::Batch(Ok(b"a blob 3\nabc\n".to_vec())),
+    ]);
+    assert_eq!(run.object_heads(&request("cat-file"), 0), Err(VcsError::Unavailable));
+    assert_eq!(run.object_heads(&request("cat-file"), 1), Ok(vec![b"a".to_vec()]));
+    assert!(matches!(run.asked().as_slice(), [GitAsked::ObjectHeads(_, 0), GitAsked::ObjectHeads(_, 1)]));
+}
+
+#[test]
+#[should_panic(expected = "object_heads")]
+fn object_heads_requires_batch() {
+    let run = ScriptedGitRun::new(vec![GitScripted::Reply(Ok(GitReply::Ok(vec![])))]);
+    let _ = run.object_heads(&request("cat-file"), 1);
+}
+
+#[test]
 #[should_panic(expected = "signing")]
 fn wrong_answer_kind_names_the_method() {
     let run = ScriptedGitRun::new(vec![GitScripted::LockPaths(Ok(vec![]))]);

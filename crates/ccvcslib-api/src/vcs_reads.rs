@@ -203,6 +203,12 @@ pub trait VcsReads {
         Err(VcsError::Unavailable)
     }
 
+    /// 96. The first `max_bytes` bytes of each stored object, or all its bytes if shorter, in `ids` order with
+    /// repeats kept. The same rules as `stored_contents` apply: even a zero limit checks every id for existence.
+    fn stored_contents_up_to(&self, _dir: &Path, _ids: &[String], _max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
     /// 15. Every path the working copy tracks, whatever folder of it `dir` is, each once, relative to the top of the
     /// working copy, in the system's order, with where its file stands and its kind, from the mode the system records
     /// for the path (so an exec bit or a link holds where the working tree cannot show one). A system that cannot
@@ -732,6 +738,10 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     }
     fn stored_contents(&self, dir: &Path, ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
         Vcs::stored_contents(self, dir, ids)
+    }
+
+    fn stored_contents_up_to(&self, dir: &Path, ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
+        Vcs::stored_contents_up_to(self, dir, ids, max_bytes)
     }
     fn tracked_entries(&self, dir: &Path) -> Result<Vec<TrackedEntry>, VcsError> {
         Vcs::tracked_entries(self, dir)

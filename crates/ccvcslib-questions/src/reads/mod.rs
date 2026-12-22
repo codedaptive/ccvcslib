@@ -7,6 +7,8 @@ mod git_resolve_revision;
 mod git_resolve_revision_tests;
 mod git_revision;
 mod git_stored_contents;
+mod git_stored_contents_up_to;
+mod object_batch_request;
 mod optional_revision_reply;
 mod path_contents_at;
 mod git_bytes_only_reached_by;
@@ -45,6 +47,10 @@ mod git_revision_tests;
 #[cfg(test)]
 mod git_stored_contents_tests;
 #[cfg(test)]
+mod git_stored_contents_up_to_tests;
+#[cfg(test)]
+mod object_batch_request_tests;
+#[cfg(test)]
 mod git_system_version_tests;
 pub use git_bytes_only_reached_by::git_bytes_only_reached_by;
 pub use git_config_origin::git_config_origin;
@@ -56,6 +62,8 @@ pub use git_listing_size::git_listing_size;
 pub use git_resolve_revision::git_resolve_revision;
 pub use git_revision::git_revision;
 pub use git_stored_contents::git_stored_contents;
+pub use git_stored_contents_up_to::git_stored_contents_up_to;
+pub(crate) use object_batch_request::object_batch_request;
 pub use git_system_version::git_system_version;
 pub(crate) use file_bytes_at_revision_reply::file_bytes_at_revision_reply;
 pub(crate) use optional_revision_reply::optional_revision_reply;
