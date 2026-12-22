@@ -15,10 +15,10 @@ fn mark_outside_cone_selects_only_outside_entries() {
         "cannot read repo/blocked: permission denied"
     };
     for (absent, limit, entries, inside, marked, write, paths, expected) in [
-        (false, Bounded, &entries[..], &b"in\0"[..], &all[..], BoundedWrite, vec![], Ok(())),
+        (false, Bounded, &entries[..], &b"in\0"[..], &all[..], BoundedWrite, vec![], Ok(all.to_vec())),
         (true, Unlimited, entries, b"in\0", b"missing\0plain/blocked\0", Unlimited,
-            vec!["file", "link", "dir", "missing", "plain/blocked"], Ok(())),
-        (false, Bounded, entries, entries, b"", BoundedWrite, vec![], Ok(())),
+            vec!["file", "link", "dir", "missing", "plain/blocked"], Ok(b"missing\0plain/blocked\0".to_vec())),
+        (false, Bounded, entries, entries, b"", BoundedWrite, vec![], Ok(vec![])),
         (true, Bounded, b"missing\0blocked\0", b"", b"", BoundedWrite, vec!["missing", "blocked"],
             Err(ccvcslib_data::VcsError::Failed(denied.into()))),
     ] {

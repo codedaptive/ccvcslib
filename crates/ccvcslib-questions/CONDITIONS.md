@@ -831,6 +831,7 @@
 ## mark_outside_cone
 - Lists the index entries and feeds them unchanged to sparse-checkout check-rules. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
 - Marks only the entries outside the cone, and runs no update when there are none. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
+- Answers the NUL-separated paths it marked, empty when none. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
 - Under Bounded the update runs BoundedWrite; any other limit is kept. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
 - With only_absent, presence is read without following links; files, folders and links on disk are kept. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
 - A missing path and a path beneath a regular file are absent. `mark_outside_cone_tests.rs::mark_outside_cone_selects_only_outside_entries`
@@ -968,13 +969,15 @@
 - Only an empty prefix or one line feed is the working copy's top. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 - The base read into a private index with literal pathspecs. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 - A partial copy marks the entries outside its cone before the add; broken sparse rules are Failed. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
+- A partial copy reads the private index's staged records for the marked paths before the add and writes them back after it with one update-index --index-info (BoundedWrite); a full copy and a copy with nothing outside its cone read and write none; a failed write-back is Failed before write-tree. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 - Folder and exact-path excludes applied in the unlimited sparse add, without literal-pathspec mode. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 - write-tree (BoundedWrite) answers the tree id; the temp folder is removed on success and on failure. `git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`
 - Class 3 (contract: GitVcs reaches q57): Snapshots edited and new files with literal excludes without changing refs, HEAD or the index. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_snapshots_files_and_literal_excludes`
 - Class 1 (section 5, checked on git): Applies folder and exact-path excludes while adding files, retaining excluded tracked entries from the base. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_excludes_folders_and_exact_paths_while_adding`
 - Class 1 (section 5, checked on git): Treats metacharacters in excludes literally and keeps similarly named paths. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_excludes_literal_metacharacters`
 - Class 1 (section 5): Keeps absent paths outside the sparse cone at their base versions while taking edits inside it. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_preserves_paths_outside_sparse_cone`
-- Class 1 (section 5): Includes files present on disk outside the sparse cone. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_takes_files_outside_sparse_cone`
+- Class 1 (section 41, checked on git): Keeps base's mode and id at every base entry outside the sparse cone, on disk or not, and takes new files outside it. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_takes_files_outside_sparse_cone`
+- Class 1 (section 41, checked on git): A new file below a base file outside the cone is not taken; base's file stands. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_keeps_base_file_over_new_file_below_it_outside_cone`
 - Class 1 (section 5, what git leaves on disk): Snapshots changed and untracked files without rewriting the split index or creating a shared base. `tests/vcs/git_vcs_tree_writes.rs::no_refresh_files_as_tree_split_index_writes_no_shared_base`
 - Class 1 (section 5 q57): a copy with core.sparseCheckout=true and no pattern file is Failed with git's exit status and moves no ref or index. `tests/vcs/git_vcs_tree_writes.rs::files_as_tree_fails_in_sparse_copy_without_pattern_file`
 - Asks only its own reads and temporary-index writes, and no lock paths. `trees/git_files_as_tree_tests.rs::git_files_as_tree_requests_and_answers`

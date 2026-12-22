@@ -29,5 +29,5 @@ pub(crate) fn git_set_index_file(
         config,
         GitLimit::Unlimited,
         true,
-    )
+    ).map(drop)
 }

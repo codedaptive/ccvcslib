@@ -14,7 +14,7 @@ pub(crate) fn mark_outside_cone(
     config: &[&str],
     limit: GitLimit,
     only_absent: bool,
-) -> Result<(), VcsError> {
+) -> Result<Vec<u8>, VcsError> {
     let invoke = |args: &[&str], input: Option<&[u8]>, limit| {
         run.reply(&GitRequest::new(top, &[config, GIT_READ_CONFIG.as_slice(), args].concat(), policy, env, input, limit))
     };
@@ -30,10 +30,11 @@ pub(crate) fn mark_outside_cone(
         marked.push(0);
     }
     if marked.is_empty() {
-        return Ok(());
+        return Ok(marked);
     }
     let write_limit = if limit == GitLimit::Bounded { GitLimit::BoundedWrite } else { limit };
-    reply_bytes(invoke(&["update-index", "-z", "--skip-worktree", "--stdin"], Some(&marked), write_limit)?).map(drop)
+    reply_bytes(invoke(&["update-index", "-z", "--skip-worktree", "--stdin"], Some(&marked), write_limit)?)?;
+    Ok(marked)
 }
 
 fn on_disk(files: &impl GitFiles, path: &Path) -> Result<bool, VcsError> {

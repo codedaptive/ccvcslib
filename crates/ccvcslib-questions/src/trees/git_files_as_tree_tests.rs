@@ -38,6 +38,9 @@ fn git_files_as_tree_requests_and_answers() {
     let tree = || ok(&format!("{}\n", "2".repeat(40)));
     let success = Ok(Revision("2".repeat(40)));
     let broken = GitReply::Exit { status: Some(128), stderr: "no patterns\n".into(), args: vec![], signal: None };
+    let failed = GitReply::Exit { status: Some(128), stderr: "index write failed\n".into(), args: vec![], signal: None };
+    let records = "100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0\tin\x00\
+                   100755 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0\tout\0";
     let cfg = "diff.autoRefreshIndex=false";
     let env = "temp literal";
     let id = "1".repeat(40);
@@ -48,16 +51,23 @@ fn git_files_as_tree_requests_and_answers() {
         ("repo", vec!["-c", cfg, "ls-files", "-z"], env, None, Bounded),
         ("repo", vec!["-c", cfg, "sparse-checkout", "check-rules", "-z"], env, Some(&b"in\0out\0"[..]), Bounded),
         ("repo", vec!["-c", cfg, "update-index", "-z", "--skip-worktree", "--stdin"], env, Some(b"out\0"), BoundedWrite),
+        ("repo", vec!["-c", cfg, "ls-files", "-s", "-z"], env, None, Bounded),
         ("repo", add, "temp", None, Unlimited),
+        ("repo", vec!["update-index", "-z", "--index-info"], env,
+            Some(b"100755 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0\tout\0"), BoundedWrite),
         ("repo", vec!["write-tree"], env, None, BoundedWrite),
     ];
     for (steps, replies, expected) in [
         (vec![0], vec![ok("sub/\n")], Err(VcsError::Failed("not the top of a working copy".into()))),
         (vec![0,1], vec![ok(""), GitReply::Unavailable], Err(VcsError::Unavailable)),
-        (vec![0,1,2,6,7], vec![ok(""), ok(""), ok("false"), ok(""), tree()], success.clone()),
+        (vec![0,1,2,7,9], vec![ok(""), ok(""), ok("false"), ok(""), tree()], success.clone()),
         (vec![0,1,2,3,4], vec![ok("\n"), ok(""), ok("true"), ok("in\0out\0"), broken],
             Err(VcsError::Failed(VcsFailure::new("no patterns", Some(128))))),
-        (vec![0,1,2,3,4,5,6,7], vec![ok("\n"), ok(""), ok("true"), ok("in\0out\0"), ok("in\0"), ok(""), ok(""), tree()], success),
+        (vec![0,1,2,3,4,5,6,7,8,9], vec![ok("\n"), ok(""), ok("true"), ok("in\0out\0"), ok("in\0"),
+            ok(""), ok(records), ok(""), ok(""), tree()], success.clone()),
+        (vec![0,1,2,3,4,7,9], vec![ok("\n"), ok(""), ok("true"), ok("in\0out\0"), ok("in\0out\0"), ok(""), tree()], success),
+        (vec![0,1,2,3,4,5,6,7,8], vec![ok("\n"), ok(""), ok("true"), ok("in\0out\0"), ok("in\0"),
+            ok(""), ok(records), ok(""), failed], Err(VcsError::Failed(VcsFailure::new("index write failed", Some(128))))),
     ] {
         let files = files();
         let run = ScriptedGitRun::new(replies.into_iter().map(|r| GitScripted::Reply(Ok(r))).collect());
