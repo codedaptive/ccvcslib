@@ -1954,7 +1954,9 @@ feature; it ships with the lineage tag or later.
   `None`, and so is any entry from a system that cannot say.
 - **No signature changes.** The size is a crate-visible field read through `size()`, as `kind` is read through
   `kind()`. `RevisionEntry` has never been buildable by a struct literal outside the crate (its `kind` is
-  crate-visible since 1.0.0), so no caller breaks. `RevisionEntry::new` keeps its arguments and gives `None`.
+  crate-visible since 1.0.0), so no caller breaks. `RevisionEntry::new` keeps its arguments and gives `None`. The
+  question sets the size through `#[doc(hidden)] pub fn with_size(self, size: Option<u64>) -> RevisionEntry`, which
+  changes only the size.
 - **The run.** The same one run, with `-l`: `git ls-tree -r -l -z <revision>`, which prints the size between the id
   and the tab, right-aligned with spaces, and `-` for a nested repository. A size that is neither digits nor `-` on
   a file or link, or `-` on one, makes the answer `Failed`, as an unknown mode does.
@@ -2009,7 +2011,7 @@ whole answer `Failed`. And question 14 reads each object whole.
     is read through `size()` (section 40). `RevisionEntry` cannot be built by a struct literal outside the crate, so
     no caller breaks. `RevisionEntry::new` keeps its arguments and takes the bytes from `path`. The question sets
     the bytes through `#[doc(hidden)] pub fn with_path_bytes(self, bytes: Vec<u8>) -> RevisionEntry`, as it sets
-    the size through `with_size` (section 38, rule 6).
+    the size through `with_size` (section 40).
   - **The run** is unchanged: the same one `git ls-tree -r -l -z <revision>`. With `-z`, git prints each path
     unquoted, as stored. The record's header (mode, type, id and size) is still read as text, and a header that is
     not UTF-8 is still `Failed`. Only the path is read as bytes.

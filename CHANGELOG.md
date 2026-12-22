@@ -4,6 +4,19 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.3.0 — 2026-12-22
+
+**Paths as stored in a revision's listing, and the first bytes of stored objects.**
+
+What changes:
+
+- `files_at_revision` (question 13) answers every entry whatever bytes its name holds. `RevisionEntry::path_bytes()`
+  gives the path exactly as the revision stores it. For a name that is not UTF-8, `path` holds the name as text with
+  each invalid sequence replaced by U+FFFD; one such name no longer makes the whole listing `Failed` (spec section 42).
+- New question 96 `stored_contents_up_to(dir, ids, max_bytes)` answers each object's first `max_bytes` bytes, holding
+  no more than that of any object, whatever its size (spec section 42).
+- Existing signatures are unchanged.
+
 ## 1.2.0 — 2026-12-22
 
 **A folder's lineage, sizes on a revision's files, and the library split into seven layer crates.**
