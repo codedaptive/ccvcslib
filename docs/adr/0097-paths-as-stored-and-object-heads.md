@@ -11,6 +11,14 @@
 - New question 96, `stored_contents_up_to(dir, ids, max_bytes)`, with a new `GitRun` method, `object_heads`
   (section 38, rule 4).
 - Question 46's `TreeEntry` gains no size.
+- Build points settled for Coord-lib #3600:
+  - question 96 returns a `Result` and is on `Vcs` as question 14 is;
+  - `object_heads`' signature is in rule 4's table;
+  - a header line over 1024 bytes is `Failed`;
+  - `with_path_bytes` is hidden, as `with_size` is;
+  - the stream cutter is one pure function in `ccvcslib-run-api`, shared by the real run and the stand-in.
+- Not chosen for the cutter: adding a run-api to text edge to the layer table. Rule 2 already puts the cutter in
+  run-api, the lowest crate that covers both callers, so Bob's table needs no change.
 
 ## Why
 - One name Ting cannot change made every walk of that revision fail. Reading a 500 MB blob whole to get its first

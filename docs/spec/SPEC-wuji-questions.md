@@ -1803,7 +1803,7 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    | `reply` | a plain run answering git's reply | |
    | `output` | a run answering stdout and stderr both | |
    | `counted` | a counted stream | stdin |
-   | `object_heads` | a `cat-file --batch` stream, each object kept to its first bytes (section 42) | |
+   | `object_heads` | `(request, max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError>`: a `cat-file --batch` stream, each object kept to its first bytes (section 42) | |
    | `signing` | the signing run (section 27) | the limit |
    | `hook` | a hook run (section 9) | stdin, the limit |
    | `no_config` | a run in a fresh run folder with no config | the limit |
@@ -1812,7 +1812,7 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    | `armed` | whether the thread's call scope is armed | |
    | `program` | the git found once (section 29), or its `VcsError` | |
 
-   Each method keeps today's answer to an argument that is not UTF-8: `counted`, `hook` and `no_config` answer
+   Each method keeps today's answer to an argument that is not UTF-8: `counted`, `object_heads`, `hook` and `no_config` answer
    `Failed`.
    - **The stand-in** answers a scripted exit, stdout and stderr per request and records each request.
    - **The contract suite** runs against `ccvcslib-git-run` (real git, zit) and against the stand-in (zut). It covers
@@ -2005,9 +2005,11 @@ whole answer `Failed`. And question 14 reads each object whole.
     all UTF-8 the answer is the one 1.2.0 gives. For a name that is not UTF-8, `path` is the name as text, each
     invalid sequence replaced by U+FFFD (as `String::from_utf8_lossy` gives it). It is shown, never used to reach
     the entry. A caller that reads or writes an entry by its path uses `path_bytes`, or `id` with question 14 or 96.
-  - **No signature changes.** The bytes are a crate-visible field read through `path_bytes()`, as `size` is read
-    through `size()` (section 40). `RevisionEntry` cannot be built by a struct literal outside the crate, so no
-    caller breaks. `RevisionEntry::new` keeps its arguments and takes the bytes from `path`.
+  - **No existing signature changes.** The bytes are a crate-visible field read through `path_bytes()`, as `size`
+    is read through `size()` (section 40). `RevisionEntry` cannot be built by a struct literal outside the crate, so
+    no caller breaks. `RevisionEntry::new` keeps its arguments and takes the bytes from `path`. The question sets
+    the bytes through `#[doc(hidden)] pub fn with_path_bytes(self, bytes: Vec<u8>) -> RevisionEntry`, as it sets
+    the size through `with_size` (section 38, rule 6).
   - **The run** is unchanged: the same one `git ls-tree -r -l -z <revision>`. With `-z`, git prints each path
     unquoted, as stored. The record's header (mode, type, id and size) is still read as text, and a header that is
     not UTF-8 is still `Failed`. Only the path is read as bytes.
@@ -2016,15 +2018,19 @@ whole answer `Failed`. And question 14 reads each object whole.
     quoting. The answer is then three entries: `caf\xe9`'s with `path_bytes` `caf\xe9` and `path` `caf\u{fffd}`,
     and the other two as 1.2.0 gives them. The test makes the tree the same way, with no file on disk, so it runs on
     every system.
-- **96. `stored_contents_up_to(dir, ids: &[String], max_bytes: u64) -> Vec<Vec<u8>>`** (`VcsReads`).
+- **96. `stored_contents_up_to(dir, ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError>`**
+  (`VcsReads`, and on `Vcs` as question 14 is: a default answering `Unavailable`, forwarded by the blanket
+  `VcsReads` impl, and answered by `GitVcs` and `GitVcsUnder`).
   - **The answer.** For each object `ids` names, in that order with repeats kept, its first `max_bytes` bytes: the
     whole object when it is shorter. `max_bytes` 0 answers an empty vector for each id, and every id is still
     checked to exist.
   - **The same rules as question 14.** Each id must be an object id, checked before git runs (`Failed("not a
     revision id")`). No ids is an empty answer without running anything. An id with no object is `Failed`. It runs
     with the same environment: stored bytes, never a replace ref's, and no lazy fetch in a partial clone.
-  - **Memory is bounded.** The answer never holds more than `max_bytes` bytes of any object, plus one read buffer.
-    The rest of each object is read from git and dropped as it arrives, never held. So a 500 MB blob costs a buffer,
+  - **Memory is bounded per object.** The answer holds at most `max_bytes` bytes of each object, so it grows with
+    the number of ids, plus one read buffer. The rest of each object is read from git and dropped as it arrives,
+    never held. A header line longer than 1024 bytes is `Failed`, so a corrupt stream with no newline cannot grow
+    memory (a real header is at most about 100 bytes). So a 500 MB blob costs a buffer,
     not 500 MB. Ting reads a first line with `max_bytes` 4096 and cuts at the first `\n` itself. The question knows
     nothing of lines.
   - **The run.** One `git cat-file --batch`, ids on stdin, through the new `GitRun` method `object_heads(request,
@@ -2032,8 +2038,14 @@ whole answer `Failed`. And question 14 reads each object whole.
     of the `<size>` that follow, and reads past the rest and its newline. A `<id> missing` line is `Failed`, as
     question 14 answers it. A header it cannot read is `Failed`. Checked on git 2.54: the framing is `<id> <type>
     <size>\n`, the bytes, then `\n`; an empty object is `<id> blob 0\n\n`; an absent id is `<id> missing\n`. No
-    time limit (`GitLimit::Unlimited`), as question 14 has: how much git sends is the caller's. Only a caller's deadline or cancel handle (section 11) stops it.
-  - **Its stand-in and contract rows.** The stand-in answers a scripted `cat-file --batch` stdout cut the same way.
+    time limit (`GitLimit::Unlimited`), as question 14 has: how much git sends is the caller's. Only a caller's
+    deadline or cancel handle (section 11) stops it.
+  - **One cutter, in `ccvcslib-run-api`.** The cut is one pure function that reads a `cat-file --batch` stream as
+    it arrives and keeps each object's first `max_bytes` bytes. It lives in `ccvcslib-run-api`, the lowest crate
+    covering its two callers: the real `object_heads` in `ccvcslib-git-run` and the stand-in in `ccvcslib-run-api`
+    itself (rule 2). The layer table is unchanged: `ccvcslib-run-api` still depends on data only.
+  - **Its stand-in and contract rows.** The stand-in answers a scripted `cat-file --batch` stdout cut by the same
+    function, so the cut is proven in the stand-in's zut and on real git.
     The contract suite runs, against real git and against the stand-in:
     - an object longer than `max_bytes`;
     - one shorter;
@@ -2041,7 +2053,8 @@ whole answer `Failed`. And question 14 reads each object whole.
     - an empty object;
     - `max_bytes` 0;
     - a missing id;
-    - repeats.
+    - repeats;
+    - a header line over 1024 bytes with no newline.
   - **Reading by a byte path.** Ting asked to read by id or by byte path. No new question is needed for the path:
     question 46 takes a `Path` that is bytes on macOS and Linux and answers the entry's id. Question 13's entries
     carry their id too. Questions 12 and 17 take a `&str` path and are unchanged.
