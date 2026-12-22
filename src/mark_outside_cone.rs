@@ -13,17 +13,6 @@ use super::{GitEnvPolicy, VcsError};
 use std::collections::HashSet;
 use std::path::Path;
 
-/// Marks skip-worktree the entries of the index `env` names that lie outside the cone of the partial copy whose top
-/// is `top` (the caller has read that the copy is partial, `is_partial_copy`); with `only_absent`, only those whose
-/// file is absent from disk. Only sets bits: it clears none, and writes or removes no file. `ls-files -z` lists the
-/// entries, `sparse-checkout check-rules -z` (given them on stdin) answers those the copy's sparse patterns take in,
-/// and `update-index -z --skip-worktree --stdin` marks the rest, skipped when there are none. All three run in
-/// `top`, so every path is read and written from the top of the working copy. The cone is read from the patterns,
-/// not from the copy's own index, so an entry that index does not hold is placed by the same rule git's own add
-/// uses. With `only_absent`, an entry's file is on disk or absent by `on_disk`, at `top` joined with its path
-/// (`path_from_bytes`, so off unix a path that is not UTF-8 is Failed); without it, neither is called. Each run
-/// under `limit`, but `update-index` under `BoundedWrite` (never taken as stuck) when `limit` is `Bounded`, with
-/// `config` (git options) then `GIT_READ_CONFIG` before its subcommand.
 pub(crate) fn mark_outside_cone(
     policy: GitEnvPolicy,
     top: &Path,
@@ -31,7 +20,7 @@ pub(crate) fn mark_outside_cone(
     config: &[&str],
     limit: GitLimit,
     only_absent: bool,
-) -> Result<(), VcsError> {
+) -> Result<Vec<u8>, VcsError> {
     let run = |args: &[&str], input: Option<&[u8]>, limit| {
         git_run_with_input(top, &[config, GIT_READ_CONFIG.as_slice(), args].concat(), policy, env, input, limit)
     };
@@ -47,10 +36,11 @@ pub(crate) fn mark_outside_cone(
         marked.push(0);
     }
     if marked.is_empty() {
-        return Ok(());
+        return Ok(marked);
     }
     let write_limit = if limit == GitLimit::Bounded { GitLimit::BoundedWrite } else { limit };
-    reply_bytes(run(&["update-index", "-z", "--skip-worktree", "--stdin"], Some(&marked), write_limit)).map(drop)
+    reply_bytes(run(&["update-index", "-z", "--skip-worktree", "--stdin"], Some(&marked), write_limit))?;
+    Ok(marked)
 }
 
 /// Whether anything is at `path` on disk, read as git's own sparse code decides presence, with lstat (metadata read

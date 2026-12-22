@@ -4,6 +4,19 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.7 — 2026-12-21
+
+**`files_as_tree` keeps `base`'s value for every entry outside a partial copy's cone, on disk or not.**
+
+What changes:
+
+- Question 57, in a partial copy, keeps `base`'s mode and id for every entry `base` holds outside the cone, whether
+  or not its file is on disk. Before, a file on disk over such an entry was taken, so a save could record that
+  file's content instead of `base`'s (spec q57).
+- A new file outside the cone at a path `base` lacks is still taken; a new file below a path `base` holds as a file
+  outside the cone is not.
+- It moves no ref and writes no index, as before. No signature changes.
+
 ## 1.0.6 — 2026-12-12
 
 **`move_working_copy` refuses, naming the file, when the move would remove an untracked file.**
