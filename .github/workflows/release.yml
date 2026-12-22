@@ -7,8 +7,14 @@ on:
     tags:
       # A tag with a qualifier (v1.2.0-rc1) is accepted here and publishes nothing.
       - 'v*'
-  # Manual run: packages the crate (which compiles it) and nothing more. It never publishes.
+  # Manual run: with no tag it packages the crate (which compiles it) and nothing more. With a tag it publishes that
+  # existing tag, from main's copy of this file: for a tag whose own copy of this file could not publish.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'An existing v* tag to publish (leave empty to only package)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -16,13 +22,13 @@ permissions:
 env:
   # The tag name reaches steps only as RELEASE_TAG, a plain environment value, never templated into a script, and is
   # checked against a strict version pattern before any use.
-  RELEASE_TAG: ${{ github.ref_name }}
+  RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
 
 jobs:
   package:
     name: Package only (manual run)
     # Reads no secret, so it runs outside the release environment.
-    if: ${{ github.event_name != 'push' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
@@ -38,7 +44,7 @@ jobs:
   publish:
     name: Publish to crates.io
     # The tag push is the trust boundary: the `if` below runs this job on a tag push only. The release environment
-    # holds CARGO_REGISTRY_TOKEN; its deployment rule on GitHub, not this file, admits v* tags only.
+    # holds the secret CARGO_REGISTRY_MASTER_TOKEN; its deployment rule on GitHub, not this file, admits v* tags only.
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
     environment: release
     runs-on: ubuntu-22.04
@@ -72,10 +78,62 @@ jobs:
       - name: Publish to crates.io
         if: ${{ env.PUBLISH == 'yes' }}
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_MASTER_TOKEN }}
         run: |
           if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
-            echo "ccvcslib: the secret CARGO_REGISTRY_TOKEN is not set in the release environment; nothing was published" >&2
+            echo "ccvcslib: the secret CARGO_REGISTRY_MASTER_TOKEN is not set in the release environment; nothing was published" >&2
+            exit 1
+          fi
+          cargo publish --workspace --locked
+
+  publish-tag:
+    name: Publish a named tag to crates.io (manual run)
+    # The release environment admits tag refs only, and a manual run's ref is a branch, so this job runs outside it and
+    # reads the org secret directly. Its trust boundary is the `if`: main's copy of this file, a tag name that already
+    # exists, and a tag commit that is in main's history. The tag name reaches checkout only as a tag ref, which
+    # checkout refuses when no such tag exists, and every later step reads it as RELEASE_TAG.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+
+      - name: Check the tag and the version
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+(\.[0-9]+){2}(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "ccvcslib: invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "ccvcslib: $RELEASE_TAG is not in main's history; nothing was published" >&2
+            exit 1
+          fi
+          VERSION="${RELEASE_TAG#v}"
+          CRATE_VERSIONS="$(cargo metadata --no-deps --format-version 1 --locked | python3 -c 'import sys,json;print(" ".join(sorted({p["version"] for p in json.load(sys.stdin)["packages"]})))')"
+          if [ "$CRATE_VERSIONS" != "$VERSION" ]; then
+            echo "ccvcslib: the workspace's crate versions ($CRATE_VERSIONS) do not all equal the tag $RELEASE_TAG" >&2
+            exit 1
+          fi
+          if [[ "$VERSION" == *-* ]]; then
+            echo "PUBLISH=no" >> "$GITHUB_ENV"
+            echo "$RELEASE_TAG carries a qualifier: nothing is published."
+          else
+            echo "PUBLISH=yes" >> "$GITHUB_ENV"
+          fi
+
+      - name: Publish to crates.io
+        if: ${{ env.PUBLISH == 'yes' }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_MASTER_TOKEN }}
+        run: |
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "ccvcslib: the secret CARGO_REGISTRY_MASTER_TOKEN is not set; nothing was published" >&2
             exit 1
           fi
           cargo publish --workspace --locked
