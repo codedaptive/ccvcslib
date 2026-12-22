@@ -8,8 +8,9 @@
 - Question 57: in a partial copy, every entry of `base` outside the cone keeps `base`'s value, on disk or not. A file
   on disk outside the cone is taken only at a path `base` does not hold, and not under a path `base` holds there as
   a file. This replaces ADR 0056's "a file on disk outside the cone is taken as any other".
-- New section 41: the rule, the build (`base`'s mode and id written back over the skip-worktree entries with
-  `update-index --index-info` after `add --sparse -A`), and the check on git 2.54. Batch 35.
+- New section 41: the rule, the build (`base`'s mode and id written back over the list of `base`'s out-of-cone
+  entries, not the index's marks, with `update-index --index-info` after `add --sparse -A`), and the check on git
+  2.54. Batch 35.
 
 ## Why
 - Data loss in Wuji (#16036): in a partial copy, a stale file outside the cone at a path `base` holds was saved over

@@ -384,8 +384,9 @@ Every write follows section 1, and also:
   placed too; a copy with `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is
   `Failed`; it moves no ref and writes no index. Done by marking `base`'s entries outside the cone skip-worktree in
   the temporary index, then `add --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without
-  the marks drops those entries), then writing `base`'s mode and id back over each marked entry with `update-index
-  --index-info` before `write-tree`. The excludes are left
+  the marks drops those entries), then writing `base`'s mode and id back over each of `base`'s entries outside the
+  cone, the same list the marking was given (not the index's marks, which the add clears on a file it finds on
+  disk), with `update-index --index-info` before `write-tree`. The excludes are left
   out while the files are taken, never removed after. Nothing under an excluded folder, and nothing at an excluded
   path, is taken from the disk or hashed, and every entry `base` holds there stays as `base` has it, on disk or not.
   `Exclude` is:
@@ -1971,9 +1972,11 @@ save recorded whatever stale file sat there in place of `base`'s value. Wuji's d
   `Failed` for a path outside the cone. A new file under a path `base` holds outside the cone as a file is not
   taken: `base`'s file stands.
 - **Inside the cone, and in a full copy, nothing changes.** Excludes are unchanged too.
-- **The build.** After `add --sparse -A`, `base`'s mode and id are written back over each entry marked skip-worktree
-  (the entries of `base` outside the cone) with one `update-index --index-info` on the temporary index, then
-  `write-tree`. The write-back is an index writer on the private index, so it is bounded and never taken as stuck,
+- **The build.** After `add --sparse -A`, `base`'s mode and id are written back over each of `base`'s entries
+  outside the cone with one `update-index --index-info` on the temporary index, then `write-tree`. The set written
+  back is the list of entries the build gave the skip-worktree marking, never the marks read back from the index:
+  on git 2.54 the add clears the mark on an entry whose file is on disk (`outside/over`), so the marks miss exactly
+  the entries this section protects (Coord-lib #3415). The write-back is an index writer on the private index, so it is bounded and never taken as stuck,
   as `read-tree` is (section 1, rule 7). A file on disk at such a path is still read and hashed by the add; its
   blob is left unused.
 - **Checked on git 2.54:** cone `src`, `base` holding `outside/kept` and `outside/over`; on disk a new
