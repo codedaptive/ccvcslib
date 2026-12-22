@@ -346,9 +346,6 @@ fn files_as_tree_preserves_paths_outside_sparse_cone() {
     assert_index_unchanged(&repo, index, "files_as_tree in a sparse cone");
 }
 
-/// Question 57 in a cone copy: `base`'s entries outside the cone absent from disk keep `base`'s blob (one the copy's
-/// own index holds, and one only `base` holds), files on disk outside the cone are taken (new, or written over a
-/// `base` entry), an in-cone file removed from disk is taken as deleted, and the reply is never Failed.
 #[test]
 fn files_as_tree_takes_files_outside_sparse_cone() {
     let tmp = TempDir::new("files-tree-cone");
@@ -375,10 +372,32 @@ fn files_as_tree_takes_files_outside_sparse_cone() {
         ("outside/kept", Some("outside base")),
         ("far/ahead", Some("only in base")),
         ("outside/new", Some("new outside")),
-        ("outside/over", Some("written outside")),
+        ("outside/over", Some("over base")),
         ("README.md", Some("# fixture")),
         ("src/deep/sub/leaf.ts", None),
     ];
+    for (path, expected) in rows {
+        let found = names.lines().any(|name| name == path)
+            .then(|| git_out(&repo, &["show", &format!("{}:{path}", tree.0)]));
+        assert_eq!(found.as_deref(), expected, "{path}");
+    }
+}
+
+#[test]
+fn files_as_tree_keeps_base_file_over_new_file_below_it_outside_cone() {
+    let tmp = TempDir::new("files-tree-cone-file-parent");
+    let repo = init_repo(&tmp.join("repo"));
+    fs::create_dir_all(repo.join("outside")).unwrap();
+    fs::write(repo.join("outside/over"), "over base\n").unwrap();
+    let base = Revision(commit_all(&repo, "cone base"));
+    git(&repo, &["sparse-checkout", "set", "--cone", "src"]);
+    assert!(!repo.join("outside/over").exists());
+    fs::create_dir_all(repo.join("outside/over")).unwrap();
+    fs::write(repo.join("outside/over/x"), "below base file\n").unwrap();
+    let answer = GitVcs::default().files_as_tree(&repo, &base, &[]);
+    let Ok(tree) = answer else { panic!("files_as_tree in a cone copy: {answer:?}") };
+    let names = git_out(&repo, &["ls-tree", "-r", "--name-only", &tree.0]);
+    let rows = [("outside/over", Some("over base")), ("outside/over/x", None)];
     for (path, expected) in rows {
         let found = names.lines().any(|name| name == path)
             .then(|| git_out(&repo, &["show", &format!("{}:{path}", tree.0)]));
