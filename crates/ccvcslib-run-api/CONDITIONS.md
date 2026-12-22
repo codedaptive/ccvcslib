@@ -2,24 +2,24 @@
 - Carries the folder, args, policy, env pairs, stdin and limit as given, with no control. `git_request/new_tests.rs::new_carries_each_field_and_no_control`
 
 ## ObjectHeadsCut::new
-- Accepts zero through u64::MAX without allocating for the limit. `object_heads_cut_tests.rs::batch_frames`
+- Accepts zero through u64::MAX without allocating for the limit. `object_heads_cut/push_tests.rs::batch_frames`
 
 ## ObjectHeadsCut::push
-- Holds at most 16 bytes after every push of a 100000-byte body with a 16-byte limit. `object_heads_cut_tests.rs::large_body_stays_bounded`
-- Keeps at most the requested bytes and drains the rest, including the trailer. `object_heads_cut_tests.rs::batch_frames`
-- Accepts a 1024-byte header and fails immediately at 1025 pending bytes. `object_heads_cut_tests.rs::batch_frames`
-- Rejects missing objects. `object_heads_cut_tests.rs::batch_frames`
-- Rejects invalid UTF-8 headers. `object_heads_cut_tests.rs::batch_frames`
-- Rejects missing, empty or extra fields. `object_heads_cut_tests.rs::batch_frames`
-- Rejects signed or overflowing sizes. `object_heads_cut_tests.rs::batch_frames`
-- Rejects a non-newline trailer. `object_heads_cut_tests.rs::batch_frames`
-- Preserves binary heads across every split and single-byte pushes. `object_heads_cut_tests.rs::every_byte_boundary`
+- Holds at most 16 bytes after every push of a 100000-byte body with a 16-byte limit. `object_heads_cut/held_tests.rs::large_body_stays_bounded`
+- Keeps at most the requested bytes and drains the rest, including the trailer. `object_heads_cut/push_tests.rs::batch_frames`
+- Accepts a 1024-byte header and fails immediately at 1025 pending bytes. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects missing objects. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects invalid UTF-8 headers. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects missing, empty or extra fields. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects signed or overflowing sizes. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects a non-newline trailer. `object_heads_cut/push_tests.rs::batch_frames`
+- Preserves binary heads across every split and single-byte pushes. `object_heads_cut/push_tests.rs::every_byte_boundary`
 
 ## ObjectHeadsCut::finish
-- Returns heads in order, including empty and repeated objects. `object_heads_cut_tests.rs::batch_frames`
-- Rejects an unfinished header. `object_heads_cut_tests.rs::batch_frames`
-- Rejects an unfinished body even after the head is complete. `object_heads_cut_tests.rs::batch_frames`
-- Rejects a missing trailer. `object_heads_cut_tests.rs::batch_frames`
+- Returns heads in order, including empty and repeated objects. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects an unfinished header. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects an unfinished body even after the head is complete. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects a missing trailer. `object_heads_cut/push_tests.rs::batch_frames`
 
 ## GitRun::object_heads
 - Records the batch arguments, stdin, unlimited run limit and byte cap. `git_run_contract_tests.rs::scripted_git_run_meets_contract`
