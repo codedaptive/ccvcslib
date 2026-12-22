@@ -4,7 +4,7 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
-## 1.1.0 — 2026-12-19
+## 1.1.0 — 2026-12-22
 
 **Pushes that also answer what the remote printed, and a hook that keeps the caller's identity.**
 
@@ -14,9 +14,24 @@ What changes:
   per-ref `outcomes` that 69 and 69a answer, and beside them `remote_messages`, the lines the remote printed for the
   whole push, in order and not tied to any ref (spec section 36).
 - `GitEnvPolicy::Hook` keeps the caller's four identity variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
-  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`); dates and every other `GIT_*` are still removed (spec section 37).
+  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`) beside `GIT_EXEC_PATH`; dates and every other `GIT_*` are still
+  removed (spec section 37).
 - Every test declares its level; the git 2.46.0 floor tests run only on the floor build and fail on any other git.
+- Question 57 keeps `base`'s value outside a partial copy's cone, as in 1.0.7.
 - Existing signatures are unchanged.
+
+## 1.0.7 — 2026-12-21
+
+**`files_as_tree` keeps `base`'s value for every entry outside a partial copy's cone, on disk or not.**
+
+What changes:
+
+- Question 57, in a partial copy, keeps `base`'s mode and id for every entry `base` holds outside the cone, whether
+  or not its file is on disk. Before, a file on disk over such an entry was taken, so a save could record that
+  file's content instead of `base`'s (spec q57).
+- A new file outside the cone at a path `base` lacks is still taken; a new file below a path `base` holds as a file
+  outside the cone is not.
+- It moves no ref and writes no index, as before. No signature changes.
 
 ## 1.0.6 — 2026-12-12
 
