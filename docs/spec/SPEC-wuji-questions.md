@@ -362,15 +362,18 @@ Every write follows section 1, and also:
   itself is batch 3). gitio `git_replay.rs`, `read_replay.rs`, `git_replay_available.rs`.
 - **57. `files_as_tree(dir, base: &Revision, excludes: &[Exclude]) -> Revision`** (W7). Every file in `dir`'s working
   copy (dir must be its top) that git does not ignore, tracked files and untracked files not ignored, taken into a
-  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries. In a partial copy, an
-  entry of `base` outside the cone that is absent from disk keeps `base`'s value and is never taken as deleted; a
-  file on disk outside the cone (new, or written over such an entry) is taken as any other file is; the reply is
-  never `Failed` for a path outside the cone. The cone is read from the copy's sparse patterns (`git sparse-checkout
-  check-rules`, git 2.41), not from its index, so an entry only `base` holds is placed too; a copy with
-  `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is `Failed`. Done by marking
-  `base`'s entries outside the cone skip-worktree in the
-  temporary index, then `add --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without the
-  marks drops those entries). The excludes are left
+  tree that starts from `base`, so paths outside a partial copy's cone keep `base`'s entries. In a partial copy,
+  every entry of `base` outside the cone keeps `base`'s value, on disk or not: it is never taken as deleted, and a
+  file on disk at its path is never taken over it (v1.0.7, for Wuji #16036). A file on disk outside the cone at a
+  path `base` does not hold is taken as any other file is, except under a path `base` holds there as a file, where
+  `base`'s entry stands. The reply is never `Failed` for a path outside the cone. The cone is read from the copy's
+  sparse patterns (`git sparse-checkout check-rules`, git 2.41), not from its index, so an entry only `base` holds
+  is placed too; a copy with `core.sparseCheckout=true` and no sparse-checkout file is broken, and the reply is
+  `Failed`. Done by marking `base`'s entries outside the cone skip-worktree in the temporary index, then `add
+  --sparse -A` (`--sparse` is older than the write floor; plain `--sparse` without the marks drops those entries),
+  then writing `base`'s mode and id back over each of `base`'s entries outside the cone, the same list the marking
+  was given (not the index's marks, which the add clears on a file it finds on disk), with `update-index
+  --index-info` before `write-tree`. The excludes are left
   out while the files are taken, never removed after. Nothing under an excluded folder, and nothing at an excluded
   path, is taken from the disk or hashed, and every entry `base` holds there stays as `base` has it, on disk or not.
   `Exclude` is:
