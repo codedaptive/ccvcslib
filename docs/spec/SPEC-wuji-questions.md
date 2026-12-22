@@ -48,6 +48,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 33 | Designer-Ting #2848 (Orc #2849): question 13's entries carry their size (40) | this file |
 | 34 | M20 W4 (Coord-lib #2921, #2936, #2991, lib #3011, #3040; Orc #2847, #2888, #2895): which tests stay on real git (38, rule 5) and the test lists trimmed to it (17, 18, 26, 37); cases named checked on git (1 rule 6, 8, 49, 69); lineage on an unborn `HEAD` and a non-UTF-8 path (39); question 57's `Failed` moves nothing | this file |
 | 35 | creator #3401 (Ccvcslib-Orc #3402, for Wuji #16036): question 57 keeps `base`'s value for every entry outside the cone, on disk or not (41) | this file |
+| 36 | 1.3.0 (Bob 2026-12-22, creator #3569, for Ting): question 13's entries carry their path as stored, so a name that is not UTF-8 no longer fails the listing; the first bytes of stored objects (96) (42) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1802,6 +1803,7 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    | `reply` | a plain run answering git's reply | |
    | `output` | a run answering stdout and stderr both | |
    | `counted` | a counted stream | stdin |
+   | `object_heads` | a `cat-file --batch` stream, each object kept to its first bytes (section 42) | |
    | `signing` | the signing run (section 27) | the limit |
    | `hook` | a hook run (section 9) | stdin, the limit |
    | `no_config` | a run in a fresh run folder with no config | the limit |
@@ -1988,3 +1990,70 @@ save recorded whatever stale file sat there in place of `base`'s value. Wuji's d
 
 Test: `files_as_tree_takes_files_outside_sparse_cone` (`tests/vcs/git_vcs_tree_writes.rs`) answers `outside/over` as
 `base` holds it (`over base`), with its other rows unchanged.
+
+## 42. Paths as stored in question 13, and the first bytes of stored objects (1.3.0; Bob 2026-12-22, creator #3569)
+
+Asked by Ting (Orc-Ting, store #31930 and #39317, through creator #3541 and Ccvcslib-Orc #3543). Bob put both on
+1.3.0's list (creator #3569). Ting walks a revision with question 13, skips a file over its size limit (section 40),
+and reads the first line of each entry it keeps. Two things stop it. One name that is not UTF-8 makes question 13's
+whole answer `Failed`. And question 14 reads each object whole.
+
+- **Question 13 answers every entry, whatever bytes its name holds.**
+  - **`RevisionEntry::path_bytes(&self) -> &[u8]`** is the entry's path exactly as the revision stores it, from the
+    top of the working copy, folders separated by `/`. It is the same on every system.
+  - **`path`** is unchanged for a name that is UTF-8: the same text as `path_bytes`, so on a revision whose names are
+    all UTF-8 the answer is the one 1.2.0 gives. For a name that is not UTF-8, `path` is the name as text, each
+    invalid sequence replaced by U+FFFD (as `String::from_utf8_lossy` gives it). It is shown, never used to reach
+    the entry. A caller that reads or writes an entry by its path uses `path_bytes`, or `id` with question 14 or 96.
+  - **No signature changes.** The bytes are a crate-visible field read through `path_bytes()`, as `size` is read
+    through `size()` (section 40). `RevisionEntry` cannot be built by a struct literal outside the crate, so no
+    caller breaks. `RevisionEntry::new` keeps its arguments and takes the bytes from `path`.
+  - **The run** is unchanged: the same one `git ls-tree -r -l -z <revision>`. With `-z`, git prints each path
+    unquoted, as stored. The record's header (mode, type, id and size) is still read as text, and a header that is
+    not UTF-8 is still `Failed`. Only the path is read as bytes.
+  - **Checked on git 2.54:** for a tree made with `hash-object -w` and `mktree -z`, holding `a.txt`, `caf\xe9`
+    (Latin-1, not UTF-8) and `empty`, `ls-tree -r -l -z` printed the path `caf\xe9` as its raw bytes, with no
+    quoting. The answer is then three entries: `caf\xe9`'s with `path_bytes` `caf\xe9` and `path` `caf\u{fffd}`,
+    and the other two as 1.2.0 gives them. The test makes the tree the same way, with no file on disk, so it runs on
+    every system.
+- **96. `stored_contents_up_to(dir, ids: &[String], max_bytes: u64) -> Vec<Vec<u8>>`** (`VcsReads`).
+  - **The answer.** For each object `ids` names, in that order with repeats kept, its first `max_bytes` bytes: the
+    whole object when it is shorter. `max_bytes` 0 answers an empty vector for each id, and every id is still
+    checked to exist.
+  - **The same rules as question 14.** Each id must be an object id, checked before git runs (`Failed("not a
+    revision id")`). No ids is an empty answer without running anything. An id with no object is `Failed`. It runs
+    with the same environment: stored bytes, never a replace ref's, and no lazy fetch in a partial clone.
+  - **Memory is bounded.** The answer never holds more than `max_bytes` bytes of any object, plus one read buffer.
+    The rest of each object is read from git and dropped as it arrives, never held. So a 500 MB blob costs a buffer,
+    not 500 MB. Ting reads a first line with `max_bytes` 4096 and cuts at the first `\n` itself. The question knows
+    nothing of lines.
+  - **The run.** One `git cat-file --batch`, ids on stdin, through the new `GitRun` method `object_heads(request,
+    max_bytes)` (section 38, rule 4). It reads each `<id> <type> <size>` header, keeps the first `max_bytes` bytes
+    of the `<size>` that follow, and reads past the rest and its newline. A `<id> missing` line is `Failed`, as
+    question 14 answers it. A header it cannot read is `Failed`. Checked on git 2.54: the framing is `<id> <type>
+    <size>\n`, the bytes, then `\n`; an empty object is `<id> blob 0\n\n`; an absent id is `<id> missing\n`. No
+    time limit (`GitLimit::Unlimited`), as question 14 has: how much git sends is the caller's. Only a caller's deadline or cancel handle (section 11) stops it.
+  - **Its stand-in and contract rows.** The stand-in answers a scripted `cat-file --batch` stdout cut the same way.
+    The contract suite runs, against real git and against the stand-in:
+    - an object longer than `max_bytes`;
+    - one shorter;
+    - one exactly `max_bytes` long;
+    - an empty object;
+    - `max_bytes` 0;
+    - a missing id;
+    - repeats.
+  - **Reading by a byte path.** Ting asked to read by id or by byte path. No new question is needed for the path:
+    question 46 takes a `Path` that is bytes on macOS and Linux and answers the entry's id. Question 13's entries
+    carry their id too. Questions 12 and 17 take a `&str` path and are unchanged.
+- **A size on each entry.** Question 13's entries carry their size since section 40 (in 1.2.0; Ting's pin f9bbbcf
+  predates it). Question 46's `TreeEntry` gains no size: its fields are public, so a caller can build one by
+  literal, and a new field would break that caller in a 1.x release (charter, always true 4). A caller that needs
+  an entry's size takes it from question 13's answer.
+- No signature changes to existing questions. Question 96 is new, so 1.3.0 is a feature release (rule 17).
+
+Tests:
+- Question 13 over a revision with a non-UTF-8 name answers every entry, each with its `path_bytes` and `path` as
+  above.
+- Question 96's contract rows, as listed above.
+- Question 96 over an object larger than its read buffer, with a small `max_bytes`, answers the head, and the next
+  id's bytes come out right after it. This proves the rest of the first object was read past, not left in the stream.
