@@ -14,6 +14,7 @@ use super::reply_bytes::reply_bytes;
 use super::reply_tree_id::reply_tree_id;
 use super::temp_index::TempIndex;
 use super::{Exclude, GitEnvPolicy, Revision, VcsError};
+use std::collections::HashSet;
 use std::path::Path;
 
 pub(crate) fn git_files_as_tree(
@@ -32,13 +33,37 @@ pub(crate) fn git_files_as_tree(
         git_run_with_input(dir, args, policy, env, None, limit)
     };
     reply_bytes(run(&["read-tree", "--end-of-options", &base.0], &env, GitLimit::BoundedWrite))?;
-    if is_partial_copy(policy, dir, &env, &[], GitLimit::Bounded)? {
-        mark_outside_cone(policy, dir, &env, &[], GitLimit::Bounded, false)?;
-    }
+    let marked = if is_partial_copy(policy, dir, &env, &[], GitLimit::Bounded)? {
+        mark_outside_cone(policy, dir, &env, &[], GitLimit::Bounded, false)?
+    } else {
+        Vec::new()
+    };
+    let kept = if marked.is_empty() {
+        Vec::new()
+    } else {
+        let args = [GIT_READ_CONFIG.as_slice(), &["ls-files", "-s", "-z"]].concat();
+        marked_records(&marked, &reply_bytes(run(&args, &env, GitLimit::Bounded))?)
+    };
     let add = [&["add", "--sparse", "-A", "--", "."][..], &pathspecs.iter().map(String::as_str).collect::<Vec<_>>()]
         .concat();
     reply_bytes(run(&add, &add_env, GitLimit::Unlimited))?;
+    if !kept.is_empty() {
+        let args = ["update-index", "-z", "--index-info"];
+        reply_bytes(git_run_with_input(dir, &args, policy, &env, Some(&kept), GitLimit::BoundedWrite))?;
+    }
     reply_tree_id(run(&["write-tree"], &env, GitLimit::BoundedWrite))
+}
+
+fn marked_records(marked: &[u8], records: &[u8]) -> Vec<u8> {
+    let paths: HashSet<&[u8]> = marked.split(|b| *b == 0).filter(|path| !path.is_empty()).collect();
+    let mut kept = Vec::new();
+    for record in records.split(|b| *b == 0) {
+        if record.splitn(2, |b| *b == b'\t').nth(1).is_some_and(|path| paths.contains(path)) {
+            kept.extend_from_slice(record);
+            kept.push(0);
+        }
+    }
+    kept
 }
 
 /// Ok when `rev-parse --show-prefix` in `dir` prints no prefix (nothing, or one line feed): `dir` is its working
