@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Expected values are `top_level_line` on the same stdout, written out by hand; the lossy case is node's
 //! `Buffer.toString('utf8')` output.
 

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `read_merge_tree` over merge-tree exits and outputs written as literals.
 
 use super::read_merge_tree::read_merge_tree;

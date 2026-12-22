@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Expected orders are JS `<` on the names decoded with `Buffer.toString('utf8')`, ties by `Buffer.compare`. Each was
 //! printed by node 26.
 

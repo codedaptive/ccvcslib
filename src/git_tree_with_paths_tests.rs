@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `git_tree_with_paths`' answers before git runs.
 
 use super::git_tree_with_paths::git_tree_with_paths;

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Ref transactions and working-copy HEAD writes against real git.
 
 use std::fs;

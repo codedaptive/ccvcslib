@@ -8,7 +8,7 @@ use super::{CheckedOut, CommitDetails, HookedCommit, RefValue, RevisionEntryKind
 use super::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, TrackedEntry, TreeEntry, UncommittedPath, VcsError};
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use super::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
-use super::{CommitSignature, Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion, TreeEntryAt};
+use super::{CommitSignature, Exclude, FetchOutcome, PushOutcome, PushReport, RefPush, SystemVersion, TreeEntryAt};
 use super::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, WorktreeLink};
 use std::path::{Path, PathBuf};
 
@@ -801,6 +801,26 @@ pub trait Vcs {
         _pushes: &[RefPush],
         _label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    fn push_refs_with_messages(
+        &self,
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    fn push_refs_atomic_with_messages(
+        &self,
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
         Err(VcsError::Unavailable)
     }
 

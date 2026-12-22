@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::run_failure::run_failure;
 use crate::{VcsError, VcsFailure};
 use std::os::unix::process::ExitStatusExt;

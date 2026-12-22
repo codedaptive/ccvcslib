@@ -1,14 +1,6 @@
-//! `VcsRemotes`: the questions of `Vcs` that read and write a remote (docs/spec/SPEC-wuji-questions.md section 12),
-//! declared with `Vcs`'s own signatures and a blanket impl over every `Vcs`, each method calling `Vcs`'s.
-//! Every method defaults to Unavailable, so a type implementing `VcsRemotes` directly writes only the methods it
-//! answers; each doc is `Vcs`'s own, and its "keeps this default, Unavailable" names this default as well as
-//! `Vcs`'s. The blanket impl overrides every method with `Vcs`'s, so a `Vcs`'s answers are never bypassed.
-
-use super::{Vcs, RefValue, VcsError, OperationLabel, FetchOutcome, PushOutcome, RefPush};
+use super::{RefValue, VcsError, OperationLabel, FetchOutcome, PushOutcome, PushReport, RefPush};
 use std::path::Path;
 
-// Each method's doc opens with its question's number ("6. ..."), which markdown reads as a list item and the lint
-// then wants the doc's later lines indented under it; the number is the method's question, not a list.
 #[allow(clippy::doc_lazy_continuation)]
 pub trait VcsRemotes {
     /// 49. The refs the remote `remote` has that match `patterns` (every ref, `HEAD` included, for none), in the
@@ -94,40 +86,24 @@ pub trait VcsRemotes {
     ) -> Result<Vec<PushOutcome>, VcsError> {
         Err(VcsError::Unavailable)
     }
-}
 
-impl<T: Vcs + ?Sized> VcsRemotes for T {
-    fn remote_refs(&self, dir: &Path, remote: &str, patterns: &[String]) -> Result<Vec<RefValue>, VcsError> {
-        Vcs::remote_refs(self, dir, remote, patterns)
-    }
-    fn remote_push_urls(&self, dir: &Path, remote: &str) -> Result<Vec<String>, VcsError> {
-        Vcs::remote_push_urls(self, dir, remote)
-    }
-    fn fetch_ref(
+    fn push_refs_with_messages(
         &self,
-        dir: &Path,
-        remote: &str,
-        remote_ref: &str,
-        local_ref: &str,
-    ) -> Result<FetchOutcome, VcsError> {
-        Vcs::fetch_ref(self, dir, remote, remote_ref, local_ref)
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Err(VcsError::Unavailable)
     }
-    fn push_refs(
+
+    fn push_refs_atomic_with_messages(
         &self,
-        dir: &Path,
-        remote: &str,
-        pushes: &[RefPush],
-        label: Option<&OperationLabel>,
-    ) -> Result<Vec<PushOutcome>, VcsError> {
-        Vcs::push_refs(self, dir, remote, pushes, label)
-    }
-    fn push_refs_atomic(
-        &self,
-        dir: &Path,
-        remote: &str,
-        pushes: &[RefPush],
-        label: Option<&OperationLabel>,
-    ) -> Result<Vec<PushOutcome>, VcsError> {
-        Vcs::push_refs_atomic(self, dir, remote, pushes, label)
+        _dir: &Path,
+        _remote: &str,
+        _pushes: &[RefPush],
+        _label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        Err(VcsError::Unavailable)
     }
 }

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit test that `git_commit_with_hooks_signed_if_configured` refuses before any git runs, its configuration read
 //! included; each refusal is covered by commit_tree_refusals_tests.rs.
 

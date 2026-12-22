@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `exit_error_with_stdout`: what a git exit's stdout and stderr become.
 
 use crate::exit_error_with_stdout::exit_error_with_stdout;

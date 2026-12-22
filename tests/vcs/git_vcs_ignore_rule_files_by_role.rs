@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Ignore-rule roles in main and linked working copies.
 
 use crate::git_fixture::git_out;

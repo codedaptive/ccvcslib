@@ -4,6 +4,10 @@
 //! on purpose (the charter's line-count clause leaves out test files and test-support fixtures; test fixtures
 //! stay together).
 
+
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -92,4 +96,20 @@ pub fn add_worktree(repo: &Path, at: &Path) {
             at.to_str().expect("utf-8 path"),
         ],
     );
+}
+
+pub fn with_remote(tmp: &TempDir) -> (PathBuf, PathBuf) {
+    let repo = init_repo(&tmp.join("repo"));
+    let bare = tmp.join("remote.git");
+    fs::create_dir_all(&bare).unwrap();
+    git(&bare, &["init", "-q", "--bare"]);
+    crate::test_repo::own_config(&bare);
+    git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    (repo, bare)
+}
+
+pub fn hook(path: &Path, script: &str) {
+    fs::write(path, script).unwrap();
+    #[cfg(unix)]
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }

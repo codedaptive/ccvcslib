@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `person_env`: the set and removed shapes, and each refusal before git runs.
 
 use super::person_env::person_env;

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `refuse_tree_entries`: each refusal, and the entries it lets through.
 
 use super::refuse_tree_entries::refuse_tree_entries;

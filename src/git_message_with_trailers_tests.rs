@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `git_message_with_trailers`' refusals, which answer before git runs.
 
 use super::git_message_with_trailers::git_message_with_trailers;

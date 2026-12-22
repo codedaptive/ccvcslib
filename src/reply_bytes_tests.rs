@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Expected values are the contract of `reply_bytes`: Ok's bytes untouched, any other reply as `reply_error` reads it.
 
 use crate::git_reply::GitReply;

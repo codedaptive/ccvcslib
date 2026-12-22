@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Expected values are `status_paths` on the same `git status --porcelain=v1 -z --no-renames` bytes, written out by
 //! hand.
 

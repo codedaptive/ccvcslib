@@ -1,3 +1,4 @@
+// codechi:test zit
 //! `GitVcs` against real git: the paths `git status` lists as uncommitted under a folder, each with what the working
 //! tree holds there. Expected ids come from plain `git hash-object`; expected orders are JS's sort as node prints it.
 

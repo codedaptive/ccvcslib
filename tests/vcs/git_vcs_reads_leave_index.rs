@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Reads leave a stale real index untouched.
 
 use std::path::Path;

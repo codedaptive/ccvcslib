@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `index_info_stdin`: the exact bytes `update-index -z --index-info` is fed.
 
 use super::index_info_stdin::index_info_stdin;

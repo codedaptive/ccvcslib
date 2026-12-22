@@ -6,6 +6,10 @@ baseline = ["standard@2"]
 rule = "tm-change-adds-doc-comment-rust"
 off = true
 
+[[override]]
+rule = "tm-change-adds-comment-rust"
+exclude = ["src/**/*_tests.rs", "tests/**"]
+
 [[rule]]
 id = "clippy-warnings"
 engine = "clippy"

@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Working-copy writes through `Vcs` against real git.
 
 use std::fs;
@@ -205,8 +206,9 @@ fn move_working_copy_moves_or_reports_every_blocker() {
         fs::write(repo.join("d/added"), "added\n").unwrap();
         let to = tree(&repo, &commit_all(&repo, "to"));
         git(&repo, &["reset", "--hard", &from_commit]);
+        fs::write(repo.join("keep"), "local keep\n").unwrap();
         match case {
-            "moved" => fs::write(repo.join("keep"), "local keep\n").unwrap(),
+            "moved" => {}
             "two blockers" | "subfolder" => {
                 fs::write(repo.join("d/changed"), "local change\n").unwrap();
                 fs::write(repo.join("d/added"), "untracked\n").unwrap();
@@ -249,6 +251,7 @@ fn move_working_copy_moves_or_reports_every_blocker() {
             assert_eq!(fs::read(repo.join("d/changed")).ok(), changed_before);
             assert_eq!(fs::read(repo.join("d/deleted")).unwrap(), deleted_before);
             assert_eq!(fs::read(repo.join("d/added")).ok(), added_before);
+            assert_eq!(fs::read_to_string(repo.join("keep")).unwrap(), "local keep\n", "{case}");
         }
         assert_eq!(git_out(&repo, &["rev-parse", "HEAD"]), from_commit, "{case}");
     }

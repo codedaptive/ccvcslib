@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Commit and history questions against real git objects, including merge topology and patch identity.
 
 use std::io::Write;

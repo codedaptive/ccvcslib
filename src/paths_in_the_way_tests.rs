@@ -1,3 +1,4 @@
+// codechi:test zut
 use super::paths_in_the_way::paths_in_the_way;
 
 #[test]

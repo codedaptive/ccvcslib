@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Revision bytes and working-tree added lines against real git.
 
 use std::fs;

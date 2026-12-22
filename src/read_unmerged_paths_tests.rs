@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `read_unmerged_paths` over `ls-files --unmerged -z` output written out by hand.
 
 use super::read_unmerged_paths::read_unmerged_paths;

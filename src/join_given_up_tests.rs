@@ -1,3 +1,4 @@
+// codechi:test zut
 //! `join_given_up`'s unit tests: with nothing armed on the test thread, and under a stopped call.
 
 use crate::call_scope::CallScope;

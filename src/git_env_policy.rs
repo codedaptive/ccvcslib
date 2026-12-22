@@ -16,8 +16,5 @@ pub enum GitEnvPolicy {
     /// crate means them. The user's own config files (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`,
     /// `GIT_CONFIG_NOSYSTEM`) stay.
     Lifecycle,
-    /// The worktree hook's call: removes every `GIT_*` variable except `GIT_EXEC_PATH`, which some installs need to
-    /// run `rev-parse` at all; that takes in every Lifecycle name too. A fixed list would miss the next variable git
-    /// adds.
     Hook,
 }

@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit test that `git_commit_tree` refuses before git runs; each refusal is covered by commit_tree_refusals_tests.rs.
 
 use super::git_commit_tree::git_commit_tree;

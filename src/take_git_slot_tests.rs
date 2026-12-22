@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Cross-process git slot deadlines and release.
 
 // The shell hook, `kill`, and uid/mode APIs used here are Unix-only.

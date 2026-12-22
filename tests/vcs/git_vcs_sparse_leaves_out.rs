@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Sparse-pattern answers compared with git's check-rules command.
 
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};

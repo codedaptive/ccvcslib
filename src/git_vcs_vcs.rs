@@ -114,7 +114,7 @@ use super::RevisionEntryKind;
 use super::Listing;
 use super::{MoveRefsOutcome, OperationLabel, Person, RefMove};
 use super::{MergeOutcome, ReplayOutcome, SignedCommitOutcome, SignedHookedCommit};
-use super::{Exclude, FetchOutcome, PushOutcome, RefPush, SystemVersion};
+use super::{Exclude, FetchOutcome, PushOutcome, PushReport, RefPush, SystemVersion};
 use super::TrackedEntry;
 use super::TreeEntry;
 use super::TreeWithPathsOutcome;
@@ -532,8 +532,6 @@ impl Vcs for GitVcs {
         git_fetch_ref(self.policy, dir, remote, remote_ref, local_ref)
     }
 
-    /// `git_push_refs`: one `push --porcelain` with a lease per push but `FastForwardOnly`; the network write, no time
-    /// limit.
     fn push_refs(
         &self,
         dir: &Path,
@@ -541,10 +539,9 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
-        git_push_refs(self.policy, dir, remote, pushes, label, false)
+        git_push_refs(self.policy, dir, remote, pushes, label, false).map(|report| report.outcomes)
     }
 
-    /// `git_push_refs`: the same `push --porcelain` with `--atomic`, all or none; the network write, no time limit.
     fn push_refs_atomic(
         &self,
         dir: &Path,
@@ -552,6 +549,26 @@ impl Vcs for GitVcs {
         pushes: &[RefPush],
         label: Option<&OperationLabel>,
     ) -> Result<Vec<PushOutcome>, VcsError> {
+        git_push_refs(self.policy, dir, remote, pushes, label, true).map(|report| report.outcomes)
+    }
+
+    fn push_refs_with_messages(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
+        git_push_refs(self.policy, dir, remote, pushes, label, false)
+    }
+
+    fn push_refs_atomic_with_messages(
+        &self,
+        dir: &Path,
+        remote: &str,
+        pushes: &[RefPush],
+        label: Option<&OperationLabel>,
+    ) -> Result<PushReport, VcsError> {
         git_push_refs(self.policy, dir, remote, pushes, label, true)
     }
 

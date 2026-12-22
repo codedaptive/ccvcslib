@@ -1,3 +1,4 @@
+// codechi:test zit
 //! `GitVcs::ref_value`, `refs_under` and `is_valid_ref_name` (questions 31-33) against real git: a branch, a
 //! symbolic ref, an absent and a corrupt ref, prefixes cut mid-name, an annotated tag left unpeeled, and git's
 //! ref-name rules.

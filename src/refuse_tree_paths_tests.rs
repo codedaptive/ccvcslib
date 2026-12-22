@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `refuse_tree_paths`: each refusal, its order, and paths it lets through.
 
 use super::refuse_tree_paths::refuse_tree_paths;

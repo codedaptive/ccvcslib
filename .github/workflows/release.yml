@@ -33,7 +33,7 @@ jobs:
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
       - name: Package
-        run: cargo package --locked
+        run: cargo package --workspace --locked
 
   publish:
     name: Publish to crates.io
@@ -57,9 +57,9 @@ jobs:
             exit 1
           fi
           VERSION="${RELEASE_TAG#v}"
-          CRATE_VERSION="$(cargo metadata --no-deps --format-version 1 --locked | python3 -c 'import sys,json;print(json.load(sys.stdin)["packages"][0]["version"])')"
-          if [ "$CRATE_VERSION" != "$VERSION" ]; then
-            echo "ccvcslib: Cargo.toml version $CRATE_VERSION does not equal the tag $RELEASE_TAG" >&2
+          CRATE_VERSIONS="$(cargo metadata --no-deps --format-version 1 --locked | python3 -c 'import sys,json;print(" ".join(sorted({p["version"] for p in json.load(sys.stdin)["packages"]})))')"
+          if [ "$CRATE_VERSIONS" != "$VERSION" ]; then
+            echo "ccvcslib: the workspace's crate versions ($CRATE_VERSIONS) do not all equal the tag $RELEASE_TAG" >&2
             exit 1
           fi
           if [[ "$VERSION" == *-* ]]; then
@@ -78,4 +78,4 @@ jobs:
             echo "ccvcslib: the secret CARGO_REGISTRY_TOKEN is not set in the release environment; nothing was published" >&2
             exit 1
           fi
-          cargo publish --locked
+          cargo publish --workspace --locked

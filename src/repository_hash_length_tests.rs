@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::repository_hash_length::repository_hash_length;
 
 #[test]

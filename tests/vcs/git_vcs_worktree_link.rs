@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The working copy's own .git entry, including half-removed worktrees.
 
 use crate::test_repo::{add_worktree, init_repo, TempDir};

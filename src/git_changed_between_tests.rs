@@ -1,8 +1,9 @@
+// codechi:test zut
 use crate::{GitVcs, Revision, Vcs, VcsError};
 use std::path::Path;
 
 fn changed_between(from: &str, to: &str) -> Result<Vec<crate::ChangedPath>, VcsError> {
-    GitVcs::default().changed_between(Path::new("."), &Revision(from.into()), &Revision(to.into()))
+    GitVcs::default().changed_between(Path::new("/nonexistent"), &Revision(from.into()), &Revision(to.into()))
 }
 
 #[test]

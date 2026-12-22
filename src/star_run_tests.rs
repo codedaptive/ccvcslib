@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::star_run::star_run;
 
 /// A labelled case: the pattern, the index of the run's first `*`, and the expected (end, crosses folders).

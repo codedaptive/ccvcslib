@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Signature verdicts from real commits and the repository's SSH verification settings.
 
 use std::fs;

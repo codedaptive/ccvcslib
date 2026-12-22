@@ -4,6 +4,22 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.1.0 — 2026-12-22
+
+**Pushes that also answer what the remote printed, and a hook that keeps the caller's identity.**
+
+What changes:
+
+- New question 69b `push_refs_with_messages` and 69c `push_refs_atomic_with_messages` answer a `PushReport`: the
+  per-ref `outcomes` that 69 and 69a answer, and beside them `remote_messages`, the lines the remote printed for the
+  whole push, in order and not tied to any ref (spec section 36).
+- `GitEnvPolicy::Hook` keeps the caller's four identity variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
+  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`) beside `GIT_EXEC_PATH`; dates and every other `GIT_*` are still
+  removed (spec section 37).
+- Every test declares its level; the git 2.46.0 floor tests run only on the floor build and fail on any other git.
+- Question 57 keeps `base`'s value outside a partial copy's cone, as in 1.0.7.
+- Existing signatures are unchanged.
+
 ## 1.0.7 — 2026-12-21
 
 **`files_as_tree` keeps `base`'s value for every entry outside a partial copy's cone, on disk or not.**

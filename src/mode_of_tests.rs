@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `mode_of`: each kind's git mode, and none for Folder.
 
 use crate::mode_of::mode_of;

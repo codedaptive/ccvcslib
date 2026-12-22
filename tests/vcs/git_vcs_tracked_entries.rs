@@ -1,3 +1,4 @@
+// codechi:test zit
 //! The whole working copy's index listing from real git: each path, its kind from the index's mode, and its state.
 
 use std::fs;

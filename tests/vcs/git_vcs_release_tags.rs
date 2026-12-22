@@ -1,3 +1,4 @@
+// codechi:test zit
 //! `GitVcs::release_tags` against a local bare remote (no network), a missing folder and outside a repository:
 //! tag listings and failures, and `git_run` draining a git that writes far more stderr than a pipe holds.
 

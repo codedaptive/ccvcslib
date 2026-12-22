@@ -1,5 +1,3 @@
-//! `git_push_refs`: questions 69 and 69a, setting or deleting refs on a remote in one push.
-
 use super::call_scope::CallScope;
 use super::git_env_stored::GIT_ENV_STORED;
 use super::git_limit::GitLimit;
@@ -12,24 +10,12 @@ use super::locks_left_after::locks_left_after;
 use super::push_tracking_refs::push_tracking_refs;
 use super::push_refs_args::push_refs_args;
 use super::read_push_records::read_push_records;
+use super::read_remote_messages::read_remote_messages;
 use super::reply_error::reply_error;
 use super::run_failure::run_failure;
-use super::{GitEnvPolicy, OperationLabel, PushOutcome, RefPush, VcsError};
+use super::{GitEnvPolicy, OperationLabel, PushReport, RefPush, VcsError};
 use std::path::{Path, PathBuf};
 
-/// One `git push --porcelain` in `dir` to the remote `remote` by its name, with the arguments `push_refs_args` gives,
-/// `--atomic` among them when `atomic` (question 69a: all or none), read by `read_push_records`: one outcome per push,
-/// in order. In order: no pushes is an empty answer with no run and no other check, the label included; then a
-/// refused label (`label_env`), then a refused input (`push_refs_args`), is Failed before git runs. The run's env is
-/// `GIT_ENV_STORED` plus the label's pair, so the hooks git runs read the label. When `remote` is a configured remote's
-/// name, git also moves or deletes the local remote-tracking ref its fetch refspec maps a pushed ref to (spec 69, the
-/// one write beyond the question); for a URL or a path nothing is promised about tracking refs. A tracking-ref update
-/// is a ref transaction, so its hooks run and read the label too. A network write, so it runs with no
-/// time limit (`GitLimit::Unlimited`, spec 5.3); `git_env_sets` keeps it from waiting on a credential prompt. It reads
-/// `git_run_output`, not `git_run_with_input`: git exits 1 when any ref is refused and the records are on stdout,
-/// which `git_run_with_input` drops on a non-zero exit. Unavailable when there is no git, Failed when git cannot be
-/// started or its wait failed (git is then stopped).
-/// Lock paths: the remote-tracking refs' (`tracking_lock_paths`), named by `locks_left_after`; the remote's are its own.
 pub(crate) fn git_push_refs(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -37,9 +23,9 @@ pub(crate) fn git_push_refs(
     pushes: &[RefPush],
     label: Option<&OperationLabel>,
     atomic: bool,
-) -> Result<Vec<PushOutcome>, VcsError> {
+) -> Result<PushReport, VcsError> {
     if pushes.is_empty() {
-        return Ok(Vec::new());
+        return Ok(PushReport { outcomes: vec![], remote_messages: vec![] });
     }
     let label = label_env(label)?;
     let args = push_refs_args(remote, pushes, atomic)?;
@@ -48,8 +34,9 @@ pub(crate) fn git_push_refs(
     let locks = tracking_lock_paths(policy, dir, remote, pushes)?;
     let run = || git_run_output(dir, &args, policy, &env, None, GitLimit::Unlimited);
     let output = locks_left_after(&locks, run)?;
-    read_push_records(output.status.code(), &output.stdout, &output.stderr, pushes)
-        .map_err(|error| run_failure(error, &args, &output.status))
+    let outcomes = read_push_records(output.status.code(), &output.stdout, &output.stderr, pushes)
+        .map_err(|error| run_failure(error, &args, &output.status))?;
+    Ok(PushReport { outcomes, remote_messages: read_remote_messages(&output.stderr) })
 }
 
 /// For an armed call: one bounded `git config -z --get-regexp` of the remotes' urls and fetch refspecs (exit 1, no

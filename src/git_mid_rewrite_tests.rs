@@ -1,3 +1,4 @@
+// codechi:test zit
 use crate::git_mid_rewrite::git_mid_rewrite;
 use crate::{GitVcs, Vcs};
 use crate::test_temp_dir::TempDir;

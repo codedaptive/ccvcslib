@@ -1,3 +1,4 @@
+// codechi:test zut
 use crate::{git_env_removed, GitEnvPolicy};
 use std::ffi::OsString;
 
@@ -7,10 +8,10 @@ fn names(list: &[&str]) -> Vec<OsString> {
 
 #[test]
 fn unit_e1_keeps_the_removed_names_in_the_order_given() {
-    let given = ["PATH", "GIT_DIR", "GIT_AUTHOR_NAME", "GIT_CONFIG_KEY_0", "GIT_EXEC_PATH", "GIT_INDEX_FILE"];
+    let given = ["PATH", "GIT_DIR", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "git_committer_email", "GIT_COMMITTER_DATE", "GIT_CONFIG_KEY_0", "GIT_EXEC_PATH", "GIT_INDEX_FILE"];
     let rows: [(GitEnvPolicy, &[&str], &[&str]); 4] = [
         (GitEnvPolicy::Lifecycle, &given, &["GIT_DIR", "GIT_CONFIG_KEY_0", "GIT_INDEX_FILE"]),
-        (GitEnvPolicy::Hook, &given, &["GIT_DIR", "GIT_AUTHOR_NAME", "GIT_CONFIG_KEY_0", "GIT_INDEX_FILE"]),
+        (GitEnvPolicy::Hook, &given, &["GIT_DIR", "GIT_COMMITTER_DATE", "GIT_CONFIG_KEY_0", "GIT_INDEX_FILE"]),
         (GitEnvPolicy::Lifecycle, &[], &[]),
         (GitEnvPolicy::Hook, &[], &[]),
     ];

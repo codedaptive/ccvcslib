@@ -1,3 +1,4 @@
+// codechi:test zut
 //! Unit tests of `read_replay` over replay exits and outputs written as literals.
 
 use super::read_replay::read_replay;

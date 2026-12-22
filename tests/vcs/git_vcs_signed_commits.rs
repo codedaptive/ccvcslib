@@ -1,3 +1,4 @@
+// codechi:test zit
 //! Configured signing against real git repositories and SSH keys.
 
 use std::fs;

@@ -1,3 +1,4 @@
+// codechi:test zut
 use super::check_full_revision_id::check_full_revision_id;
 use crate::{Revision, VcsError};
 

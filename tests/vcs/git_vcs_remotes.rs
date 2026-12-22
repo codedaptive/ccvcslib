@@ -1,3 +1,4 @@
+// codechi:test zit
 //! `GitVcs::remote_refs` and `remote_push_urls` (question 49) against a local bare remote (no network): patterns,
 //! an annotated tag unpeeled, the remote's HEAD kept, push URLs in order, a remote with no url, and an unknown remote (git's 128 for
 //! `remote_refs`, 2 for `remote_push_urls`).
