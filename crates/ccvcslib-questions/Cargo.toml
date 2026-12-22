@@ -11,9 +11,9 @@ description = "ccvcslib's version-control question logic; a layer of ccvcslib, u
 kind = "logic"
 
 [dependencies]
-ccvcslib-data = { path = "../ccvcslib-data", version = "1.1.0" }
-ccvcslib-text = { path = "../ccvcslib-text", version = "1.1.0" }
-ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.1.0" }
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.2.0" }
+ccvcslib-text = { path = "../ccvcslib-text", version = "1.2.0" }
+ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.2.0" }
 
 [dev-dependencies]
-ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.1.0", features = ["test-support"] }
+ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.2.0", features = ["test-support"] }

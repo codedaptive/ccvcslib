@@ -24,6 +24,8 @@ mod git_vcs_object_writes;
 mod git_vcs_process_cap;
 mod git_vcs_push_messages;
 mod git_vcs_ref_writes;
+#[cfg(unix)]
+mod git_vcs_ref_writes_unlimited;
 mod git_vcs_refs;
 mod git_vcs_release_tags;
 mod git_vcs_remote_writes;
