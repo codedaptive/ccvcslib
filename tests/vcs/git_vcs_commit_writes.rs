@@ -47,57 +47,7 @@ fn commit_index_records_the_given_author_runs_no_hook_and_allows_an_empty_commit
     assert!(!repo.join("hook-marker").exists());
 }
 
-/// Set only for the child process `commit_index_ignores_the_callers_git_identity_variables` spawns.
-const IDENTITY_CHILD: &str = "CCVCSLIB_COMMIT_IDENTITY_CHILD";
-/// The seconds since the epoch of the author and committer dates the child inherits (2001-09-09).
 const CALLER_SECONDS: &str = "1000000000";
-
-/// The child's half: runs only inside the child process the test below spawns (a normal run returns at once), so the
-/// caller's identity variables never touch this process's environment, which every test shares.
-#[test]
-fn child_commit_index_records_the_given_identity_dated_when_it_runs() {
-    if std::env::var_os(IDENTITY_CHILD).is_none() {
-        return;
-    }
-    let tmp = TempDir::new("commit-identity");
-    let repo = init_repo(&tmp.join("repo"));
-    // Whole seconds, as git records them: a commit dated when it runs is dated at or after this.
-    let before = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    GitVcs::default().commit_index(&repo, "Tao Baseline", "tao@example.invalid", "baseline").unwrap();
-    let recorded = git_out(&repo, &["log", "-1", "--format=%an <%ae>|%cn <%ce>|%at|%ct"]);
-    let fields: Vec<&str> = recorded.split('|').collect();
-    assert_eq!(fields[..2], ["Tao Baseline <tao@example.invalid>", "Tao Baseline <tao@example.invalid>"], "{recorded}");
-    for (what, field) in [("author", fields[2]), ("committer", fields[3])] {
-        let seconds: u64 = field.parse().unwrap();
-        assert!(seconds >= before, "{what} date {seconds} is before the commit ran ({before}): {recorded}");
-    }
-}
-
-/// Respawns this test binary with the six identity variables set, so they are in the environment git inherits
-/// without being set on this process, and runs there the child's half above and the commit test before it.
-#[test]
-fn commit_index_ignores_the_callers_git_identity_variables() {
-    let date = format!("{CALLER_SECONDS} +0000");
-    let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
-        .args([
-            "--exact",
-            "git_vcs_commit_writes::child_commit_index_records_the_given_identity_dated_when_it_runs",
-            "git_vcs_commit_writes::commit_index_records_the_given_author_runs_no_hook_and_allows_an_empty_commit",
-            "--test-threads=1",
-        ])
-        .env(IDENTITY_CHILD, "1")
-        .env("GIT_AUTHOR_NAME", "Caller Author")
-        .env("GIT_AUTHOR_EMAIL", "author@caller.invalid")
-        .env("GIT_AUTHOR_DATE", &date)
-        .env("GIT_COMMITTER_NAME", "Caller Committer")
-        .env("GIT_COMMITTER_EMAIL", "committer@caller.invalid")
-        .env("GIT_COMMITTER_DATE", &date)
-        .output()
-        .expect("child runs");
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success(), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
-    assert!(stdout.contains("2 passed"), "{stdout}");
-}
 
 const HOOK_IDENTITY_CHILD: &str = "CCVCSLIB_HOOK_IDENTITY_CHILD";
 

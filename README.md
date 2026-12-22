@@ -85,11 +85,11 @@ writes need git 2.46.0 or later.
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "1.1.0"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+That adds `ccvcslib = "1.2.0"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.1.0" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.2.0" }
 ```
 
 To remove it, run `cargo remove ccvcslib`.
@@ -168,8 +168,7 @@ if !version.meets_write_floor {
 run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 printed
 `test result: ok. 448 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
 `test result: ok. 354 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
-process. Run it yourself and read the same
-lines.
+process. Run it yourself and read the same lines.
 
 ### Quick start
 

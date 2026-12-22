@@ -1,0 +1,101 @@
+use super::lookup::{lookup, target};
+use super::Tree;
+use crate::ScriptedPath::{self, File, Folder, Refused, Unreachable};
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
+
+pub(super) fn writable(tree: &Tree, path: &Path) -> io::Result<()> {
+    match tree.get(path) {
+        Some(Refused(kind) | Unreachable(kind)) => Err((*kind).into()),
+        _ => Ok(()),
+    }
+}
+
+fn parent(path: &Path) -> Option<&Path> {
+    path.parent().filter(|p| !p.as_os_str().is_empty())
+}
+
+fn list(tree: &mut Tree, path: &Path) -> io::Result<()> {
+    let Some(dir) = parent(path) else { return Ok(()) };
+    let Some(Folder(entries)) = tree.get_mut(dir) else {
+        return Err(ErrorKind::NotFound.into());
+    };
+    if !entries.iter().any(|entry| entry == path) {
+        entries.push(path.to_owned());
+    }
+    Ok(())
+}
+
+fn unlist(tree: &mut Tree, path: &Path) {
+    if let Some(Folder(entries)) = parent(path).and_then(|dir| tree.get_mut(dir)) {
+        entries.retain(|entry| entry != path);
+    }
+}
+
+pub(super) fn write(tree: &mut Tree, path: &Path, bytes: Vec<u8>) -> io::Result<()> {
+    let dest = target(tree, path)?.to_owned();
+    writable(tree, &dest)?;
+    if matches!(tree.get(&dest), Some(Folder(_))) {
+        return Err(io::Error::other("is a folder"));
+    }
+    list(tree, &dest)?;
+    tree.insert(dest, File(bytes));
+    Ok(())
+}
+
+pub(super) fn create(tree: &mut Tree, path: &Path, entry: ScriptedPath) -> io::Result<()> {
+    writable(tree, path)?;
+    if tree.contains_key(path) {
+        return Err(ErrorKind::AlreadyExists.into());
+    }
+    list(tree, path)?;
+    tree.insert(path.to_owned(), entry);
+    Ok(())
+}
+
+pub(super) fn remove(tree: &mut Tree, path: &Path, folder: bool) -> io::Result<()> {
+    writable(tree, path)?;
+    if matches!(lookup(tree, path, false)?, Folder(_)) != folder {
+        return Err(io::Error::other("wrong entry kind"));
+    }
+    unlist(tree, path);
+    if folder {
+        tree.retain(|key, _| !key.starts_with(path));
+    } else {
+        tree.remove(path);
+    }
+    Ok(())
+}
+
+fn rekey(path: &Path, from: &Path, to: &Path) -> PathBuf {
+    match path.strip_prefix(from) {
+        Ok(rest) if rest.as_os_str().is_empty() => to.to_owned(),
+        Ok(rest) => to.join(rest),
+        Err(_) => path.to_owned(),
+    }
+}
+
+pub(super) fn rename(tree: &mut Tree, from: &Path, to: &Path) -> io::Result<()> {
+    writable(tree, from)?;
+    writable(tree, to)?;
+    let folder = matches!(lookup(tree, from, false)?, Folder(_));
+    list(tree, to)?;
+    if from == to {
+        return Ok(());
+    }
+    unlist(tree, from);
+    let keys: Vec<_> = tree.keys().filter(|key| {
+        **key == from || (folder && key.starts_with(from))
+    }).cloned().collect();
+    let moved: Vec<_> = keys.into_iter().filter_map(|key| {
+        let mut entry = tree.remove(&key)?;
+        if let Folder(children) = &mut entry {
+            for child in children {
+                *child = rekey(child, from, to);
+            }
+        }
+        Some((rekey(&key, from, to), entry))
+    }).collect();
+    tree.extend(moved);
+    Ok(())
+}

@@ -1,0 +1,14 @@
+[package]
+name = "ccvcslib-text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ccvcslib's pure text and path helpers; a layer of ccvcslib, used through ccvcslib only."
+
+[package.metadata.ccvcslib]
+kind = "pure"
+
+[dependencies]
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.2.0" }

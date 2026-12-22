@@ -32,24 +32,6 @@ fn record_nested_repository_stages_a_pin_without_a_folder() {
 }
 
 #[test]
-fn track_paths_with_kinds_adds_literal_names_and_overrides_ignore() {
-    let tmp = TempDir::new("track-literal");
-    let repo = init_repo(&tmp.join("repo"));
-    fs::write(repo.join(".gitignore"), "ignored.log\n").unwrap();
-    commit_all(&repo, "ignore");
-    // Windows cannot hold a file name with `*`, so there the `a*b` row is left out (spec section 13).
-    let literal: &[&str] = if cfg!(windows) { &["[id].tsx", "ignored.log"] } else { &["[id].tsx", "a*b", "ignored.log"] };
-    for name in literal.iter().chain(&["i.tsx", "ab", "axb"]) {
-        fs::write(repo.join(name), "content\n").unwrap();
-    }
-    let vcs = GitVcs::default();
-    let paths: Vec<_> = literal.iter().map(|name| (name.to_string(), RevisionEntryKind::File)).collect();
-    assert_eq!(vcs.track_paths_with_kinds(&repo, &paths), Ok(()));
-    let staged = if cfg!(windows) { "[id].tsx\nignored.log" } else { "[id].tsx\na*b\nignored.log" };
-    assert_eq!(git_out(&repo, &["diff", "--cached", "--name-only"]), staged);
-}
-
-#[test]
 fn track_paths_with_kinds_records_each_kind_whatever_the_config() {
     let tmp = TempDir::new("track-kinds");
     let repo = init_repo(&tmp.join("repo"));

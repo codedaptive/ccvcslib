@@ -1,0 +1,25 @@
+[package]
+name = "ccvcslib-git-run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ccvcslib's git process runner; a layer of ccvcslib, used through ccvcslib only."
+
+[package.metadata.ccvcslib]
+kind = "implementation"
+
+[features]
+test-support = []
+
+[dependencies]
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.2.0" }
+ccvcslib-text = { path = "../ccvcslib-text", version = "1.2.0" }
+ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.2.0" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+ccvcslib-run-api = { path = "../ccvcslib-run-api", version = "1.2.0", features = ["test-support"] }

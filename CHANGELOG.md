@@ -4,7 +4,24 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
-## 1.1.0 — 2026-12-22
+## 1.2.0 — 2026-12-22
+
+**A folder's lineage, sizes on a revision's files, and the library split into seven layer crates.**
+
+What changes:
+
+- New questions 93 `lineage`, 93a `lineage_along` and 93b `lineage_watch_paths` answer a folder's layers from the
+  origin down: each layer's branch, tip, base and the paths that differ from the layer above, or `Flat` for a folder
+  no repository holds (spec section 39).
+- `files_at_revision` (question 13) gives each file and link entry its stored size, read through
+  `RevisionEntry::size()`; a nested repository's is `None` (spec section 40).
+- The library is a workspace of seven crates: `ccvcslib-data`, `-text`, `-api`, `-run-api`, `-git-run`,
+  `-questions` and `ccvcslib`. Callers keep using `ccvcslib` alone: its public paths, types and behaviour do not
+  change (spec section 38).
+- Question 57 keeps `base`'s value outside a partial copy's cone, as in 1.0.7 and 1.1.0.
+- Existing signatures are unchanged.
+
+## 1.1.0 — 2026-12-19
 
 **Pushes that also answer what the remote printed, and a hook that keeps the caller's identity.**
 
@@ -28,7 +45,7 @@ What changes:
 
 - Question 57, in a partial copy, keeps `base`'s mode and id for every entry `base` holds outside the cone, whether
   or not its file is on disk. Before, a file on disk over such an entry was taken, so a save could record that
-  file's content instead of `base`'s (spec q57).
+  file's content instead of `base`'s (spec q57 and section 41).
 - A new file outside the cone at a path `base` lacks is still taken; a new file below a path `base` holds as a file
   outside the cone is not.
 - It moves no ref and writes no index, as before. No signature changes.

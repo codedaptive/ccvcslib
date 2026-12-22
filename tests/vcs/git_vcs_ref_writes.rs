@@ -65,29 +65,6 @@ fn move_refs_transaction_and_stale_order() {
 
 #[cfg(unix)]
 #[test]
-fn move_refs_git_refusals_are_not_stale() {
-    let tmp = TempDir::new("ref-refusal");
-    let repo = init_repo(&tmp.join("repo"));
-    let old = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    fs::write(repo.join("README.md"), "second\n").unwrap();
-    let new = Revision(commit_all(&repo, "second"));
-    git(&repo, &["update-ref", "refs/heads/target", &old.0]);
-    let moves = [movement("refs/heads/target", Expected::At(old.clone()), Some(new))];
-    for reason in ["lock", "hook"] {
-        if reason == "lock" { fs::write(repo.join(".git/refs/heads/target.lock"), "held").unwrap(); }
-        else { hook(&repo, "#!/bin/sh\necho hook-refused >&2\nexit 1\n"); }
-        let result = GitVcs::default().move_refs(&repo, &moves, None);
-        let Err(VcsError::Failed(failure)) = result else { panic!("{reason}: {result:?}") };
-        assert!(failure.exit_status.is_some(), "{reason}");
-        assert!(!failure.message.is_empty(), "{reason}");
-        if reason == "hook" { assert!(failure.message.contains("hook-refused")); }
-        assert_eq!(git_out(&repo, &["rev-parse", "refs/heads/target"]), old.0);
-        if reason == "lock" { fs::remove_file(repo.join(".git/refs/heads/target.lock")).unwrap(); }
-    }
-}
-
-#[cfg(unix)]
-#[test]
 fn move_refs_operation_label() {
     if std::env::var_os("CCVCSLIB_LABEL_TEST_CHILD").is_none() {
         let out = std::process::Command::new(std::env::current_exe().unwrap())

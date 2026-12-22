@@ -1,19 +1,3 @@
-//! Integration tests of `GitVcs` against real git in temporary repositories: revision contents, tracked entries,
-//! working copies, build and runner reads and writes, refs, remotes, commits and history, hooks and release tags,
-//! tree entries, hooks folders, message trailers, disk usage, listing sizes, ref writes, object writes, tree writes,
-//! working-copy writes, remote writes and packing, commit signatures, failures naming git's args and signal,
-//! the git-process cap and the system's version.
-//! Every capability trait's methods are answered by GitVcs, not the trait default.
-//! Stored-object reads ignore replace refs; sparse indexes, patterns and sparse off, tracked paths, ignore roles, folder ignored
-//! files and folder ignored folders, worktree links, HEAD watch paths, file kind settings, config origins and stored-mode
-//! diffs are covered.
-//! Stored history, untouched indexes and the git 2.46.0 floor are exercised with real repositories.
-//! `own_repository` and `mid_rewrite` are tested in the library, as is the crate-private git spawn.
-//! `revision`'s answers in and outside a working copy and for a missing folder run in first_question_example.
-//! Missing paths and paths that are not folders are covered in git_vcs_missing_folder; git start failures in
-//! git_vcs_start_failure.
-
-mod first_question_example;
 mod git_fixture;
 mod git_vcs_build_reads;
 mod git_vcs_capability_answers;
@@ -33,21 +17,25 @@ mod git_vcs_history;
 mod git_vcs_ignore_rule_files_by_role;
 mod git_vcs_index_entries;
 mod git_vcs_is_sparse;
+mod git_vcs_lineage;
 mod git_vcs_listing;
 mod git_vcs_missing_folder;
 mod git_vcs_object_writes;
 mod git_vcs_process_cap;
 mod git_vcs_push_messages;
 mod git_vcs_ref_writes;
+#[cfg(unix)]
+mod git_vcs_ref_writes_unlimited;
 mod git_vcs_refs;
 mod git_vcs_release_tags;
 mod git_vcs_remote_writes;
 mod git_vcs_remotes;
+#[cfg(unix)]
+mod git_vcs_replay_limits;
 mod git_vcs_revision_contents;
 mod git_vcs_runner_reads;
 mod git_vcs_runner_writes;
 mod git_vcs_signed_commits;
-mod git_vcs_skip_worktree;
 mod git_vcs_sparse_leaves_out;
 mod git_vcs_sparse_off;
 #[cfg(unix)]

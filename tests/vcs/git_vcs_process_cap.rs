@@ -209,9 +209,6 @@ fn an_unusable_slot_file_runs_the_call_in_the_in_process_limit() {
                 match kind {
                     "dangling link" => symlink(tmp.join(&format!("target-{n}")), &slot).unwrap(),
                     "hard link" => fs::hard_link(folder.join("real"), &slot).unwrap(),
-                    // This row proves that opening a FIFO slot does not block the call (a hang fails it by the
-                    // deadline). That a FIFO is refused as a slot is proven by the "not a regular file" row in
-                    // src/is_private_slot_file_tests.rs: macOS refuses flock on a FIFO, so here it cannot show it.
                     "FIFO" => {
                         assert!(Command::new("mkfifo").args(["-m", "600"]).arg(&slot).status().unwrap().success());
                         fs::set_permissions(&slot, fs::Permissions::from_mode(0o600)).unwrap();

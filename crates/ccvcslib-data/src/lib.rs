@@ -1,0 +1,21 @@
+mod errors;
+mod call;
+mod commits;
+mod diffs;
+mod index;
+mod refs;
+mod remotes;
+mod ignore;
+mod trees;
+mod working_copy;
+
+pub use errors::*;
+pub use call::*;
+pub use commits::*;
+pub use diffs::*;
+pub use index::*;
+pub use refs::*;
+pub use remotes::*;
+pub use ignore::*;
+pub use trees::*;
+pub use working_copy::*;

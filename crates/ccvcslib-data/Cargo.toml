@@ -1,0 +1,11 @@
+[package]
+name = "ccvcslib-data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ccvcslib's plain data values; a layer of ccvcslib, used through ccvcslib only."
+
+[package.metadata.ccvcslib]
+kind = "data"

@@ -1,0 +1,32 @@
+use ccvcslib_run_api::GitRun;
+use crate::fixed_diff_request;
+use ccvcslib_text::check_full_revision_id;
+use ccvcslib_run_api::reply_text;
+use ccvcslib_data::{GitEnvPolicy, SeriesRange, VcsError};
+use std::path::Path;
+
+/// `fixed_diff_request` with `range-diff --no-color --end-of-options <old.base>..<old.tip> <new.base>..<new.tip>`
+/// in `dir` and no variables of its own: git passes the fixed config and environment on to the log range-diff runs,
+/// and with no one commit to read attributes from it sets no `GIT_ATTR_SOURCE`. Read with `reply_text`, so bytes that
+/// are not UTF-8 come back as U+FFFD. All four ids must be full ids (`is_full_revision_id`), else Failed("not a
+/// revision id") before git runs. An unknown commit is git's own failure, Failed with its code. Bounded.
+pub fn git_series_comparison(
+    run: &impl GitRun,
+    policy: GitEnvPolicy,
+    dir: &Path,
+    old: SeriesRange,
+    new: SeriesRange,
+) -> Result<String, VcsError> {
+    for id in [&old.base, &old.tip, &new.base, &new.tip] {
+        check_full_revision_id(id)?;
+    }
+    let old_range = format!("{}..{}", old.base.0, old.tip.0);
+    let new_range = format!("{}..{}", new.base.0, new.tip.0);
+    reply_text(run.reply(&fixed_diff_request(
+        dir,
+        &["range-diff", "--no-color", "--end-of-options", &old_range, &new_range],
+        policy,
+        &[],
+        None,
+    ))?)
+}

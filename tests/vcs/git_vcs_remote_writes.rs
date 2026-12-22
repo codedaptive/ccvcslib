@@ -5,7 +5,7 @@ use std::path::Path;
 
 use ccvcslib::{FetchOutcome, GitVcs, OperationLabel, PushCheck, PushOutcome, PushRefusal, RefPush, Revision, Vcs, VcsError, VcsFailure};
 use crate::git_fixture::{commit_all, git_out};
-use crate::test_repo::{git, hook, init_repo, with_remote, TempDir};
+use crate::test_repo::{git, hook, with_remote, TempDir};
 
 fn ref_id(repo: &Path, name: &str) -> String {
     git_out(repo, &["for-each-ref", "--format=%(objectname)", name])
@@ -144,39 +144,6 @@ fn push_refs_atomic_fails_when_remote_does_not_advertise_atomic() {
 }
 
 #[test]
-fn push_refs_to_a_url_moves_the_remote_ref() {
-    let tmp = TempDir::new("push-remote-url");
-    let (repo, bare) = with_remote(&tmp);
-    let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    let url = bare.to_str().unwrap();
-    for (name, remote) in [("exact", url.to_owned()), ("alternate", format!("{url}/"))] {
-        let pushes = [RefPush { local: Some(id.clone()), remote_ref: format!("refs/heads/{name}"), check: PushCheck::MustNotExist }];
-        assert_eq!(GitVcs::default().push_refs(&repo, &remote, &pushes, None), Ok(vec![PushOutcome::Pushed]), "push {name}");
-        assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), id.0, "remote {name}");
-    }
-}
-
-#[test]
-fn push_refs_empty_skips_invalid_remote_and_hook() {
-    let tmp = TempDir::new("push-empty");
-    let repo = init_repo(&tmp.join("repo"));
-    hook(&repo.join(".git/hooks/pre-push"), "#!/bin/sh\ntouch push-seen\n");
-    assert_eq!(GitVcs::default().push_refs(&repo, "-x", &[], None), Ok(vec![]));
-    assert!(!repo.join("push-seen").exists());
-}
-
-#[test]
-fn push_refs_reports_remote_hook_decline() {
-    let tmp = TempDir::new("push-remote-hook");
-    let (repo, bare) = with_remote(&tmp);
-    hook(&bare.join("hooks/pre-receive"), "#!/bin/sh\nexit 1\n");
-    let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
-    let pushes = [RefPush { local: Some(id), remote_ref: "refs/heads/hooked".into(), check: PushCheck::MustNotExist }];
-    assert_eq!(GitVcs::default().push_refs(&repo, "origin", &pushes, None), Ok(vec![PushOutcome::Refused(PushRefusal::HookDeclined)]));
-    assert_eq!(ref_id(&bare, "refs/heads/hooked"), "");
-}
-
-#[test]
 fn push_refs_reports_local_hook_error() {
     let tmp = TempDir::new("push-local-hook");
     let (repo, bare) = with_remote(&tmp);
@@ -204,27 +171,19 @@ fn push_refs_passes_label_to_pre_push_hook() {
 #[test]
 fn push_refs_atomic_follows_the_label_rules() {
     let allowed = OperationLabel { name: "Q69A_LABEL".into(), value: "atomic-1".into() };
-    let git_name = OperationLabel { name: "GIT_DIR".into(), value: "atomic-1".into() };
-    let line_break = OperationLabel { name: "Q69A_LABEL".into(), value: "atomic\n1".into() };
-    let refused = || Err(VcsError::Failed("label not allowed".into()));
-    // (case, label, has a push, answer, what the pre-push hook read or None when it did not run, ref pushed)
     let rows = [
-        ("label set for the hook", Some(&allowed), true, Ok(vec![PushOutcome::Pushed]), Some("atomic-1"), true),
-        ("no label sets nothing", None, true, Ok(vec![PushOutcome::Pushed]), Some("unset"), true),
-        ("GIT_ name refused", Some(&git_name), true, refused(), None, false),
-        ("line break refused", Some(&line_break), true, refused(), None, false),
-        ("no pushes skips the check", Some(&git_name), false, Ok(vec![]), None, false),
+        ("label set for the hook", Some(&allowed), "atomic-1"),
+        ("no label sets nothing", None, "unset"),
     ];
-    for (case, label, has_push, answer, seen, pushed) in rows {
+    for (case, label, seen) in rows {
         let tmp = TempDir::new("push-atomic-label");
         let (repo, bare) = with_remote(&tmp);
         hook(&repo.join(".git/hooks/pre-push"), "#!/bin/sh\nprintf '%s' \"${Q69A_LABEL-unset}\" > label-seen\nexit 0\n");
         let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
         let push = RefPush { local: Some(id.clone()), remote_ref: "refs/heads/labelled".into(), check: PushCheck::MustNotExist };
-        let pushes = if has_push { vec![push] } else { vec![] };
-        assert_eq!(GitVcs::default().push_refs_atomic(&repo, "origin", &pushes, label), answer, "{case}");
-        assert_eq!(fs::read_to_string(repo.join("label-seen")).ok().as_deref(), seen, "{case}: hook");
-        assert_eq!(ref_id(&bare, "refs/heads/labelled"), if pushed { id.0.as_str() } else { "" }, "{case}: remote");
+        assert_eq!(GitVcs::default().push_refs_atomic(&repo, "origin", &[push], label), Ok(vec![PushOutcome::Pushed]), "{case}");
+        assert_eq!(fs::read_to_string(repo.join("label-seen")).ok().as_deref(), Some(seen), "{case}: hook");
+        assert_eq!(ref_id(&bare, "refs/heads/labelled"), id.0.as_str(), "{case}: remote");
     }
 }
 

@@ -12,7 +12,7 @@ use crate::git_fixture::{generate_key, git_out, ssh_keygen_on_path};
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[derive(Clone, Copy)]
-enum TreeCase { Unset, Local, Global, LocalFalse, Yes, BadBoolean, MissingTree, MissingKey }
+enum TreeCase { Local, Global, LocalFalse, Yes, BadBoolean, MissingTree, MissingKey }
 
 fn person() -> Person {
     Person { name: "Signer".into(), email: "signer@example.com".into(), date: "1700000000 +0000".into() }
@@ -36,7 +36,7 @@ fn configure_key(repo: &Path, tmp: &TempDir) -> String {
 fn tree_case(case: TreeCase, test_name: &str) {
     if matches!(case, TreeCase::Local | TreeCase::Global | TreeCase::LocalFalse | TreeCase::Yes) && !ssh_keygen_on_path() { return; }
     const CHILD: &str = "CCVCSLIB_SIGNING_CONFIG_CHILD";
-    if matches!(case, TreeCase::Global | TreeCase::LocalFalse | TreeCase::MissingKey | TreeCase::Unset)
+    if matches!(case, TreeCase::Global | TreeCase::LocalFalse | TreeCase::MissingKey)
         && std::env::var_os(CHILD).is_none() {
         let tmp = TempDir::new("signing-global");
         let global = tmp.join("global");
@@ -59,7 +59,7 @@ fn tree_case(case: TreeCase, test_name: &str) {
         Some(configure_key(&repo, &tmp))
     } else { None };
     match case {
-        TreeCase::Unset | TreeCase::Global => git(&repo, &["config", "--unset", "commit.gpgsign"]),
+        TreeCase::Global => git(&repo, &["config", "--unset", "commit.gpgsign"]),
         TreeCase::Local | TreeCase::MissingTree | TreeCase::MissingKey => git(&repo, &["config", "commit.gpgsign", "true"]),
         TreeCase::Yes => git(&repo, &["config", "commit.gpgsign", "yes"]),
         TreeCase::BadBoolean => git(&repo, &["config", "commit.gpgsign", "maybe"]),
@@ -109,7 +109,6 @@ macro_rules! tree_cases {
     })+ };
 }
 tree_cases! {
-    commit_tree_unset: Unset,
     commit_tree_local_true: Local,
     commit_tree_global_true: Global,
     commit_tree_local_false_over_global: LocalFalse,

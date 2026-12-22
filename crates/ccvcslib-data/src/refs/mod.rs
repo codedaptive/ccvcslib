@@ -1,0 +1,23 @@
+mod ref_value;
+mod operation_label;
+mod ref_move;
+mod expected;
+mod move_refs_outcome;
+mod head_target;
+mod layer;
+mod layer_change;
+mod layer_change_kind;
+mod lineage;
+mod lineage_depth;
+#[cfg(test)]
+mod lineage_depth_tests;
+pub use expected::Expected;
+pub use head_target::HeadTarget;
+pub use layer::Layer;
+pub use layer_change::LayerChange;
+pub use layer_change_kind::LayerChangeKind;
+pub use lineage::Lineage;
+pub use move_refs_outcome::MoveRefsOutcome;
+pub use operation_label::OperationLabel;
+pub use ref_move::RefMove;
+pub use ref_value::RefValue;

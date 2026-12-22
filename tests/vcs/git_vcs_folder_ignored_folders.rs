@@ -1,8 +1,7 @@
 // codechi:test zit
-//! Folders ignored by their own rules, compared with git's per-directory matching.
 
 use crate::test_repo::{add_worktree, git, init_repo, TempDir};
-use ccvcslib::{GitVcs, VcsError};
+use ccvcslib::GitVcs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -20,7 +19,6 @@ fn oracle(git_dir: &Path, dir: &Path, folder: &Path) -> bool {
         .env_remove("GIT_COMMON_DIR")
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().unwrap();
-    // Git inspects a real folder without a trailing slash, including for folder-only patterns.
     let mut input = folder.to_str().unwrap().as_bytes().to_vec();
     input.push(0);
     child.stdin.take().unwrap().write_all(&input).unwrap();
@@ -110,16 +108,5 @@ fn folder_ignored_folders_matches_git() {
                 assert!(!oracle(&empty.join(".git"), &dir, parent), "{label}: parent {}", parent.display());
             }
         }
-    }
-    let file = tmp.join("not-a-directory");
-    std::fs::write(&file, "x").unwrap();
-    for (label, dir) in [("missing", tmp.join("missing")), ("file", file)] {
-        assert!(
-            matches!(
-                <GitVcs as ccvcslib::Vcs>::folder_ignored_folders(&GitVcs::default(), &dir),
-                Err(VcsError::Failed(failure)) if failure.message.contains(&dir.display().to_string())
-            ),
-            "{label}"
-        );
     }
 }

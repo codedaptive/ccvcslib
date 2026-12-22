@@ -111,6 +111,7 @@ fn reads_answers() {
     assert_ne!(format!("{:?}", vcs.resolve_revision(&repo, "comparison")), format!("{:?}", vcs.common_ancestor(&repo, "comparison")));
     assert_ne!(format!("{:?}", vcs.resolve_revision(&repo, "refs/tags/comparison-tag")), format!("{:?}", vcs.ref_value(&repo, "refs/tags/comparison-tag")));
     assert_ne!(format!("{:?}", vcs.tracked_changes(&repo)), format!("{:?}", vcs.mid_rewrite(&repo)));
+    assert_eq!(vcs.can_replay(&repo), Ok(true));
     assert_ne!(format!("{:?}", vcs.mid_rewrite(&repo)), format!("{:?}", vcs.can_replay(&repo)));
     assert_ne!(format!("{:?}", vcs.tracked_changes(&repo.join("src"))), format!("{:?}", vcs.can_replay(&repo.join("src"))));
     assert_read_answers!(vcs, under, repo.as_path();
@@ -180,6 +181,9 @@ fn reads_answers() {
         head_watch_paths(),
         file_kind_settings(),
         config_origin("core.hooksPath"),
+        lineage(),
+        lineage_along(&["side"]),
+        lineage_watch_paths(),
         uncommitted_diff_as_stored(),
     );
     assert_read_answers!(vcs, under, repo.join("src").as_path();
