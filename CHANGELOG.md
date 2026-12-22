@@ -17,7 +17,21 @@ What changes:
   `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`) beside `GIT_EXEC_PATH`; dates and every other `GIT_*` are still
   removed (spec section 37).
 - Every test declares its level; the git 2.46.0 floor tests run only on the floor build and fail on any other git.
+- Question 57 keeps `base`'s value outside a partial copy's cone, as in 1.0.7.
 - Existing signatures are unchanged.
+
+## 1.0.7 — 2026-12-21
+
+**`files_as_tree` keeps `base`'s value for every entry outside a partial copy's cone, on disk or not.**
+
+What changes:
+
+- Question 57, in a partial copy, keeps `base`'s mode and id for every entry `base` holds outside the cone, whether
+  or not its file is on disk. Before, a file on disk over such an entry was taken, so a save could record that
+  file's content instead of `base`'s (spec q57 and section 41).
+- A new file outside the cone at a path `base` lacks is still taken; a new file below a path `base` holds as a file
+  outside the cone is not.
+- It moves no ref and writes no index, as before. No signature changes.
 
 ## 1.0.6 — 2026-12-12
 
