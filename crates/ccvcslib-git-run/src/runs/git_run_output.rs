@@ -1,10 +1,5 @@
-//! `git_run_output`, one of the crate's two runs over `git_spawn` (the other is `git_run_counted`): `git <args>` in a
-//! directory, bounded or not, both pipes drained, stdin given or closed, its exit and both outputs answered.
-//!
-//! No sibling unit tests: it runs git, which a unit test may not; its ZITs are the readers over it, `git_run`'s in
-
 use ccvcslib_run_api::GitLimit;
-use crate::git_run_child;
+use crate::{git_run_child, read_all};
 use crate::git_spawn;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use std::ffi::OsStr;
@@ -33,5 +28,6 @@ pub fn git_run_output<S: AsRef<OsStr>>(
 ) -> Result<Output, VcsError> {
     let stdin = if input.is_some() { Stdio::piped() } else { Stdio::null() };
     let (child, slot) = git_spawn(cwd, args, policy, env, stdin)?;
-    git_run_child(child, slot, cwd, args, input, limit)
+    let (status, stdout, stderr) = git_run_child(child, slot, cwd, args, input, limit, read_all)?;
+    Ok(Output { status, stdout, stderr })
 }

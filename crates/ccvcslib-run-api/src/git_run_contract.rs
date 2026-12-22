@@ -81,6 +81,7 @@ pub fn git_run_contract(fixture: &impl GitRunFixture) {
     assert_eq!(error.os_error, Some(7), "start failure: E2BIG");
 
     crate::git_run_scope_rows::git_run_scope_rows(fixture);
+    crate::git_run_object_heads_rows::git_run_object_heads_rows(fixture);
 }
 
 fn check_record(asked: Option<Vec<GitAsked>>, count: usize, sent: GitAsked, name: &str) {

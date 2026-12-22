@@ -1,19 +1,13 @@
-//! `git_run_signing`: the signing run of questions 90 and 91 (section 27, steps 5 and 6): one git that may run a
-//! signer, started so it never waits on a person at a terminal, and stopped with its whole group at its limit.
-//!
-//! No sibling unit tests: it runs git, which a unit test may not; its ZITs are in
-//! `tests/vcs/git_vcs_signed_commits.rs`, and its bound on a pipe held after git exits is
-
 use ccvcslib_text::git_env_sets;
 use ccvcslib_run_api::GitLimit;
 use ccvcslib_run_api::GitReply;
 use crate::git_reply_from;
-use crate::git_run_child;
+use crate::{git_run_child, read_all};
 use crate::git_spawn_sets;
 use ccvcslib_data::GitEnvPolicy;
 use std::ffi::OsStr;
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Output, Stdio};
 
 /// What the signing run sets or removes after the run's own `env`, so no caller's pair can undo them (section 27,
 /// step 5):
@@ -45,7 +39,10 @@ pub fn git_run_signing<S: AsRef<OsStr>>(
     let env = [env, &SIGNING_ENV[..]].concat();
     git_reply_from(
         git_spawn_sets(cwd, args, policy, &git_env_sets(policy), &env, Stdio::piped(), true)
-            .and_then(|(child, slot)| git_run_child(child, slot, cwd, args, Some(input), GitLimit::BoundedWrite)),
+            .and_then(|(child, slot)| {
+                git_run_child(child, slot, cwd, args, Some(input), GitLimit::BoundedWrite, read_all)
+            })
+            .map(|(status, stdout, stderr)| Output { status, stdout, stderr }),
         args,
     )
 }

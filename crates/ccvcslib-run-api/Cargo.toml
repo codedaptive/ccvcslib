@@ -11,7 +11,7 @@ description = "ccvcslib's git request and reply values; a layer of ccvcslib, use
 kind = "interface"
 
 [dependencies]
-ccvcslib-data = { path = "../ccvcslib-data", version = "1.2.0" }
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.3.0" }
 
 [features]
 test-support = []

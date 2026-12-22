@@ -1,8 +1,6 @@
 // codechi:test zit
 use crate::{stop_test_repo, CallScope, RealGitRun, ShortenedGitBoundsReset, TempDir, SHORTENED_GIT_BOUNDS};
-use ccvcslib_data::{CallControl, CancelHandle, GitEnvPolicy};
-#[cfg(unix)]
-use ccvcslib_data::VcsError;
+use ccvcslib_data::{CallControl, CancelHandle, GitEnvPolicy, VcsError};
 use ccvcslib_run_api::{
     git_run_contract, GitAsked, GitLimit, GitLockPathsRequest, GitReply, GitRequest, GitRun, GitRunFixture, GitScripted,
 };
@@ -54,6 +52,46 @@ fn real_git_run_meets_contract() {
 }
 
 #[test]
+fn object_heads_nonzero_exit() {
+    let repo = Repository(TempDir::new("heads-exit"));
+    stop_test_repo(repo.cwd());
+    let req = GitRequest::new(
+        repo.cwd(), &["cat-file", "--batch", "--no-such-option"], GitEnvPolicy::Lifecycle, &[],
+        Some(b"0000000000000000000000000000000000000000\n"), GitLimit::Unlimited,
+    );
+    let Err(VcsError::Failed(failure)) = RealGitRun.object_heads(&req, 4) else {
+        panic!("expected a failed cat-file exit");
+    };
+    assert_eq!(failure.exit_status, Some(129));
+    assert_eq!(failure.args, ["cat-file", "--batch", "--no-such-option"]);
+    assert_eq!(failure.signal, None);
+    assert_eq!(failure.os_error, None);
+    let GitReply::Exit { stderr, .. } = RealGitRun.reply(&req).unwrap() else {
+        panic!("expected git to reject the option");
+    };
+    assert_eq!(failure.message, stderr.trim());
+}
+
+#[test]
+fn object_heads_drains_after_cut_error() {
+    let repo = Repository(TempDir::new("heads-drain"));
+    stop_test_repo(repo.cwd());
+    let request = |args: &[&str], input: &[u8]| {
+        GitRequest::new(repo.cwd(), args, GitEnvPolicy::Lifecycle, &[], Some(input), GitLimit::Unlimited)
+    };
+    let write = request(&["hash-object", "-w", "--stdin"], &vec![b'x'; 2_000_000]);
+    let GitReply::Ok(id) = RealGitRun.reply(&write).unwrap() else {
+        panic!("could not store the large blob");
+    };
+    let mut ids = b"0000000000000000000000000000000000000000\n".to_vec();
+    ids.extend(id);
+    assert_eq!(
+        RealGitRun.object_heads(&request(&["cat-file", "--batch"], &ids), 4),
+        Err(VcsError::Failed("cat-file: missing object".into())),
+    );
+}
+
+#[test]
 fn real_git_run_other_entry_points() {
     let repo = Repository(TempDir::new("run-entry-points"));
     stop_test_repo(repo.cwd());
@@ -74,6 +112,7 @@ fn real_git_run_other_entry_points() {
     let rows = [
         "counted UTF-8 characters",
         "counted non-UTF-8 argument",
+        "object heads non-UTF-8 argument",
         "signing with stdin",
         "signing without stdin",
         "missing hook",
@@ -102,6 +141,20 @@ fn real_git_run_other_entry_points() {
                         "{name}"
                     );
                     assert!(!repo.cwd().join("counted-ran").exists(), "{name}: git ran");
+                }
+            }
+            "object heads non-UTF-8 argument" => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::ffi::OsStringExt;
+                    let mut req = request(&["-c", "alias.mark=!printf x > heads-ran", "mark"]);
+                    req.args.push(std::ffi::OsString::from_vec(vec![0xff]));
+                    assert_eq!(
+                        RealGitRun.object_heads(&req, 1),
+                        Err(VcsError::Failed("argument is not UTF-8".into())),
+                        "{name}"
+                    );
+                    assert!(!repo.cwd().join("heads-ran").exists(), "{name}: git ran");
                 }
             }
             "signing with stdin" | "signing without stdin" => {

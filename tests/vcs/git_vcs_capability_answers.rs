@@ -140,6 +140,7 @@ fn reads_answers() {
         file_at_revision(&id, "f"),
         files_at_revision(&id),
         stored_contents(&[]),
+        stored_contents_up_to(&[], 10),
         tracked_entries(),
         file_bytes_at_revision(&id, "f"),
         added_lines(&id, &[]),

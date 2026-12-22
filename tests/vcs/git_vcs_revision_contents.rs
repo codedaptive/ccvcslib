@@ -10,6 +10,38 @@ use crate::git_fixture::{commit_all, git_out};
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[test]
+fn files_at_revision_keeps_stored_path_bytes() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let tmp = TempDir::new("revision-path-bytes");
+    let repo = tmp.join("repo");
+    fs::create_dir(&repo).unwrap();
+    git(&repo, &["init", "-q"]);
+    let write_object = |args: &[&str], input: &[u8]| {
+        let mut child = Command::new("git").args(args).current_dir(&repo)
+            .env_remove("GIT_DIR").env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE").env_remove("GIT_COMMON_DIR")
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "git {args:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    let mut records = Vec::new();
+    for (name, contents) in [(b"a.txt".as_slice(), "a"), (b"caf\xe9", "coffee"), (b"empty", "")] {
+        let id = write_object(&["hash-object", "-w", "--stdin"], contents.as_bytes());
+        write!(records, "100644 blob {id}\t").unwrap();
+        records.extend_from_slice(name);
+        records.push(0);
+    }
+    let tree = Revision(write_object(&["mktree", "-z"], &records));
+    let entries = GitVcs::default().files_at_revision(&repo, &tree).unwrap();
+    let names: Vec<_> = entries.iter().map(|e| (e.path_bytes(), e.path.as_str())).collect();
+    assert_eq!(names, [(b"a.txt".as_slice(), "a.txt"), (b"caf\xe9", "caf\u{fffd}"), (b"empty", "empty")]);
+}
+
+#[test]
 fn files_at_revision_lists_the_whole_tree_at_each_revision() {
     let tmp = TempDir::new("revision-entries");
     let repo = init_repo(&tmp.join("repo"));

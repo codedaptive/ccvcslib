@@ -85,7 +85,7 @@ use ccvcslib_questions::git_series_comparison;
 use ccvcslib_questions::git_shared_store;
 use ccvcslib_questions::git_sibling_working_copies;
 use ccvcslib_questions::git_stage_all;
-use ccvcslib_questions::git_stored_contents;
+use ccvcslib_questions::{git_stored_contents, git_stored_contents_up_to};
 use ccvcslib_questions::git_track_paths_with_kinds;
 use ccvcslib_questions::git_tracked_changes;
 use ccvcslib_questions::git_tracked_entries;
@@ -239,6 +239,10 @@ impl Vcs for GitVcs {
     /// `git_stored_contents`.
     fn stored_contents(&self, dir: &Path, ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
         git_stored_contents(&RealGitRun, self.policy, dir, ids)
+    }
+
+    fn stored_contents_up_to(&self, dir: &Path, ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
+        git_stored_contents_up_to(&RealGitRun, self.policy, dir, ids, max_bytes)
     }
 
     /// `git_file_at_revision`.

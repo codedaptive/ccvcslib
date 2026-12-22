@@ -6,6 +6,7 @@ pub enum GitAsked {
     Reply(GitRequest),
     Output(GitRequest),
     Counted(GitRequest),
+    ObjectHeads(GitRequest, u64),
     Signing(GitRequest),
     Hook(GitRequest),
     NoConfig(GitRequest),

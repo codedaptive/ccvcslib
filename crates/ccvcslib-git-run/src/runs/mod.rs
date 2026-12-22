@@ -1,6 +1,7 @@
 mod counted_read;
 mod git_reply_from;
 mod git_run;
+mod git_run_object_heads;
 mod git_run_output;
 mod git_run_child;
 mod git_run_counted;
@@ -11,6 +12,9 @@ mod git_run_with_input;
 mod git_run_signing;
 mod git_run_no_config;
 mod git_run_lock_paths_full;
+mod read_all;
+#[cfg(test)]
+mod read_all_tests;
 #[cfg(test)]
 mod counted_read_tests;
 #[cfg(all(test, unix))]
@@ -36,4 +40,6 @@ pub(crate) use git_joined_read::git_joined_read;
 pub(crate) use git_read_failure::git_read_failure;
 pub(crate) use git_reply_from::git_reply_from;
 pub(crate) use git_run_child::git_run_child;
+pub(crate) use read_all::read_all;
+pub(crate) use git_run_object_heads::git_run_object_heads;
 pub(crate) use git_run_joined::git_run_joined;
