@@ -49,6 +49,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 34 | M20 W4 (Coord-lib #2921, #2936, #2991, lib #3011, #3040; Orc #2847, #2888, #2895): which tests stay on real git (38, rule 5) and the test lists trimmed to it (17, 18, 26, 37); cases named checked on git (1 rule 6, 8, 49, 69); lineage on an unborn `HEAD` and a non-UTF-8 path (39); question 57's `Failed` moves nothing | this file |
 | 35 | creator #3401 (Ccvcslib-Orc #3402, for Wuji #16036): question 57 keeps `base`'s value for every entry outside the cone, on disk or not (41) | this file |
 | 36 | 1.3.0 (Bob 2026-12-22, creator #3569, for Ting): question 13's entries carry their path as stored, so a name that is not UTF-8 no longer fails the listing; the first bytes of stored objects (96) (42) | this file |
+| 37 | 1.3.1 (Tao, creator #3754, Ccvcslib-Orc #3755): questions 12 and 17 take a path starting with `-` as it is (1, rule 4) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -63,7 +64,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `is_revision_id`, which accepts shorter ids; this rule is for questions 31 and later.) A ref argument must start with `refs/`; it is never looked
    up as a short name; failing that is `Failed("not a full ref name")` before git runs.
 4. **Nothing caller-given reaches git as an option or a pattern.** Any name or path starting with `-` is refused
-   before git runs, except the paths of questions 46, 59, 63, 77 (77's go on stdin) and 80 and the excludes of question 57, which are taken as
+   before git runs, except the paths of questions 12, 17, 46, 59, 63, 77 (77's go on stdin) and 80 and the excludes of question 57, which are taken as
    they are (below). Git runs get `--end-of-options` where the subcommand takes it, `--` before paths, and
    `GIT_LITERAL_PATHSPECS=1`. These runs go without that variable: question 57's add, whose excludes need pathspec
    magic, which the variable turns off, so each exclude carries its own magic and stays literal (question 57); and
@@ -74,7 +75,13 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    `GIT_LITERAL_PATHSPECS=1` (and question 59's also on stdin to `update-index --index-info`), where git reads each as
    a path whatever its first character, and a file named `-x` is one git stores. Question 57
    takes an exclude starting with `-` as it is: each exclude goes after `--` inside a `:(exclude,glob)` pathspec, so
-   the argument git reads starts with `:`.
+   the argument git reads starts with `:`. Questions 12 and 17 take a path starting with `-` as it is, and git runs
+   for it as for any other path: the path reaches git only inside `<revision>:./<path>`, one argument that starts
+   with the revision's hex digits, so git reads it as an object name whatever the path's first character. Their
+   answers for such a path are the answers for every path: its text or bytes, None when the revision has nothing
+   there, and git's own error as `Failed` (rule 5). Checked on git 2.54: `show <rev>:./-x` printed the file `-x`,
+   `show <rev>:./-y` run in `a` printed `a/-y`, `show <rev>:./-d` printed the listing of the folder `-d`, and
+   `show <rev>:./-nope` exited 128 with `fatal: path '-nope' does not exist in '<rev>'`.
 5. **An expected outcome is an answer, not an error.** "None", "false", "absent" are `Ok`. `Failed` is for git
    breaking or an answer that cannot be used. Git's own errors (exit 128 for an unknown commit) are `Failed` with the
    exit code, never folded into `Ok(None)` or `Ok(false)` unless this spec says so.
