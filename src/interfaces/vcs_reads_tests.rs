@@ -111,6 +111,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         lineage_watch_paths(dir),
         file_kind_settings(dir),
         sparse_patterns(dir),
+        sparse_watch_paths(dir),
         config_origin(dir, "a.b"),
         uncommitted_diff_as_stored(dir),
     );

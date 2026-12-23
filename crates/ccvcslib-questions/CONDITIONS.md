@@ -692,6 +692,12 @@
 - Per-worktree refs use the own directory. `ref_watch_paths_tests.rs::watches_ref`
 - Common packed-refs comes last only when present. `ref_watch_paths_tests.rs::watches_ref`
 
+## paths_once
+- Empty input stays empty. `paths_once_tests.rs::keeps_first_position`
+- Distinct paths keep their order. `paths_once_tests.rs::keeps_first_position`
+- Adjacent repeats collapse to one path. `paths_once_tests.rs::keeps_first_position`
+- Separated repeats keep only the first position. `paths_once_tests.rs::keeps_first_position`
+
 ## git_head_watch_paths
 - Absent .git fails with no .git of its own. `git_head_watch_paths_tests.rs::watches_head`
 - Unknown .git fails naming it. `git_head_watch_paths_tests.rs::watches_head`
@@ -741,6 +747,23 @@
 - Unanchored patterns match at depth; slashed patterns start at the top. `git_sparse_leaves_out_tests.rs::reads_patterns`
 - Cone and no-cone patterns use the same matcher. `git_sparse_leaves_out_tests.rs::reads_patterns`
 - Class 1 (spec section 16, question 84's tests: equal to git sparse-checkout check-rules): Matches git path by path. `tests/vcs/git_vcs_sparse_leaves_out.rs::sparse_leaves_out_matches_git`
+
+## git_sparse_watch_paths
+- Watches patterns, index, config and config.worktree in order without reading their contents. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- A dangling patterns link counts as present. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Missing index selects the own git directory. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Missing info selects the own git directory for patterns. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Missing info and index select the own git directory once. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Missing patterns select info when present. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Missing config files are omitted. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- A separate admin directory doubles as common without commondir. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- A linked worktree watches common config and its own patterns, index and config.worktree. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Absent .git fails with no .git of its own. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- A dangling .git link or unrecognized text fails naming .git. `git_sparse_watch_paths_tests.rs::watches_sparse_set`
+- Class 1 (spec section 44, question 98): Checks the full copy’s paths before and after sparse-checkout set. `tests/vcs/git_vcs_sparse_watch_paths.rs::sparse_watch_paths_full_copy`
+- Class 1 (spec section 44, question 98): Checks a linked worktree’s paths before and after its own set. `tests/vcs/git_vcs_sparse_watch_paths.rs::sparse_watch_paths_linked_worktree`
+- Class 1 (spec section 44, question 98): A watched path changes on set, disable, set --no-cone and a worktree cone setting change. `tests/vcs/git_vcs_sparse_watch_paths.rs::sparse_watch_paths_change_with_the_set`
+- Class 1 (spec section 44, question 98): A zero deadline or cancellation stops before any read. `tests/vcs/git_vcs_sparse_watch_paths.rs::sparse_watch_paths_stops_before_reading`
 
 ## git_sparse_patterns
 - Reads the linked worktree’s own patterns in file order. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`

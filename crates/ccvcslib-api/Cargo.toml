@@ -11,4 +11,4 @@ description = "ccvcslib's version-control interfaces; a layer of ccvcslib, used 
 kind = "interface"
 
 [dependencies]
-ccvcslib-data = { path = "../ccvcslib-data", version = "1.4.0" }
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.5.0" }

@@ -532,4 +532,8 @@ impl Vcs for GitVcsUnder {
     fn lineage_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         self.run(|vcs| Vcs::lineage_watch_paths(vcs, dir))
     }
+
+    fn sparse_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        self.run(|vcs| Vcs::sparse_watch_paths(vcs, dir))
+    }
 }
