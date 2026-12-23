@@ -692,12 +692,6 @@
 - Per-worktree refs use the own directory. `ref_watch_paths_tests.rs::watches_ref`
 - Common packed-refs comes last only when present. `ref_watch_paths_tests.rs::watches_ref`
 
-## paths_once
-- Empty input stays empty. `paths_once_tests.rs::keeps_first_position`
-- Distinct paths keep their order. `paths_once_tests.rs::keeps_first_position`
-- Adjacent repeats collapse to one path. `paths_once_tests.rs::keeps_first_position`
-- Separated repeats keep only the first position. `paths_once_tests.rs::keeps_first_position`
-
 ## git_head_watch_paths
 - Absent .git fails with no .git of its own. `git_head_watch_paths_tests.rs::watches_head`
 - Unknown .git fails naming it. `git_head_watch_paths_tests.rs::watches_head`

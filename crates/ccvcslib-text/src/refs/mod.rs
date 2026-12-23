@@ -17,6 +17,7 @@ mod push_record;
 mod read_remote_messages;
 mod push_tracking_refs;
 mod ref_lock_paths;
+mod paths_once;
 mod layer_above_candidates;
 mod lineage_config_records;
 mod lineage_trunk;
@@ -63,6 +64,8 @@ mod push_tracking_refs_tests;
 #[cfg(test)]
 mod ref_lock_paths_tests;
 #[cfg(test)]
+mod paths_once_tests;
+#[cfg(test)]
 mod with_lock_suffix_tests;
 
 pub(crate) use refspec_side_check::refspec_side_check;
@@ -77,6 +80,7 @@ pub use lineage_trunk::lineage_trunk;
 pub use parse_promisor_remote::parse_promisor_remote;
 pub use parse_push_urls::parse_push_urls;
 pub use parse_ref_values::parse_ref_values;
+pub use paths_once::paths_once;
 pub use push_record::push_record;
 pub use push_refs_args::push_refs_args;
 pub use push_tracking_refs::push_tracking_refs;

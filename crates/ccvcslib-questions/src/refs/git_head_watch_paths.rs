@@ -1,7 +1,7 @@
-use super::{git_dirs, paths_once, ref_watch_paths};
+use super::{git_dirs, ref_watch_paths};
 use ccvcslib_data::{HeadTarget, VcsError};
 use ccvcslib_run_api::GitFiles;
-use ccvcslib_text::{cannot_read, read_head_target, reftable_refs};
+use ccvcslib_text::{cannot_read, paths_once, read_head_target, reftable_refs};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 

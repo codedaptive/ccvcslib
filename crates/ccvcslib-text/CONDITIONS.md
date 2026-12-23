@@ -664,6 +664,12 @@
 - Sorts and deduplicates results. `paths_in_the_way_tests.rs::paths_in_the_way_lists_changed_paths_that_differ_locally_and_the_named_one`
 - Omits paths deleted from disk. `paths_in_the_way_tests.rs::paths_in_the_way_lists_changed_paths_that_differ_locally_and_the_named_one`
 
+## paths_once
+- Empty input stays empty. `paths_once_tests.rs::keeps_first_position`
+- Distinct paths keep their order. `paths_once_tests.rs::keeps_first_position`
+- Adjacent repeats collapse to one path. `paths_once_tests.rs::keeps_first_position`
+- Separated repeats keep only the first position. `paths_once_tests.rs::keeps_first_position`
+
 ## person_env
 - Sets name, email and date for a supplied identity. `person_env_tests.rs::person_env_sets_removes_or_refuses`
 - Clears all three variables for an absent identity. `person_env_tests.rs::person_env_sets_removes_or_refuses`

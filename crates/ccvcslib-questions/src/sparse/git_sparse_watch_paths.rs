@@ -1,6 +1,7 @@
-use crate::refs::{git_dirs, paths_once};
+use crate::refs::git_dirs;
 use ccvcslib_data::VcsError;
 use ccvcslib_run_api::GitFiles;
+use ccvcslib_text::paths_once;
 use std::path::{Path, PathBuf};
 
 /// Returns the paths to watch for changes to the working copy's sparse set.

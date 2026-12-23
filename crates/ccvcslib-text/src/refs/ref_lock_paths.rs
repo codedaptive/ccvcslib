@@ -1,5 +1,6 @@
 //! `ref_lock_paths`: the lock files a write takes, from its store folders and what it writes.
 
+use super::paths_once;
 use std::path::{Path, PathBuf};
 
 /// Ref prefixes git keeps in each worktree's own store folder rather than the shared one (besides `HEAD`).
@@ -30,14 +31,8 @@ pub fn ref_lock_paths(
     let shallow_lock = shallow.then(|| common.join("shallow.lock"));
     let config_lock = config.then(|| common.join("config.lock"));
     let worktree_config_lock = config_worktree.then(|| own.join("config.worktree.lock"));
-    let mut paths: Vec<PathBuf> = Vec::new();
     let tail = packed.into_iter().chain(shallow_lock).chain(config_lock).chain(worktree_config_lock);
-    for path in index_lock.into_iter().chain(ref_locks).chain(tail) {
-        if !paths.contains(&path) {
-            paths.push(path);
-        }
-    }
-    paths
+    paths_once(index_lock.into_iter().chain(ref_locks).chain(tail).collect())
 }
 
 /// Whether git keeps the ref `name` in each worktree's own store folder.

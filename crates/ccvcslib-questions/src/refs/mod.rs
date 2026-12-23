@@ -7,10 +7,6 @@ mod git_move_refs;
 mod git_put_on_branch;
 mod git_dirs;
 mod git_head_watch_paths;
-mod paths_once;
-pub(crate) use paths_once::paths_once;
-#[cfg(test)]
-mod paths_once_tests;
 mod ref_watch_paths;
 #[cfg(test)]
 mod git_dirs_tests;
