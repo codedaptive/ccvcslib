@@ -35,6 +35,7 @@ use ccvcslib_questions::git_file_kind_settings;
 use ccvcslib_questions::git_config_origin;
 use ccvcslib_questions::git_sparse_leaves_out;
 use ccvcslib_questions::git_sparse_patterns;
+use ccvcslib_questions::git_sparse_watch_paths;
 use ccvcslib_questions::git_commit_index;
 use ccvcslib_questions::git_commit_with_hooks;
 use ccvcslib_questions::git_commit_with_hooks_signed_if_configured;
@@ -741,5 +742,9 @@ impl Vcs for GitVcs {
 
     fn lineage_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_lineage_watch_paths(&RealGitRun, &RealGitFiles, self.policy, dir)
+    }
+
+    fn sparse_watch_paths(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        git_sparse_watch_paths(&RealGitFiles, dir)
     }
 }

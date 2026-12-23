@@ -1,4 +1,4 @@
-use super::{git_dirs, ref_watch_paths};
+use super::{git_dirs, paths_once, ref_watch_paths};
 use ccvcslib_data::{HeadTarget, VcsError};
 use ccvcslib_run_api::GitFiles;
 use ccvcslib_text::{cannot_read, read_head_target, reftable_refs};
@@ -18,13 +18,7 @@ pub fn git_head_watch_paths(files: &impl GitFiles, dir: &Path) -> Result<Vec<Pat
     } else {
         files_paths(files, &own, &common)?
     };
-    let mut once = Vec::with_capacity(paths.len());
-    for path in paths {
-        if !once.contains(&path) {
-            once.push(path);
-        }
-    }
-    Ok(once)
+    Ok(paths_once(paths))
 }
 
 fn reftable_paths(files: &impl GitFiles, own: &Path, common: &Path) -> Result<Vec<PathBuf>, VcsError> {

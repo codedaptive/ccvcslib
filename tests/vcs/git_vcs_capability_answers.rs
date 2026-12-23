@@ -182,6 +182,7 @@ fn reads_answers() {
         head_watch_paths(),
         file_kind_settings(),
         sparse_patterns(),
+        sparse_watch_paths(),
         config_origin("core.hooksPath"),
         lineage(),
         lineage_along(&["side"]),

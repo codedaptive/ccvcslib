@@ -1,6 +1,6 @@
 //! `Vcs`: the questions Code Chi tools ask the version-control system, the union of the five capability traits
 //! (`VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes`, `VcsHooks`), each a blanket impl over every `Vcs`.
-//! Past the charter's 150 lines because the trait is one declaration holding all 103 methods; the five capability
+//! Past the charter's 150 lines because the trait is one declaration holding all 108 methods; the five capability
 //! traits each hold their part in their own file.
 
 use ccvcslib_data::Lineage;
@@ -1138,6 +1138,21 @@ pub trait Vcs {
 
     /// 93b. Paths to watch for changes to the lineage of `dir`.
     fn lineage_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 98. The paths to watch for changes to `sparse_patterns` or `is_sparse`, whether or not `dir`'s working copy
+    /// is sparse. After any change ask again for both the set and the paths: either may have changed. The own git
+    /// dir and the common dir come from `dir`'s `.git` as question 82 reads it. With none of its own the answer is
+    /// Failed("no .git of its own"); an unknown entry is Failed naming `dir/.git`. In order: the own git dir's
+    /// `info/sparse-checkout`, or if missing its `info` folder, or if that too is missing the own git dir; its
+    /// `index`, or if missing the own git dir; the common dir's `config` if present; the own git dir's
+    /// `config.worktree` if present. Global and system config and files a config includes are not given. Every
+    /// path exists when read (entries checked without following links). No path is given twice; paths are joined
+    /// to `dir`, not made canonical. It runs no git and takes no slot. Through `GitVcsUnder` a zero deadline or an
+    /// already-cancelled handle answers Stopped before anything is read. A system that cannot answer keeps this
+    /// default, Unavailable. Answers Ting.
+    fn sparse_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 }
