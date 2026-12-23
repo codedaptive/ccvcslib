@@ -2095,8 +2095,10 @@ Question 90 is the signed commit, so this one is 97.
   - **The patterns.** They come from `<git dir>/info/sparse-checkout`, with the git dir found from `dir`'s own `.git`
     as question 84 finds it, so a linked worktree reads its own file. The file is read with no git run. They are the
     patterns git's own reader keeps from that file, in file order, never sorted and never repeated or merged:
+    - a UTF-8 byte order mark at the start of the file is skipped;
+    - an empty line is dropped, and so is a line starting with `#`. This check comes before the CR and the trailing
+      spaces are dropped, so a line of spaces, or a lone CR, is kept as the empty pattern `""`;
     - a CR before each line end is dropped;
-    - a blank line is dropped, and so is a line starting with `#`;
     - trailing spaces are dropped unless escaped with `\`, and the `\` stays;
     - everything else is kept as written, `!` and a trailing `/` included.
     A cone file is read the same way, so its answer is its full patterns (`/*`, `!/*/`, `/a/`, ...), not its folders.
@@ -2126,6 +2128,9 @@ Question 90 is the signed commit, so this one is 97.
     - A no-cone file holding a comment, a blank line, `/b/c/` with trailing spaces, `\#hash`, `**/*.md` and
       `end\ ` was listed without the comment and the blank, as `/b/c/`, `\#hash`, `**/*.md` and `end\ `.
     - CRLF lines were listed without the CR.
+    - A file holding a byte order mark before `/a/`, then an empty line, a line of three spaces, a lone CR and
+      `/b/` was listed as `/a/`, `""`, `""`, `/b/`: the mark skipped, the empty line dropped, and the other two
+      kept as empty patterns (Coord-lib #3843).
     - With the key unset in every file, `git config --get` exited 1 and `list` printed the full patterns.
     - `maybe` failed with `fatal: bad boolean config value 'maybe' for 'core.sparsecheckoutcone'`, exit 128.
     - After `disable` the file was unchanged and `list` was fatal (`this worktree is not sparse`).
@@ -2136,7 +2141,8 @@ Tests (ZITs), each `patterns` equal to the lines `git -c core.sparseCheckoutCone
 on the same copy, and each `cone` equal to `git config --type=bool --get core.sparseCheckoutCone` there (exit 1
 meaning false):
 - a cone copy (`set z a b/c`: the seven full patterns in file order, `cone` true);
-- a no-cone copy whose file holds a comment, a blank line, a line of spaces, trailing spaces, an escaped `#`, an
+- a no-cone copy whose file holds a leading byte order mark, a comment, an empty line, a line of spaces, a lone
+  CR, trailing spaces, an escaped `#`, an
   escaped trailing space, `!` patterns, `**` and CRLF line ends;
 - a linked worktree with its own patterns and its own `config.worktree` setting, beside a main copy whose answer
   differs;
