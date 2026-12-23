@@ -110,6 +110,7 @@ mod capability_union {
             ("lineage_along", u.lineage_along(dir, &[]).err()),
             ("lineage_watch_paths", u.lineage_watch_paths(dir).err()),
             ("file_kind_settings", u.file_kind_settings(dir).err()),
+            ("sparse_patterns", u.sparse_patterns(dir).err()),
             ("config_origin", u.config_origin(dir, "a.b").err()),
             ("uncommitted_diff_as_stored", u.uncommitted_diff_as_stored(dir).err()),
             ("record_nested_repository", u.record_nested_repository(dir, "p", &id).err()),

@@ -10,7 +10,7 @@ use ccvcslib_data::{HooksFolder, IndexEntry, Listing, SiblingWorkingCopy, Tracke
 use ccvcslib_data::{MoveRefsOutcome, OperationLabel, Person, RefMove, WorkingCopyFiles};
 use ccvcslib_data::{IndexTreeOutcome, MergeOutcome, MoveOutcome, ReplayOutcome, TreeWithPathsOutcome};
 use ccvcslib_data::{CommitSignature, Exclude, FetchOutcome, PushOutcome, PushReport, RefPush, SystemVersion, TreeEntryAt};
-use ccvcslib_data::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, WorktreeLink};
+use ccvcslib_data::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, SparsePatterns, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 /// The questions: eight questions plus questions 9 to 28, 16 and 26 left out (the untracked files
@@ -1053,6 +1053,25 @@ pub trait Vcs {
     /// every call (spec section 11), a call given an already-cancelled handle or a zero deadline (through
     /// `GitVcsUnder`) answers Stopped. A system that cannot answer keeps this default, Unavailable. Answers Jin.
     fn file_kind_settings(&self, _dir: &Path) -> Result<FileKindSettings, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
+    /// 97. The patterns in `<git dir>/info/sparse-checkout`, in file order, never sorted or merged. The git dir
+    /// comes from `dir`'s own `.git` as in question 84, so a linked worktree reads its own file. No git runs for
+    /// the patterns. As git does, skip a leading UTF-8 BOM, drop a CR before each line end and skip empty lines
+    /// and lines starting with `#`. Drop trailing spaces unless escaped with `\`, keeping the `\`. A line of
+    /// spaces thus gives an empty pattern. Keep everything else as written, including `!` and a trailing `/`.
+    /// A cone file gives its full patterns too, not its folders. The file answers whether sparse checkout is on
+    /// or not, as in question 84; a caller that needs to know asks question 79 too. No file gives an empty list.
+    /// A `dir` with no `.git` of its own is Failed("no .git of its own").
+    /// A file that cannot be read or holds a line that is not UTF-8 is Failed naming the file.
+    /// `cone` is the setting, not a judgement of the file. One bounded `git config -z --type=bool --get
+    /// core.sparseCheckoutCone` in `dir` takes a slot and reads the worktree config too where enabled, but not
+    /// `GIT_CONFIG_PARAMETERS` or `GIT_CONFIG_COUNT`. Exit 1 (unset) means false; a value git cannot read as a
+    /// boolean is Failed with git's words. Through `GitVcsUnder`, an already-cancelled handle or a zero deadline
+    /// answers Stopped before anything is read. A system that cannot answer keeps this default, Unavailable.
+    /// Answers Ting.
+    fn sparse_patterns(&self, _dir: &Path) -> Result<SparsePatterns, VcsError> {
         Err(VcsError::Unavailable)
     }
 

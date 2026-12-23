@@ -19,6 +19,7 @@ pub use ccvcslib_data::Exclude;
 pub use ccvcslib_data::Expected;
 pub use ccvcslib_data::FetchOutcome;
 pub use ccvcslib_data::FileKindSettings;
+pub use ccvcslib_data::SparsePatterns;
 pub use ccvcslib_data::ConfigScope;
 pub use ccvcslib_data::ConfigSetting;
 pub use ccvcslib_data::GitEnvPolicy;

@@ -11,4 +11,4 @@ description = "ccvcslib's pure text and path helpers; a layer of ccvcslib, used 
 kind = "pure"
 
 [dependencies]
-ccvcslib-data = { path = "../ccvcslib-data", version = "1.3.1" }
+ccvcslib-data = { path = "../ccvcslib-data", version = "1.4.0" }

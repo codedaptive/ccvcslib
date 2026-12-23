@@ -1,5 +1,6 @@
 mod info_exclude_file;
 mod rule_files_in_order;
+mod kept_length;
 mod parse_ignore_file;
 mod glob_matches;
 mod star_run;
@@ -25,6 +26,7 @@ mod rule_files_in_order_tests;
 
 pub(crate) use bracket_posix_class::bracket_posix_class;
 pub(crate) use glob_matches::glob_matches;
+pub(crate) use kept_length::kept_length;
 pub(crate) use star_run::star_run;
 
 pub use ignore_verdict::ignore_verdict;
