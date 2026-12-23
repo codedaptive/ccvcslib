@@ -51,6 +51,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 36 | 1.3.0 (Bob 2026-12-22, creator #3569, for Ting): question 13's entries carry their path as stored, so a name that is not UTF-8 no longer fails the listing; the first bytes of stored objects (96) (42) | this file |
 | 37 | 1.3.1 (Tao, creator #3754, Ccvcslib-Orc #3755): questions 12 and 17 take a path starting with `-` as it is (1, rule 4) | this file |
 | 38 | 1.4.0 (Ting, creator #3820, Ccvcslib-Orc #3821): the whole sparse set in file order, with the cone setting (97) (43) | this file |
+| 39 | 1.5.0 (Bob through creator #3946/#3947, for Ting 1.2; Ccvcslib-Orc #3950): the paths to watch for a change to the sparse set (98), no git run (44) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2154,3 +2155,63 @@ These rows are asserted alone, since `list` is fatal or silent for them:
 - the key unset everywhere, `cone` false;
 - `maybe`, `Failed` with git's words;
 - a `dir` with no `.git` of its own, `Failed("no .git of its own")`.
+
+## 44. The paths to watch for a change to the sparse set (1.5.0; Bob through creator #3946/#3947, for Ting 1.2)
+
+Asked by Ting (#42950; Designer-Ting's shape, creator #3890), made an active dependency when Bob promoted Ting 1.2's
+revision graph to primary work (creator #3946/#3947), through Ccvcslib-Orc (#3950). Ting watches a working copy so it
+knows when to read the sparse set again. Question 86 answers this for HEAD and question 93b for the lineage. No
+question names the files whose change can change question 97's or question 79's answer.
+
+- **98. `sparse_watch_paths(dir) -> Result<Vec<PathBuf>, VcsError>`** (`VcsReads`, and on `Vcs` as question 97 is: a
+  default answering `Unavailable`, forwarded by the blanket `VcsReads` impl, and answered by `GitVcs` and
+  `GitVcsUnder`). The paths to watch so that any change that can change `sparse_patterns(dir)` (97) or
+  `is_sparse(dir)` (79) changes one of them. It keeps question 86's rules:
+  - every path given exists when it is read;
+  - a change to one does not always mean the sparse set changed, so the caller reads the set again to know;
+  - after any change the caller asks again, since the paths can change (a patterns file or an index made);
+  - no path is given twice, and paths are as question 82 gives them (joined to `dir`, not made canonical).
+  It answers whether or not the copy is sparse now, since a copy becomes sparse through these same files.
+- **Where the files are.** As question 86 finds them. `dir`'s `.git` is read as question 82 reads it. `Folder`: the
+  own git dir and the common dir are both `dir/.git`. `Linked`: the own git dir is `admin`, and the common dir is
+  `common`, or `admin` itself when `common` is `None`. `Absent` is `Failed("no .git of its own")`, as question 97
+  answers it. `Unknown` is `Failed` naming `dir/.git`. The ref backend does not matter: none of these files is a ref
+  file.
+- **The answer**, in this order:
+  1. `<own git dir>/info/sparse-checkout`, the file question 97 reads. When it does not exist, the nearest folder
+     above it that exists is given instead: `<own git dir>/info`, else the own git dir. `git sparse-checkout set`
+     makes the file, and the folder when it is missing, so the change is seen there.
+  2. `<own git dir>/index`, whose skip-worktree marks question 79 reads. Turning sparse checkout off or on rewrites
+     it, and `disable` leaves the patterns file as it was, so this is how `disable` is seen. When it does not
+     exist (a repository with nothing added yet), the own git dir is given instead.
+  3. `<common dir>/config`, when it exists.
+  4. `<own git dir>/config.worktree`, when it exists. These two are question 93b's config files, for
+     `core.sparseCheckoutCone`.
+  Global and system config, and files a config includes, are not given. A watch only makes the caller read again
+  sooner, and every read of the set reads it whole (Designer-Ting, creator #3890).
+- **No git run.** It reads files only, as question 86 does: it takes no slot (section 6), and section 1's rules 6, 7
+  and 9 do not apply. Under `GitVcs::under` (section 11), a deadline of zero or a handle already cancelled answers
+  its `Stop` before anything is read. Every file it touches it reaches through `GitFiles` (section 38, rule 4a): the
+  `.git` read and the checks that a path exists. A path's entry counts as existing, links not followed, as in
+  question 86.
+- **Checked on git 2.54:**
+  - After `git init`, `.git/info` existed and `.git/index` did not; the first `add` made the index.
+  - `git sparse-checkout set a` made `info/sparse-checkout` and `config.worktree`, and rewrote the index and the
+    common `config`.
+  - `disable` rewrote the index and `config.worktree` and left `info/sparse-checkout` as it was.
+  - In a repository made from an empty template there was no `.git/info`; `set --no-cone` made the folder and the
+    file.
+  - In a new linked worktree the own git dir (`.git/worktrees/<id>`) had its own `index`, and no `info` folder and
+    no `config.worktree`. `set b` there made both, `info/sparse-checkout` and `config.worktree`, in that own git
+    dir, and made no `config.worktree` in the main copy's `.git`.
+
+Tests (ZITs), each asserting the exact list:
+- a full copy with an index and no patterns file (`.git/info`, the index, the config);
+- the same copy after `sparse-checkout set` (the patterns file, the index, the config, `config.worktree`);
+- a new linked worktree before its own `set` (the own git dir, its index, the common config), and after it (its
+  own `info/sparse-checkout`, its index, the common config, its own `config.worktree`).
+
+One test watches each answer's paths across the change it covers (`set`, `disable`, `set --no-cone` and a `git
+config --worktree core.sparseCheckoutCone false`) and asserts that one of them changed. The other layouts (no
+index, no `info` folder, a separate git dir, no `.git`, a `.git` of other text) are the crate's mapping, proven on
+the stand-in (section 38, rule 5).

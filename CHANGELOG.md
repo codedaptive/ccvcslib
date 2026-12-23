@@ -4,6 +4,18 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.5.0 — 2026-12-23
+
+**The paths to watch for a change to a working copy's sparse set.**
+
+What changes:
+
+- New question `sparse_watch_paths(dir)` (question 98, spec section 44), on `VcsReads` and `Vcs`. It answers the
+  paths whose change can change `sparse_patterns(dir)` or `is_sparse(dir)`, in this order: the own
+  `info/sparse-checkout` (or its nearest existing folder), the own `index` (or the own git dir), the common `config`
+  and the own `config.worktree` where they exist. Every path given exists; it runs no git.
+- No existing signature changes.
+
 ## 1.4.0 — 2026-12-22
 
 **A working copy's whole sparse set, in the order its file holds it.**
