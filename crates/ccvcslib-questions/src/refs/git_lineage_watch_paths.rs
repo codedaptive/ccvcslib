@@ -4,7 +4,7 @@ use super::{
 };
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use ccvcslib_run_api::{GitFiles, GitRun};
-use ccvcslib_text::{layer_above_candidates, lineage_trunk};
+use ccvcslib_text::{layer_above_candidates, lineage_trunk, paths_once};
 use std::path::{Path, PathBuf};
 
 pub fn git_lineage_watch_paths(
@@ -38,11 +38,7 @@ pub fn git_lineage_watch_paths(
         if name.split(['/', '\\']).any(|part| matches!(part, "" | "." | "..")) {
             continue;
         }
-        for path in ref_watch_paths(files, &own, &common, &format!("refs/heads/{name}")) {
-            if !paths.contains(&path) {
-                paths.push(path);
-            }
-        }
+        paths.extend(ref_watch_paths(files, &own, &common, &format!("refs/heads/{name}")));
     }
-    Ok(paths)
+    Ok(paths_once(paths))
 }
