@@ -736,6 +736,19 @@
 - Cone and no-cone patterns use the same matcher. `git_sparse_leaves_out_tests.rs::reads_patterns`
 - Class 1 (spec section 16, question 84's tests: equal to git sparse-checkout check-rules): Matches git path by path. `tests/vcs/git_vcs_sparse_leaves_out.rs::sparse_leaves_out_matches_git`
 
+## git_sparse_patterns
+- Reads the linked worktree’s own patterns in file order. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Missing patterns give an empty list without skipping config. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Missing own .git fails before git runs. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Unreadable or non-UTF-8 patterns fail naming the file before git runs. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Requests one bounded boolean config read in the given folder and policy without stdin. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Takes true and false from NUL-ended output, independently of the patterns. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Exit 1 defaults to false. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Malformed output fails naming the output. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Exit 128 preserves git’s words and status. `git_sparse_patterns_tests.rs::sparse_patterns_requests_and_answers`
+- Class 1 (spec section 43, question 97): Matches git’s patterns and cone setting. `tests/vcs/git_vcs_sparse_patterns.rs::sparse_patterns_match_git`
+- Class 1 (spec section 43, question 97): Covers disabled checkout, missing file, unset or invalid setting and missing own .git. `tests/vcs/git_vcs_sparse_patterns.rs::sparse_patterns_alone_rows`
+
 ## git_ignore_rule_files
 - Asks for core.excludesFile with the bounded read configuration and policy. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`
 - Lists the main or linked working copy’s own exclude before the home-expanded configured path. `src/ignore/git_ignore_rule_files_tests.rs::ordered_paths`

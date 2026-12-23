@@ -10,6 +10,7 @@ mod read_file_kind_settings;
 mod is_config_key;
 mod parse_config_origin;
 mod read_gpgsign;
+mod read_sparse_patterns;
 #[cfg(test)]
 mod gitdir_target_tests;
 #[cfg(test)]
@@ -33,6 +34,8 @@ mod is_config_key_tests;
 #[cfg(test)]
 mod read_gpgsign_tests;
 #[cfg(test)]
+mod read_sparse_patterns_tests;
+#[cfg(test)]
 mod top_level_line_tests;
 
 pub(crate) use extensions_value::extensions_value;
@@ -46,5 +49,6 @@ pub use parse_config_origin::parse_config_origin;
 pub use parse_worktree_list::parse_worktree_list;
 pub use read_file_kind_settings::read_file_kind_settings;
 pub use read_gpgsign::read_gpgsign;
+pub use read_sparse_patterns::read_sparse_patterns;
 pub use repository_hash_length::repository_hash_length;
 pub use top_level_line::top_level_line;

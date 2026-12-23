@@ -9,7 +9,7 @@ use crate::{MoveOutcome, MoveRefsOutcome, NestedPin, OperationLabel, OwnReposito
 use crate::{RefPush, RefValue, ReplayOutcome, Revision, RevisionEntry, RevisionEntryKind, SeriesRange};
 use crate::{SiblingWorkingCopy, SystemVersion, TrackedEntry, TreeEntry, TreeEntryAt, TreeWithPathsOutcome};
 use crate::{GitVcsUnder, UncommittedPath, Vcs, VcsError, WorkingCopyChanges, WorkingCopyFiles};
-use crate::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, WorktreeLink};
+use crate::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SignedCommitOutcome, SignedHookedCommit, SparsePatterns, WorktreeLink};
 use std::path::{Path, PathBuf};
 
 impl Vcs for GitVcsUnder {
@@ -507,6 +507,10 @@ impl Vcs for GitVcsUnder {
 
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         self.run(|vcs| Vcs::file_kind_settings(vcs, dir))
+    }
+
+    fn sparse_patterns(&self, dir: &Path) -> Result<SparsePatterns, VcsError> {
+        self.run(|vcs| Vcs::sparse_patterns(vcs, dir))
     }
 
     fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {

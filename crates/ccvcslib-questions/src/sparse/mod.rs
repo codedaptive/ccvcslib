@@ -1,6 +1,8 @@
 mod git_partial_paths;
 mod git_is_sparse;
 mod git_sparse_leaves_out;
+mod git_sparse_patterns;
+mod read_sparse_file;
 mod git_choose_paths;
 mod git_add_paths;
 mod git_sparse_off;
@@ -18,7 +20,10 @@ pub use git_is_sparse::git_is_sparse;
 pub use git_partial_paths::git_partial_paths;
 pub use git_sparse_leaves_out::git_sparse_leaves_out;
 pub use git_sparse_off::git_sparse_off;
+pub use git_sparse_patterns::git_sparse_patterns;
 #[cfg(test)]
 mod git_is_sparse_tests;
 #[cfg(test)]
 mod git_sparse_leaves_out_tests;
+#[cfg(test)]
+mod git_sparse_patterns_tests;

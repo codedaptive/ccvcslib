@@ -38,6 +38,7 @@ mod git_vcs_runner_writes;
 mod git_vcs_signed_commits;
 mod git_vcs_sparse_leaves_out;
 mod git_vcs_sparse_off;
+mod git_vcs_sparse_patterns;
 #[cfg(unix)]
 mod git_vcs_start_failure;
 mod git_vcs_stored_history;

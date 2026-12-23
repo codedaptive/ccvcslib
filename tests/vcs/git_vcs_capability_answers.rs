@@ -181,6 +181,7 @@ fn reads_answers() {
         worktree_link(),
         head_watch_paths(),
         file_kind_settings(),
+        sparse_patterns(),
         config_origin("core.hooksPath"),
         lineage(),
         lineage_along(&["side"]),

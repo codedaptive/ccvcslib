@@ -732,6 +732,14 @@
 - Replaces invalid UTF-8 lossily. `read_remote_messages_tests.rs::read_remote_messages_keeps_and_cleans_remote_lines`
 - Masks URL credentials. `read_remote_messages_tests.rs::read_remote_messages_keeps_and_cleans_remote_lines`
 
+## read_sparse_patterns
+- Skips a leading UTF-8 BOM. `read_sparse_patterns_tests.rs::reads_full_patterns`
+- Empty or BOM-only input yields no patterns. `read_sparse_patterns_tests.rs::reads_full_patterns`
+- Rejects invalid UTF-8 even in comments, naming the file. `read_sparse_patterns_tests.rs::reads_full_patterns`
+- Drops raw blank lines and comments before removing CR and spaces. `read_sparse_patterns_tests.rs::reads_full_patterns`
+- Keeps patterns in order, including repeats and an unterminated last line. `read_sparse_patterns_tests.rs::reads_full_patterns`
+- Preserves escapes, tabs and lone backslashes while dropping unescaped trailing spaces. `read_sparse_patterns_tests.rs::reads_full_patterns`
+
 ## read_system_version
 - Keeps vendor and prerelease suffixes. `read_system_version_tests.rs::read_system_version_reads_found_and_the_write_floor`
 - Compares versions numerically against the 2.46 write floor. `read_system_version_tests.rs::read_system_version_reads_found_and_the_write_floor`

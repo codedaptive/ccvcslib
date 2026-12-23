@@ -34,6 +34,7 @@ use ccvcslib_questions::git_head_watch_paths;
 use ccvcslib_questions::git_file_kind_settings;
 use ccvcslib_questions::git_config_origin;
 use ccvcslib_questions::git_sparse_leaves_out;
+use ccvcslib_questions::git_sparse_patterns;
 use ccvcslib_questions::git_commit_index;
 use ccvcslib_questions::git_commit_with_hooks;
 use ccvcslib_questions::git_commit_with_hooks_signed_if_configured;
@@ -109,7 +110,7 @@ use ccvcslib_questions::git_working_copy_root;
 use ccvcslib_questions::git_working_tree_diff;
 use crate::AddedLines;
 use crate::CommitSignature;
-use crate::{ConfigSetting, FileKindSettings, IgnoreRuleFile, WorktreeLink};
+use crate::{ConfigSetting, FileKindSettings, IgnoreRuleFile, SparsePatterns, WorktreeLink};
 use crate::HooksFolder;
 use crate::IndexEntry;
 use crate::IndexTreeOutcome;
@@ -714,6 +715,10 @@ impl Vcs for GitVcs {
     /// defaults where unset; answers Jin.
     fn file_kind_settings(&self, dir: &Path) -> Result<FileKindSettings, VcsError> {
         git_file_kind_settings(&RealGitRun, self.policy, dir)
+    }
+
+    fn sparse_patterns(&self, dir: &Path) -> Result<SparsePatterns, VcsError> {
+        git_sparse_patterns(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     fn config_origin(&self, dir: &Path, key: &str) -> Result<Option<ConfigSetting>, VcsError> {

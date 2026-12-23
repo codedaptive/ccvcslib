@@ -1,5 +1,6 @@
 //! `parse_ignore_file`: the patterns of one `.gitignore` file, in file order.
 
+use super::kept_length;
 use ccvcslib_data::IgnorePattern;
 
 /// The patterns `bytes` holds, in file order, read as git 2.56 reads a `.gitignore` (gitignore(5), dir.c). A
@@ -25,23 +26,4 @@ fn parse_line(line: &[u8]) -> Option<IgnorePattern> {
     let anchored = line.contains(&b'/');
     let glob = line.strip_prefix(b"/").unwrap_or(line);
     (!glob.is_empty()).then(|| IgnorePattern { glob: glob.to_vec(), negated, anchored, folder_only })
-}
-
-/// The length of `line` without its trailing spaces, as git's `trim_trailing_spaces` counts it: a `\` escapes the
-/// byte after it, so an escaped space ends the run and stays.
-fn kept_length(line: &[u8]) -> usize {
-    let (mut at, mut spaces_from) = (0, None);
-    while at < line.len() {
-        match line[at] {
-            b' ' => spaces_from = spaces_from.or(Some(at)),
-            b'\\' if at + 1 == line.len() => return line.len(),
-            b'\\' => {
-                at += 1;
-                spaces_from = None;
-            }
-            _ => spaces_from = None,
-        }
-        at += 1;
-    }
-    spaces_from.unwrap_or(line.len())
 }
