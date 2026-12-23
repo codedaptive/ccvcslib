@@ -50,6 +50,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 35 | creator #3401 (Ccvcslib-Orc #3402, for Wuji #16036): question 57 keeps `base`'s value for every entry outside the cone, on disk or not (41) | this file |
 | 36 | 1.3.0 (Bob 2026-12-22, creator #3569, for Ting): question 13's entries carry their path as stored, so a name that is not UTF-8 no longer fails the listing; the first bytes of stored objects (96) (42) | this file |
 | 37 | 1.3.1 (Tao, creator #3754, Ccvcslib-Orc #3755): questions 12 and 17 take a path starting with `-` as it is (1, rule 4) | this file |
+| 38 | 1.4.0 (Ting, creator #3820, Ccvcslib-Orc #3821): the whole sparse set in file order, with the cone setting (97) (43) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2079,3 +2080,71 @@ Tests:
 - Question 96's contract rows, as listed above.
 - Question 96 over an object larger than its read buffer, with a small `max_bytes`, answers the head, and the next
   id's bytes come out right after it. This proves the rest of the first object was read past, not left in the stream.
+
+## 43. The whole sparse set (1.4.0; Ting, creator #3820, Ccvcslib-Orc #3821)
+
+Asked by Ting 1.2 (Orc-Ting, through creator #3820 and Ccvcslib-Orc #3821). Ting needs every sparse pattern of a
+working copy, in the order the file holds them, and whether cone mode is on. No question answers this. Question 37
+answers only the cone folders, sorted, and is `Failed` on a no-cone copy. Question 84 answers one path at a time.
+Question 90 is the signed commit, so this one is 97.
+
+- **97. `sparse_patterns(dir) -> Result<SparsePatterns, VcsError>`** (`VcsReads`, and on `Vcs` as question 84 is: a
+  default answering `Unavailable`, forwarded by the blanket `VcsReads` impl, and answered by `GitVcs` and
+  `GitVcsUnder`). `SparsePatterns { patterns: Vec<String>, cone: bool }`, a plain struct with public fields, as
+  `FileKindSettings` is, in `ccvcslib-data`.
+  - **The patterns.** They come from `<git dir>/info/sparse-checkout`, with the git dir found from `dir`'s own `.git`
+    as question 84 finds it, so a linked worktree reads its own file. The file is read with no git run. They are the
+    patterns git's own reader keeps from that file, in file order, never sorted and never repeated or merged:
+    - a CR before each line end is dropped;
+    - a blank line is dropped, and so is a line starting with `#`;
+    - trailing spaces are dropped unless escaped with `\`, and the `\` stays;
+    - everything else is kept as written, `!` and a trailing `/` included.
+    A cone file is read the same way, so its answer is its full patterns (`/*`, `!/*/`, `/a/`, ...), not its folders.
+    The answer is the file's, whether sparse checkout is on or not, as in question 84. A caller that needs to know
+    asks question 79 too. With no file there, the answer is an empty list. Where these words and git differ, the
+    test below decides: the answer is git's.
+  - **The cone setting.** `cone` is `core.sparseCheckoutCone` as git reads it in `dir`. It comes from one bounded
+    read run in `dir`, with section 1 rules 6, 7 and 9 applying as they do to any read:
+    `git config -z --type=bool --get core.sparseCheckoutCone`. That reads the configuration git reads there,
+    including the worktree's `config.worktree` where `extensions.worktreeConfig` is on, which is where
+    `git sparse-checkout set` writes the key. `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT` are removed, as for
+    question 87. Exit 1 (unset) is `false`, git's default: with the key unset everywhere, `git sparse-checkout
+    list` prints the full patterns. A value git cannot read as a boolean is exit 128, `Failed` with git's words.
+    `cone` is the setting, not a judgement of the file. When it is true and the file holds patterns that are not
+    cone patterns, git warns `disabling cone pattern matching` and matches them as full patterns, and the answer
+    is still `cone: true` with those patterns.
+  - **Refusals.** A `dir` with no `.git` of its own is `Failed("no .git of its own")`. A patterns file that cannot
+    be read for another reason, or that holds a line that is not UTF-8, is `Failed` naming the file.
+  - **Calls.** As every call does (section 11), a call given an already-cancelled handle or a zero deadline,
+    through `GitVcsUnder`, answers Stopped before anything is read. The config read takes a slot, as any git run
+    does (section 6).
+  - **Checked on git 2.54:**
+    - After `git sparse-checkout set z a b/c`, the file held `/*`, `!/*/`, `/b/`, `!/b/*/`, `/a/`, `/b/c/`, `/z/`.
+      `list` printed `a`, `b/c`, `z` (question 37's answer). `git -c core.sparseCheckoutCone=false sparse-checkout
+      list` printed the file's seven lines in file order.
+    - The key lived in `.git/config.worktree`.
+    - A no-cone file holding a comment, a blank line, `/b/c/` with trailing spaces, `\#hash`, `**/*.md` and
+      `end\ ` was listed without the comment and the blank, as `/b/c/`, `\#hash`, `**/*.md` and `end\ `.
+    - CRLF lines were listed without the CR.
+    - With the key unset in every file, `git config --get` exited 1 and `list` printed the full patterns.
+    - `maybe` failed with `fatal: bad boolean config value 'maybe' for 'core.sparsecheckoutcone'`, exit 128.
+    - After `disable` the file was unchanged and `list` was fatal (`this worktree is not sparse`).
+    - A linked worktree set with `--no-cone` had its own file and `core.sparseCheckoutCone` false, while the main
+      working copy's stayed true.
+
+Tests (ZITs), each `patterns` equal to the lines `git -c core.sparseCheckoutCone=false sparse-checkout list` prints
+on the same copy, and each `cone` equal to `git config --type=bool --get core.sparseCheckoutCone` there (exit 1
+meaning false):
+- a cone copy (`set z a b/c`: the seven full patterns in file order, `cone` true);
+- a no-cone copy whose file holds a comment, a blank line, a line of spaces, trailing spaces, an escaped `#`, an
+  escaped trailing space, `!` patterns, `**` and CRLF line ends;
+- a linked worktree with its own patterns and its own `config.worktree` setting, beside a main copy whose answer
+  differs;
+- `cone` true over a file that is not cone patterns (`cone` true, the patterns as git lists them).
+
+These rows are asserted alone, since `list` is fatal or silent for them:
+- after `disable`, the file's patterns;
+- no patterns file, an empty list;
+- the key unset everywhere, `cone` false;
+- `maybe`, `Failed` with git's words;
+- a `dir` with no `.git` of its own, `Failed("no .git of its own")`.

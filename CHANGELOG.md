@@ -4,6 +4,19 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.4.0 — 2026-12-22
+
+**A working copy's whole sparse set, in the order its file holds it.**
+
+What changes:
+
+- New question `sparse_patterns(dir)` (question 97, spec section 43), on `VcsReads` and `Vcs`. It answers
+  `SparsePatterns { patterns, cone }`, a new type in `ccvcslib-data`.
+  - `patterns` are the patterns git keeps from the working copy's own `info/sparse-checkout`, in file order, never
+    sorted. A cone file gives its full patterns, not its folders. With no file there, the list is empty.
+  - `cone` is `core.sparseCheckoutCone` as git reads it in `dir`, `config.worktree` included. Unset means false.
+- No existing signature changes.
+
 ## 1.3.1 — 2026-12-22
 
 **A path starting with `-` is read like any other path at a revision.**
