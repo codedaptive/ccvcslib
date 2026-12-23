@@ -27,3 +27,5 @@ mod git_is_sparse_tests;
 mod git_sparse_leaves_out_tests;
 #[cfg(test)]
 mod git_sparse_patterns_tests;
+#[cfg(test)]
+mod read_sparse_file_tests;

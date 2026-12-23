@@ -302,6 +302,15 @@
 - Rejects empty or dash-led names. `is_usable_remote_tests.rs::is_usable_remote_refuses_empty_dash_led_and_nul_names`
 - Rejects embedded NUL. `is_usable_remote_tests.rs::is_usable_remote_refuses_empty_dash_led_and_nul_names`
 
+## kept_length
+- Trims unescaped trailing spaces. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+- Keeps an escaped trailing space with its backslash. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+- Leaves a line without trailing spaces unchanged. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+- Returns 0 for an all-spaces line. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+- Returns 0 for an empty line. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+- An escaped backslash does not escape the following space. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+- Keeps a lone trailing backslash. `kept_length_tests.rs::kept_length_trims_only_unescaped_trailing_spaces`
+
 ## kind_of_mode
 - Maps 100644 and 100755 to regular and executable files. `kind_of_mode_tests.rs::kind_of_mode_names_the_four_modes_and_nothing_else`
 - Maps 120000 to links and 160000 to nested repositories. `kind_of_mode_tests.rs::kind_of_mode_names_the_four_modes_and_nothing_else`

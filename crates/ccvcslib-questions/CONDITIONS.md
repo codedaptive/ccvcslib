@@ -246,6 +246,12 @@
 - read defaults: Prefixes diff.autoRefreshIndex=false and sets the stored-object and read environment, no stdin, bounded. `read_request_tests.rs::prefixes_read_config_and_sets_stored_object_and_read_environment`
 - On git, class 3 (contract: section 38 rule 6, every read leaves a stale real index untouched): one row per read. `tests/vcs/git_vcs_reads_leave_index.rs::reads_leave_index_untouched`
 
+## read_sparse_file
+- Returns the sparse-checkout path and bytes when the file exists. `read_sparse_file_tests.rs::read_sparse_file_contract`
+- Returns None when .git exists but sparse-checkout is missing. `read_sparse_file_tests.rs::read_sparse_file_contract`
+- Reports the sparse-checkout path and permission error when reading is refused. `read_sparse_file_tests.rs::read_sparse_file_contract`
+- Reports no .git of its own when the working copy has no .git entry. `read_sparse_file_tests.rs::read_sparse_file_contract`
+
 ## git_added_lines
 - Invalid base: refuses before running git. `changes/git_added_lines_tests.rs::added_lines_requests_and_answers`
 - Valid base: requests zero-context diff with paths after `--`, parses line ranges and maps a repository error. `changes/git_added_lines_tests.rs::added_lines_requests_and_answers`

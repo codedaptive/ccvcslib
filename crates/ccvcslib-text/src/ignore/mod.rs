@@ -8,6 +8,8 @@ mod bracket_posix_class;
 mod ignore_verdict;
 mod levels_exclude;
 #[cfg(test)]
+mod kept_length_tests;
+#[cfg(test)]
 mod parse_ignore_file_tests;
 #[cfg(test)]
 mod glob_matches_tests;
