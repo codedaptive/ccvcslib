@@ -1,3 +1,4 @@
+mod bounded_wait;
 mod git_abandon;
 mod git_wait;
 mod read_child_activity;
@@ -20,6 +21,9 @@ mod windows_process_cpu;
 mod call_scope_tests;
 #[cfg(test)]
 mod locks_noted_after_tests;
+#[cfg(all(test, unix))]
+#[path = "git_wait_tests.rs"]
+mod git_wait_integration;
 #[cfg(test)]
 #[path = "join_unless_stopped_tests.rs"]
 mod join_unless_stopped_integration;
@@ -44,6 +48,7 @@ mod stop_failed_wait_integration;
 #[path = "wait_until_stopped_tests.rs"]
 mod wait_until_stopped_integration;
 
+pub use bounded_wait::BoundedWait;
 pub use call_scope::CallScope;
 pub use git_group::GitGroup;
 pub use locks_noted_after::locks_noted_after;

@@ -1,4 +1,5 @@
 mod child_activity;
+mod fired_bound;
 mod git_env_policy;
 mod git_slot_token;
 mod slot_try;
@@ -16,6 +17,7 @@ mod call_control_tests;
 pub use call_control::CallControl;
 pub use cancel_handle::CancelHandle;
 pub use child_activity::ChildActivity;
+pub use fired_bound::FiredBound;
 pub use git_env_policy::GitEnvPolicy;
 pub use git_slot_token::GitSlotToken;
 pub use slot_try::SlotTry;

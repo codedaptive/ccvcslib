@@ -223,7 +223,7 @@
 - Returns a signal without an exit code for a killed process. `git_reply_from_tests.rs::git_reply_from_reads_each_exit_and_error_as_its_reply`
 - Preserves Failed, Unavailable and NotAWorkingCopy. `git_reply_from_tests.rs::git_reply_from_reads_each_exit_and_error_as_its_reply`
 - Maps Stopped to Unavailable. `git_reply_from_tests.rs::git_reply_from_reads_each_exit_and_error_as_its_reply`
-- Returns Unavailable for a stalled bounded read. `src/wait_bounded_tests.rs::stalled_bounded_read_is_stopped`
+- Returns Unavailable for a stalled bounded read. `src/interfaces/wait_bounded_tests.rs::writer_limits::stalled_bounded_read_is_stopped`
 
 ## git_run_counted
 - class 3 (contract: GitVcs reaches q51): returns the size of status output in bytes. `tests/vcs/git_vcs_tree_and_misc_reads.rs::listing_size`
@@ -248,15 +248,19 @@
 - class 1 (section 11): Lists the linked index lock first. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
 - class 1 (section 11): Lists the common config lock before the linked worktree config lock. `tests/vcs/git_vcs_under_locks.rs::sparse_off_names_index_and_config_locks_linked_worktree`
 
+## git_wait
+- A bounded give-up answers Unavailable and prints `stuck for <stall> s` for a quiet child stopped by the stall bound. `git_wait_tests.rs::git_wait_notice_names_the_bound_that_fired` (child: `git_wait_tests.rs::child_waits_for_the_named_bound`)
+- A bounded give-up answers Unavailable and prints `running for <cap> s` for a busy child stopped by the cap. `git_wait_tests.rs::git_wait_notice_names_the_bound_that_fired` (child: `git_wait_tests.rs::child_waits_for_the_named_bound`)
+
 ## wait_bounded
-- Allows a busy child to finish past the stall interval. `src/wait_bounded_tests.rs::a_child_that_keeps_running_is_waited_for_past_the_stall_bound`
-- Returns Unavailable for an idle child at the stall bound. `src/wait_bounded_tests.rs::a_child_that_makes_no_progress_is_killed_after_the_stall_bound`
-- Stops descendants on an armed stall. `src/wait_bounded_tests.rs::an_armed_give_up_stops_the_group`
-- Returns Unavailable at the cap even for a busy child. `src/wait_bounded_tests.rs::the_cap_ends_a_child_that_never_stops_working`
-- Returns the exit status for success and failure. `src/wait_bounded_tests.rs::a_child_that_exits_gives_its_status`
-- A failed wait has no exit code. `src/wait_bounded_tests.rs::a_failed_wait_answers_failed_with_no_exit_code`
-- Stops and reaps the child on deadline. `src/wait_bounded_tests.rs::a_stopped_call_ends_the_wait_with_no_status`
-- Counts output as progress until the stream goes quiet. `src/wait_bounded_tests.rs::output_keeps_a_quiet_git_alive_past_the_stall_and_silence_stops_it`
+- Allows a busy child to finish past the stall interval. `src/interfaces/wait_bounded_tests.rs::a_child_that_keeps_running_is_waited_for_past_the_stall_bound`
+- Gives up on an idle child at the stall bound, reporting the stall as the bound that fired. `src/interfaces/wait_bounded_tests.rs::a_child_that_makes_no_progress_is_killed_after_the_stall_bound`
+- Stops descendants on an armed stall, reporting the stall. `src/interfaces/wait_bounded_tests.rs::an_armed_give_up_stops_the_group`
+- Gives up at the cap even for a busy child, reporting the cap as the bound that fired. `src/interfaces/wait_bounded_tests.rs::the_cap_ends_a_child_that_never_stops_working`
+- Returns the exit status for success and failure. `src/interfaces/wait_bounded_tests.rs::a_child_that_exits_gives_its_status`
+- A failed wait has no exit code. `src/interfaces/wait_bounded_tests.rs::a_failed_wait_answers_failed_with_no_exit_code`
+- Stops and reaps the child on deadline; a stop is not a give-up and names no bound. `src/interfaces/wait_bounded_tests.rs::a_stopped_call_ends_the_wait_with_no_status`
+- Counts output as progress until the stream goes quiet. `src/interfaces/wait_bounded_tests.rs::output_keeps_a_quiet_git_alive_past_the_stall_and_silence_stops_it`
 - Activity sampling sees a busy process as runnable with increasing CPU time. `read_child_activity_tests.rs::a_process_that_works_is_runnable_and_its_cpu_time_grows`
 - Activity sampling sees a sleeping process as not runnable. `read_child_activity_tests.rs::a_process_that_waits_is_not_runnable`
 - A reaped process supplies no activity reading. `read_child_activity_tests.rs::a_process_that_is_gone_has_no_reading`

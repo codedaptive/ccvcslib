@@ -1,10 +1,5 @@
-//! `git_wait`: how the crate's runs (`git_run_child`, `git_run_counted`) wait for their git, stopping it with its
-//! group when the call is stopped; the runs keep the slot through it and give it back themselves.
-//!
-//! No sibling unit tests: it waits on a running git, which a unit test may not start; its ZITs are the runs'
-//! `tests/vcs/git_vcs_commit_writes.rs` and `listing_size`'s in `tests/vcs/git_vcs_tree_and_misc_reads.rs`.
-
 use ccvcslib_text::bounded_stop_notice;
+use crate::BoundedWait;
 use crate::CallScope;
 use ccvcslib_run_api::GitLimit;
 use crate::git_limit_bounds;
@@ -26,19 +21,21 @@ pub(crate) fn git_wait<S: AsRef<OsStr>>(
     limit: GitLimit,
     output: &AtomicU64,
 ) -> Result<ExitStatus, VcsError> {
-    let bounds = git_limit_bounds(limit);
-    let status = match bounds {
-        Some((stall, cap)) => wait_bounded(child, &slot.group, stall, cap, output),
+    let status = match git_limit_bounds(limit) {
+        Some((stall, cap)) => match wait_bounded(child, &slot.group, stall, cap, output) {
+            BoundedWait::Ended(status) => status,
+            BoundedWait::GaveUp(fired) => {
+                if CallScope::check().is_none() {
+                    eprintln!("{}", bounded_stop_notice(args, cwd, fired));
+                }
+                Err(VcsError::Unavailable)
+            }
+        },
         None => wait_until_stopped(child, &slot.group),
     };
     if let Err(VcsError::Failed(mut failure)) = status {
         failure.args = masked_args(args);
         return Err(VcsError::Failed(failure));
-    }
-    if matches!(status, Err(VcsError::Unavailable)) && CallScope::check().is_none() {
-        if let Some((stall, cap)) = bounds {
-            eprintln!("{}", bounded_stop_notice(args, cwd, stall, cap));
-        }
     }
     status
 }

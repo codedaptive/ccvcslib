@@ -11,9 +11,9 @@
 - Returns an empty list for empty output. `batch_check_missing_tests.rs::batch_check_missing_names_the_missing_ids`
 
 ## bounded_stop_notice
-- Masks URL credentials in command arguments. `bounded_stop_notice_tests.rs::bounded_stop_notice_masks_url_passwords_in_its_args`
-- Names the working folder and runtime cap. `bounded_stop_notice_tests.rs::bounded_stop_notice_masks_url_passwords_in_its_args`
-- Includes the stall limit only when set. `bounded_stop_notice_tests.rs::bounded_stop_notice_masks_url_passwords_in_its_args`
+- Masks URL credentials in command arguments. `bounded_stop_notice_tests.rs::bounded_stop_notice_names_the_bound_that_fired`
+- Names the working folder and the stall limit when the stall bound fired: `stuck for <stall> s.` `bounded_stop_notice_tests.rs::bounded_stop_notice_names_the_bound_that_fired`
+- Names the working folder and the runtime cap when the cap fired: `running for <cap> s.` `bounded_stop_notice_tests.rs::bounded_stop_notice_names_the_bound_that_fired`
 
 ## bracket_posix_class
 - Matches POSIX classes and advances past the class. `bracket_posix_class_tests.rs::bracket_posix_class_reads_a_colon_class_item`
