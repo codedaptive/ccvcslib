@@ -155,8 +155,8 @@
 - On Unix, counts a symlink to an executable git, judged after following the link (section 46). `git_program_tests.rs::returns_the_link_to_an_executable_git`
 - On Windows, an empty PATHEXT, or one with no extensions, means `.EXE` (section 46). `git_program_tests.rs::pathext_without_extensions_defaults_to_exe`
 
-## git_command
-- The per-call env cannot remove or change GIT_TERMINAL_PROMPT=0. `git_command_tests.rs::per_call_env_cannot_remove_or_enable_terminal_prompts`
+## build_command
+- The per-call env cannot remove or change GIT_TERMINAL_PROMPT=0. `build_command_tests.rs::per_call_env_cannot_remove_or_enable_terminal_prompts`
 
 ## git_spawn_sets
 - A cwd that is missing answers NotAWorkingCopy (section 26), and no path is made. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`

@@ -1,3 +1,4 @@
+mod build_command;
 mod git_command;
 mod git_spawn;
 mod git_spawn_sets;
@@ -6,7 +7,7 @@ mod git_limit_bounds;
 mod git_program;
 mod git_hook_run;
 #[cfg(test)]
-mod git_command_tests;
+mod build_command_tests;
 #[cfg(test)]
 mod git_program_tests;
 #[cfg(test)]

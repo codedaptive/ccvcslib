@@ -143,9 +143,12 @@
 - Section 37: Hook removes GIT_COMMITTER_DATE and none of GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL, in any case. `git_env_removed_tests.rs::unit_e1_keeps_the_removed_names_in_the_order_given`
 
 ## git_env_removes
-- Lifecycle removes repository and discovery overrides. `git_env_removes_tests.rs::lifecycle_removes_the_repository_redirects_config_injections_prefix_and_pathspec_controls`
-- Lifecycle removes injected config and numbered pairs. `git_env_removes_tests.rs::lifecycle_removes_the_repository_redirects_config_injections_prefix_and_pathspec_controls`
-- Lifecycle removes prefix and pathspec controls. `git_env_removes_tests.rs::lifecycle_removes_the_repository_redirects_config_injections_prefix_and_pathspec_controls`
+- Lifecycle removes repository and discovery overrides. `git_env_removes_tests.rs::lifecycle_removes_repository_history_shallow_config_prefix_and_pathspec_redirects`
+- Lifecycle removes injected config and numbered pairs. `git_env_removes_tests.rs::lifecycle_removes_repository_history_shallow_config_prefix_and_pathspec_redirects`
+- Lifecycle removes prefix and pathspec controls. `git_env_removes_tests.rs::lifecycle_removes_repository_history_shallow_config_prefix_and_pathspec_redirects`
+- Lifecycle removes GIT_SHALLOW_FILE, GIT_SUPER_PREFIX, GIT_GRAFT_FILE and GIT_REPLACE_REF_BASE (section 37). `git_env_removes_tests.rs::lifecycle_removes_repository_history_shallow_config_prefix_and_pathspec_redirects`
+- On macOS and Linux, Lifecycle compares those names with exact case and keeps other spellings (section 37). `git_env_removes_tests.rs::lifecycle_keeps_history_and_shallow_redirects_in_another_case`
+- On Windows, Lifecycle removes those names in any case (section 37). `git_env_removes_tests.rs::lifecycle_removes_history_and_shallow_redirects_without_case`
 - Lifecycle retains user config files. `git_env_removes_tests.rs::lifecycle_keeps_the_users_own_config_files_and_unrelated_variables`
 - Lifecycle leaves unrelated names and malformed config suffixes alone. `git_env_removes_tests.rs::lifecycle_keeps_the_users_own_config_files_and_unrelated_variables`
 - Hook filters Git overrides without regard to case. `git_env_removes_tests.rs::hook_keeps_the_exec_path_and_the_callers_identity`

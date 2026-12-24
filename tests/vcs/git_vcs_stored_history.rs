@@ -161,6 +161,50 @@ fn listing_size_sees_replacement() {
     assert_eq!(GitVcs::default().listing_size(&repo, listing), Ok(u64::try_from(text.chars().count()).unwrap()));
 }
 
+#[test]
+fn listing_size_ignores_inherited_graft_child() {
+    let Ok(repo) = std::env::var("CCVCSLIB_LISTING_GRAFT_REPO") else { return };
+    let base = Revision(std::env::var("CCVCSLIB_LISTING_GRAFT_BASE").unwrap());
+    let tip = Revision(std::env::var("CCVCSLIB_LISTING_GRAFT_TIP").unwrap());
+    let expected = std::env::var("CCVCSLIB_LISTING_GRAFT_EXPECTED").unwrap().parse::<u64>().unwrap();
+    let listing = Listing::LogWithPatches { base, tip, paths: vec![] };
+    assert_eq!(GitVcs::default().listing_size(std::path::Path::new(&repo), listing), Ok(expected));
+}
+
+#[test]
+fn listing_size_ignores_inherited_graft() {
+    let tmp = TempDir::new("listing-inherited-graft");
+    let repo = init_repo(&tmp.join("repo"));
+    let base = git_out(&repo, &["rev-parse", "HEAD"]);
+    fs::write(repo.join("README.md"), "first change\n").unwrap();
+    commit_all(&repo, "first change");
+    fs::write(repo.join("README.md"), "second change\n").unwrap();
+    let tip = commit_all(&repo, "second change");
+    let graft = tmp.join("grafts");
+    fs::write(&graft, format!("{tip}\n")).unwrap();
+    let range = format!("{base}..{tip}");
+    let args = ["--no-pager", "-c", "color.ui=false", "log", "-p", "--no-color", "--no-ext-diff", &range, "--"];
+    let plain = std::process::Command::new("git").current_dir(&repo).args(args)
+        .env_remove("GIT_GRAFT_FILE").output().unwrap();
+    assert!(plain.status.success());
+    let text = String::from_utf8(plain.stdout).unwrap();
+    let grafted = std::process::Command::new("git").current_dir(&repo).args(args)
+        .env("GIT_GRAFT_FILE", &graft).output().unwrap();
+    assert!(grafted.status.success());
+    assert_ne!(text, String::from_utf8(grafted.stdout).unwrap());
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "git_vcs_stored_history::listing_size_ignores_inherited_graft_child", "--test-threads=1"])
+        .env("CCVCSLIB_LISTING_GRAFT_REPO", &repo)
+        .env("CCVCSLIB_LISTING_GRAFT_BASE", &base)
+        .env("CCVCSLIB_LISTING_GRAFT_TIP", &tip)
+        .env("CCVCSLIB_LISTING_GRAFT_EXPECTED", text.chars().count().to_string())
+        .env("GIT_GRAFT_FILE", &graft)
+        .output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
+    assert!(stdout.contains("1 passed"), "{stdout}");
+}
+
 #[cfg(unix)]
 #[test]
 fn commit_with_hooks_sees_replacement() {

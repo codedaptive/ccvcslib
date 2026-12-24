@@ -2,21 +2,7 @@
 
 use ccvcslib_data::GitEnvPolicy;
 
-/// The variables a Lifecycle call removes, by group:
-/// - repository and store redirects (`GIT_DIR` to `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`): they make
-///   git use a repository, work tree, index, object store or ref namespace other than the one its working directory
-///   leads to;
-/// - discovery (`GIT_CEILING_DIRECTORIES`, `GIT_DISCOVERY_ACROSS_FILESYSTEM`): they change where git stops looking
-///   for that repository;
-/// - injected config (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, and the numbered `GIT_CONFIG_KEY_<n>` and
-///   `GIT_CONFIG_VALUE_<n>` pairs `is_config_pair` reads): config set for one invocation rather than read from a
-///   config file;
-/// - `GIT_CONFIG`: it names a config file git reads in place of the repository's own;
-/// - `GIT_PREFIX`: git sets it in hooks and aliases, and it shifts the relative paths git is given;
-/// - the four pathspec-reading variables (`GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS`,
-///   `GIT_ICASE_PATHSPECS`): the `:/` pathspec `tracked_entries` passes and the literal names
-///   `track_paths_with_kinds` passes must read as the crate means them, not as magic, globs or case-folded names.
-const LIFECYCLE_REMOVED: [&str; 17] = [
+const LIFECYCLE_REMOVED: [&str; 21] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_COMMON_DIR",
@@ -34,6 +20,10 @@ const LIFECYCLE_REMOVED: [&str; 17] = [
     "GIT_GLOB_PATHSPECS",
     "GIT_NOGLOB_PATHSPECS",
     "GIT_ICASE_PATHSPECS",
+    "GIT_SHALLOW_FILE",
+    "GIT_SUPER_PREFIX",
+    "GIT_GRAFT_FILE",
+    "GIT_REPLACE_REF_BASE",
 ];
 
 const HOOK_KEPT: [&str; 5] = [
