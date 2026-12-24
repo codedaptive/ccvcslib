@@ -1,9 +1,3 @@
-//! `git_command`: the `git <args>` command `git_spawn_sets` starts for `git_spawn`, `git_hook_run` and
-//! `git_run_signing`.
-//!
-//! No sibling unit tests: what it builds is only seen by running git, which a unit test may not; its ZITs are the
-//! `listing_size`'s in `tests/vcs/git_vcs_tree_and_misc_reads.rs`.
-
 use crate::git_program;
 use ccvcslib_text::git_env_removed;
 use ccvcslib_data::GitEnvPolicy;
@@ -19,7 +13,19 @@ pub(crate) fn git_command<S: AsRef<OsStr>>(
     env: &[(&str, Option<&str>)],
     stdin: Stdio,
 ) -> Option<Command> {
-    let mut command = Command::new(git_program()?);
+    Some(build_command(git_program()?, cwd, args, policy, sets, env, stdin))
+}
+
+pub(super) fn build_command<S: AsRef<OsStr>>(
+    program: impl AsRef<Path>,
+    cwd: &Path,
+    args: &[S],
+    policy: GitEnvPolicy,
+    sets: &[(&str, &str)],
+    env: &[(&str, Option<&str>)],
+    stdin: Stdio,
+) -> Command {
+    let mut command = Command::new(program.as_ref());
     command.args(args).current_dir(cwd).stdin(stdin).stdout(Stdio::piped()).stderr(Stdio::piped());
     for name in git_env_removed(policy, std::env::vars_os().map(|(name, _)| name)) {
         command.env_remove(name);
@@ -31,5 +37,6 @@ pub(crate) fn git_command<S: AsRef<OsStr>>(
             None => command.env_remove(name),
         };
     }
-    Some(command)
+    command.env("GIT_TERMINAL_PROMPT", "0");
+    command
 }

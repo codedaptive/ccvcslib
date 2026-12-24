@@ -66,7 +66,7 @@ pub(super) fn check_hooks(
         script.extend([GitScripted::Output(Ok(scripted_output(0, b"", b""))), reply(&[b'a'; 40]), reply(&[b'd'; 40])]);
         calls.extend([Asked::TempDir, Asked::FreshName(root.into(), "ccvcslib-run".into()),
             Asked::CreateDir(folder.clone()), Asked::Write(path.clone(), b" m\nnext".to_vec()),
-            Asked::ReadBytes(path), Asked::RemoveDirAll(folder)]);
+            Asked::ReadBytes(path.clone()), Asked::RemoveDirAll(folder)]);
     }
     if let Some(result) = signing {
         script.push(GitScripted::Reply(Ok(result)));
@@ -76,10 +76,10 @@ pub(super) fn check_hooks(
     let author = Person { name: "Alice".into(), email: "a@example.org".into(), date: "1234567890 +0100".into() };
     check(&run, &files, &Revision("1".repeat(40)), &[Revision("b".repeat(40)), Revision("c".repeat(40))], &author);
     assert_eq!(files.asked(), calls);
-    check_requests(&run.asked(), config, exit);
+    check_requests(&run.asked(), config, exit, &path);
 }
 
-fn check_requests(asked: &[GitAsked], config: Option<bool>, exit: i32) {
+fn check_requests(asked: &[GitAsked], config: Option<bool>, exit: i32, path: &Path) {
     let mut requests = asked.iter();
     if config.is_some() {
         let Some(GitAsked::Reply(read)) = requests.next() else { panic!("{asked:?}") };
@@ -97,8 +97,10 @@ fn check_requests(asked: &[GitAsked], config: Option<bool>, exit: i32) {
         assert!(rest.is_empty());
         return;
     }
-    let [GitAsked::Hook(_), GitAsked::Reply(write), GitAsked::Reply(commit), tail @ ..] = rest
+    let [GitAsked::Hook(commit_msg), GitAsked::Reply(write), GitAsked::Reply(commit), tail @ ..] = rest
     else { panic!("{asked:?}") };
+    assert_eq!(commit_msg.args, ["hook", "run", "--ignore-missing", "commit-msg", "--", path.to_str().unwrap()]);
+    assert_eq!(commit_msg.env, pre.env);
     assert_eq!(write.args, ["-c", hooks, "write-tree"]);
     assert_eq!(seed.env[3..], pre.env);
     assert_eq!(write.env, seed.env);
