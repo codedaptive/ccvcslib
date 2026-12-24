@@ -53,6 +53,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 38 | 1.4.0 (Ting, creator #3820, Ccvcslib-Orc #3821): the whole sparse set in file order, with the cone setting (97) (43) | this file |
 | 39 | 1.5.0 (Bob through creator #3946/#3947, for Ting 1.2; Ccvcslib-Orc #3950): the paths to watch for a change to the sparse set (98), no git run (44) | this file |
 | 40 | Bob 2026-12-23 (creator #4274, Director-Ccvcslib #4275): Intel Macs (`x86_64-apple-darwin`) are not supported (13) | this file |
+| 41 | Bob 2026-12-24 (creator #4482, Ccvcslib-Orc #4495, for Wuji's `add-release`): release lines made from questions 1, 31-33, 43, 49, 52, 68, 69a and 72, with what Wuji relies on from them; no new question (45) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2219,3 +2220,70 @@ One test watches each answer's paths across the change it covers (`set`, `disabl
 config --worktree core.sparseCheckoutCone false`) and asserts that one of them changed. The other layouts (no
 index, no `info` folder, a separate git dir, no `.git`, a `.git` of other text) are the crate's mapping, proven on
 the stand-in (section 38, rule 5).
+
+## 45. Release lines, made from questions already here (Bob 2026-12-24, creator #4482; for Wuji's `add-release`)
+
+Asked for Wuji's `ccwuji add-release` (creator #4075), designed with Wuji as the joint release-lines contract v0.13,
+and approved by Bob with no new API (creator #4482). No question is added or changed. What a release line is (its
+names, version, policy, plan, rounds and refusals) is Wuji's. ccvcslib answers only the questions below. This
+section writes down what Wuji relies on from them, so a later change to any of them keeps it.
+
+- **The questions.**
+  - 1 `resolve_revision`: the full commit id a `--from` revision names.
+  - 33 `is_valid_ref_name`: whether a branch name Wuji built is one git accepts.
+  - 31 `ref_value` and 32 `refs_under`: a local branch's id, and every local branch.
+  - 49 `remote_refs`: a remote's branches and their ids.
+  - 43 `is_ancestor`: whether a branch holds a planned id. An unknown commit is `Failed`, never false.
+  - 68 `fetch_ref`: a remote commit fetched into a ref the caller owns, so the store holds it before a write.
+  - 52 `move_refs`: the local branches made, `MustNotExist`, in one transaction.
+  - 69a `push_refs_atomic`: the branches published to one remote, `MustNotExist`, in one atomic push.
+  - 72 `OperationLabel`, on 52 and 69a, for the repository's hooks and guards.
+- **Read every branch before writing.** Neither write tells the caller the state of a ref it did not report, so a
+  caller that needs every branch's state reads each one first: locally with question 31, on each remote with one
+  question 49. Nothing in ccvcslib reads for the caller after a write. Locally, `Moved` is git's report that the
+  transaction committed. On a remote, `Pushed` and `UpToDate` are the remote's own report of each ref.
+- **`Stale` names the first.** Question 52's `Stale { name }` names the first ref, in the order given, that was not at
+  its expected value, and nothing moved. It says nothing about any other ref in the call.
+- **A same-id guard.** A move `At(id) -> Some(id)` in question 52, or a push of `id` under `PushCheck::At(id)` in
+  question 69a, writes nothing to that ref and makes the whole call fail if the ref is no longer at `id`. A caller
+  puts one beside its creates for each branch it read as present. Neither question refuses equal ids before git
+  runs.
+  - **Locally,** git checks the guard under the ref's own lock, so a change at any time up to the commit fails the
+    transaction: `Stale`, and nothing moved. When it holds, the answer is `Moved`, and the guarded ref's file and
+    reflog are as they were.
+  - **On a remote,** an unchanged ref is not sent, so git checks its lease only against the refs the remote advertised
+    when the push began. A change before that answers `Refused(Stale)` for that ref and `Refused(Other("atomic push
+    failed"))` for the others, and nothing moves. A change after the advertisement and before the remote commits the
+    push is not caught: the creates can land with the guarded ref gone. When it holds, the guard answers `UpToDate`.
+- **All or none.** Question 52 moves every ref or none. Question 69a, on one remote, moves every ref it sends or none.
+  Nothing is atomic across remotes, and nothing is pushed ref by ref: a remote without atomic push is `Failed` with
+  git's message (section 14).
+- **A rejection is `Ok`; every other failure is `Err`.** When the remote rejects the push, question 69a answers `Ok`
+  with one outcome per ref, as section 14 and question 69 give them (for a release line: `UpToDate` for a ref already
+  at the pushed id, `Refused(Stale)` for a ref whose check failed, `Refused(Other("atomic push failed"))` for the
+  rest), and the remote holds what it held. Every other failure
+  is `Err(Failed(text))` with git's words, and the remote's state is not known: a remote without atomic push, a lost
+  connection, a refused login and a local pre-push hook alike. ccvcslib does not tell these apart. A caller learns
+  the remote's state by reading it (question 49).
+- **What stays out.**
+  - A question that makes a whole release line: it would give no stronger guarantee, since the advertisement limit is
+    git's push protocol (ADR 0101).
+  - Host-only features (branch protection, the default branch, release pages), which are not git (charter).
+  - Questions 94 and 95 (section 39) stay unbuilt, and there is no question to set a branch's upstream.
+- **Checked on git 2.54:**
+  - Locally, `update <ref> X X` beside a `create`, with the ref at X, committed both and left the guarded ref's file
+    and reflog as they were. With the ref moved to Y, or deleted, git refused the whole transaction (`cannot lock ref
+    ... is at Y but expected X`), and the create was not made.
+  - On a remote, an atomic push of X to a branch already at X, leased at X, beside a new branch, printed `[up to
+    date]` and `[new branch]`. With that branch moved to Y, it printed `[rejected] (stale info)` and `[rejected]
+    (atomic push failed)`, and the remote kept Y and no new branch.
+
+Tests (ZITs). The refused cases are already tested: `move_refs_transaction_and_stale_order` in
+`tests/vcs/git_vcs_ref_writes.rs` (a moved same-id guard is `Stale` naming the first, nothing moved), and
+`push_refs_atomic_reports_outcomes_and_changes_all_or_no_refs` in `tests/vcs/git_vcs_remote_writes.rs` (a moved
+same-id lease is `Refused(Stale)`, an unchanged one `UpToDate`, the rest `atomic push failed`, the remote unchanged).
+Two rows are added for the accepted cases:
+- in `git_vcs_ref_writes.rs`: a same-id guard beside a `MustNotExist` create answers `Moved`; the new branch is made
+  and the guarded ref is unchanged;
+- in `git_vcs_remote_writes.rs`: an atomic push of a `MustNotExist` create beside an unchanged same-id lease answers
+  `Pushed` and `UpToDate`; the remote holds the new branch and the guarded ref is unchanged.
