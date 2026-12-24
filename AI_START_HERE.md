@@ -22,7 +22,7 @@ ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.5.0" }
 
 To remove it, run `cargo remove ccvcslib`.
 
-**Platforms.** macOS | Linux | Windows.
+**Platforms.** macOS on Apple silicon | Linux | Windows. Intel Macs are not supported.
 
 ## First success in five minutes
 

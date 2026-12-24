@@ -28,7 +28,7 @@ code holds paths, revision ids and enums, and never sees a command line or a lin
 git library. The repository stays an ordinary git repository, and every other git tool keeps working on it.
 
 [![release](https://img.shields.io/github/v/tag/codedaptive/ccvcslib?label=release&color=success)](https://github.com/codedaptive/ccvcslib/tags)
-![platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)
+![platforms](https://img.shields.io/badge/platforms-macOS%20%28Apple%20silicon%29%20%7C%20Linux%20%7C%20Windows-blue)
 ![license](https://img.shields.io/badge/license-MIT-success)
 
 ## Where the ideas come from
@@ -94,7 +94,7 @@ ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.5.0" }
 
 To remove it, run `cargo remove ccvcslib`.
 
-**Platforms.** macOS | Linux | Windows.
+**Platforms.** macOS on Apple silicon | Linux | Windows. Intel Macs are not supported.
 
 ### First success in five minutes
 
