@@ -29,17 +29,25 @@ test:
 clippy:
 	$(CARGO) clippy --offline --workspace --all-targets -- -D warnings
 
-clean: tingclean
+clean:
 	$(CARGO) clean
 
 tingclean:
-	@if [ -d "$(TING_DIR)" ]; then \
-	  if command -v ccting >/dev/null 2>&1; then ccting project remove "$(CURDIR)" >/dev/null 2>&1 || true; fi; \
-	  bytes=0; \
-	  for f in "$(TING_DIR)"/ccting*.db "$(TING_DIR)"/ccting*.db-* "$(TING_DIR)"/writer.pid; do \
-	    if [ -f "$$f" ]; then bytes=$$((bytes + $$(wc -c < "$$f"))); rm -f "$$f"; fi; \
-	  done; \
-	  echo "tingclean: removed $$bytes bytes of Ting index from $(TING_DIR)"; \
-	else \
-	  echo "tingclean: no Ting index in $(CURDIR)"; \
-	fi
+	@if [ ! -d "$(TING_DIR)" ]; then echo "tingclean: no Ting index in $(CURDIR)"; exit 0; fi; \
+	if command -v ccting >/dev/null 2>&1; then ccting project remove "$(CURDIR)" >/dev/null 2>&1 || true; fi; \
+	files=$$(ls -d "$(TING_DIR)"/ccting*.db "$(TING_DIR)"/ccting*.db-* "$(TING_DIR)"/writer.pid 2>/dev/null); \
+	if [ -z "$$files" ]; then echo "tingclean: removed 0 bytes of Ting index from $(TING_DIR)"; exit 0; fi; \
+	for tool in lsof ps python3; do \
+	  if ! command -v $$tool >/dev/null 2>&1; then echo "tingclean: $$tool not found, cannot confirm the index is closed; nothing removed"; exit 1; fi; \
+	done; \
+	seen=$$(lsof -t $$files 2>&1); \
+	if [ -n "$$(printf '%s' "$$seen" | tr -d '0-9 \n')" ]; then echo "tingclean: lsof could not confirm $(TING_DIR) is closed ($$seen); nothing removed"; exit 1; fi; \
+	if [ -n "$$seen" ]; then echo "tingclean: Ting files in $(TING_DIR) are open (pids $$seen); nothing removed"; exit 1; fi; \
+	if [ -f "$(TING_DIR)/writer.pid" ]; then \
+	  writer=$$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("pid", ""))' "$(TING_DIR)/writer.pid" 2>/dev/null); \
+	  case "$$writer" in ''|*[!0-9]*) echo "tingclean: cannot read the writer pid in $(TING_DIR)/writer.pid; nothing removed"; exit 1;; esac; \
+	  if ps -p "$$writer" >/dev/null 2>&1; then echo "tingclean: Ting writer pid $$writer is still running; nothing removed"; exit 1; fi; \
+	fi; \
+	bytes=0; \
+	for f in $$files; do bytes=$$((bytes + $$(wc -c < "$$f"))); rm -f "$$f"; done; \
+	echo "tingclean: removed $$bytes bytes of Ting index from $(TING_DIR)"
