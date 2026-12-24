@@ -52,6 +52,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 37 | 1.3.1 (Tao, creator #3754, Ccvcslib-Orc #3755): questions 12 and 17 take a path starting with `-` as it is (1, rule 4) | this file |
 | 38 | 1.4.0 (Ting, creator #3820, Ccvcslib-Orc #3821): the whole sparse set in file order, with the cone setting (97) (43) | this file |
 | 39 | 1.5.0 (Bob through creator #3946/#3947, for Ting 1.2; Ccvcslib-Orc #3950): the paths to watch for a change to the sparse set (98), no git run (44) | this file |
+| 40 | Bob 2026-12-23 (creator #4274, Director-Ccvcslib #4275): Intel Macs (`x86_64-apple-darwin`) are not supported (13) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -856,9 +857,12 @@ The split, by question:
 
 A question added later goes in `Vcs` and in the one capability its kind names.
 
-## 13. The systems it runs on (Bob, 2026-12-03, creator #888; Bob, 2026-12-11, creator #1959)
+## 13. The systems it runs on (Bob, 2026-12-03, creator #888; Bob, 2026-12-11, creator #1959; Bob, 2026-12-23, creator #4274)
 
-The crate runs on macOS, Linux and Windows. No Unix-only call goes in without its Windows form, and the rules above
+The crate runs on macOS on Apple silicon (`aarch64-apple-darwin`), Linux and Windows. Intel Macs
+(`x86_64-apple-darwin`) are not supported: nothing is built, checked or published for them, and a failure on one is
+not a defect. Linux and Windows keep every target they have, `x86_64` included, and tags and releases already made
+stay as they are. No Unix-only call goes in without its Windows form, and the rules above
 that name a system hold as written. A test that cannot hold on a system (a `\` in a file name on Windows, a link
 where links are off) is written for the systems it holds on, with the reason in the test. Which machines run the
 suite, and when, is the team's own testing (Bob, creator #1959: "Our testing protocol is nobody else's business")
