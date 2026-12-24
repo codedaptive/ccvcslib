@@ -54,6 +54,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 39 | 1.5.0 (Bob through creator #3946/#3947, for Ting 1.2; Ccvcslib-Orc #3950): the paths to watch for a change to the sparse set (98), no git run (44) | this file |
 | 40 | Bob 2026-12-23 (creator #4274, Director-Ccvcslib #4275): Intel Macs (`x86_64-apple-darwin`) are not supported (13) | this file |
 | 41 | Bob 2026-12-24 (creator #4482, Ccvcslib-Orc #4495, for Wuji's `add-release`): release lines made from questions 1, 31-33, 43, 49, 52, 68, 69a and 72, with what Wuji relies on from them; no new question (45) | this file |
+| 42 | Neon defensive review (creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542): only a runnable file counts as the git found on `PATH`, and an empty `PATHEXT` is taken as `.EXE` (46) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2287,3 +2288,30 @@ Two rows are added for the accepted cases:
   and the guarded ref is unchanged;
 - in `git_vcs_remote_writes.rs`: an atomic push of a `MustNotExist` create beside an unchanged same-id lease answers
   `Pushed` and `UpToDate`; the remote holds the new branch and the guarded ref is unchanged.
+
+## 46. Which file counts as the git the crate runs (Neon defensive review, creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542)
+
+The crate runs the first git it finds on an absolute `PATH` entry, skipping empty and relative entries (`git_program`;
+sections 25 and 29). The spec did not say which file counts as found. Today a file named `git` that cannot be run
+counts, so the crate stops at it and the start fails (`Failed`, section 29), even when a later entry holds a git that
+runs. An empty `PATHEXT` on Windows gives no name to look for, so the answer is `Unavailable` even when git is
+installed.
+
+- **macOS and Linux.** A candidate counts only when, after following links, it is a regular file with at least one
+  execute bit set (`mode & 0o111`). Links are followed because an installed git is often a link (Homebrew's
+  `/opt/homebrew/bin/git`). A candidate that fails the test is skipped, and the search goes on to the next entry.
+- **Windows.** No execute bit is read. A candidate is a regular file, after following links, named `git` plus an
+  extension from `PATHEXT`, tried in `PATHEXT`'s order. A `PATHEXT` that is unset, empty, or names no extension once
+  empty entries are dropped is taken as `.EXE`.
+- **The kept answer.** The crate keeps the git it found and reuses it while the file passes the same test. A kept file
+  that no longer passes (removed, or no longer runnable) makes the crate read `PATH` again on the next call, as a
+  removed one already does.
+- **What changes for a caller.** Nothing changes where the first git on `PATH` runs. Where it does not, a later
+  runnable git is found in its place. With no runnable git anywhere on `PATH`, the answer is `Unavailable` (section
+  29), where before it was `Failed` naming the file that could not be started. No signature changes.
+
+Tests (ZUTs on `git_on_path` and the kept-file check):
+- a non-executable `git` in an earlier entry and a runnable one in a later entry: the later one is found;
+- a link to a runnable git: found;
+- a kept git whose execute bits are then cleared: `PATH` is read again;
+- on Windows, an empty `PATHEXT` and one of only `;`: `git.exe` is found.

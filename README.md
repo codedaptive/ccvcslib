@@ -52,7 +52,7 @@ Each of these removes something that goes wrong when a tool runs git by hand.
 - **File names that break parsers.** Paths are read from git separated by NUL bytes, so a space or a line break in
   a file name is one path, not two.
 - **Guessing what an error meant.** Every question answers with a `Result`, and the error is one of four things:
-  the folder is not in a working copy (`NotAWorkingCopy`); no git was found on an absolute `PATH` entry, or the
+  the folder is not in a working copy (`NotAWorkingCopy`); no executable git was found on an absolute `PATH` entry, or the
   library's own time limit stopped git (`Unavailable`); git failed (`Failed`: git ran and refused, with its message
   and exit code, or git could not be started, with the system's error number, or its output could not be read); or
   you stopped the call with a deadline or a cancel handle (`Stopped`). You never search error text for "not a git repository".
@@ -63,7 +63,7 @@ Each of these removes something that goes wrong when a tool runs git by hand.
   Any call, a network one included, can also run under a deadline and a cancel handle you choose
   (`GitVcs::under(CallControl)`). A call that is stopped ends git with its whole process group and answers
   `VcsError::Stopped`, which names every lock file the stopped git left in your repository; the library removes none.
-- **The wrong git, or the wrong repository.** The library runs the `git` found on absolute `PATH` entries only, so a
+- **The wrong git, or the wrong repository.** The library runs the executable `git` found on absolute `PATH` entries only, so a
   program named `git` inside the repository being read is never run. Variables such as `GIT_DIR` that would point
   git somewhere else are removed before each call.
 - **Two writers overwriting each other.** A ref moves only if it still has the value you expected. If it does not,
@@ -78,7 +78,7 @@ Each of these removes something that goes wrong when a tool runs git by hand.
 
 ### Install
 
-You need Rust 1.89 or later and `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
+You need Rust 1.89 or later and an executable `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
 writes need git 2.46.0 or later.
 
 ```sh
@@ -143,7 +143,7 @@ it as `Error: <the error>` and exits 1. The first three below are what the progr
 
 | You see | It means | Do this |
 |---|---|---|
-| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git (stuck, or past its cap) | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
+| `Error: Unavailable` | No executable `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git (stuck, or past its cap) | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
 | `Error: NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling. Run it on a folder that holds a repository, or run `git init` there. |
 | `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
 | `Error: Failed(VcsFailure { message: "git could not be started: ...", os_error: Some(24), ... })` | git was found but the system would not start it: too many open files or processes, or a folder git may not enter. `os_error` is the system's error number. On every system but Windows, `EAGAIN`, `EMFILE` and `ENFILE` are tried twice more (after 100 ms, then 400 ms), and the message then ends `(tried N times)`, N the starts made | Raise the open-files limit or wait for the load to drop, then ask again; for a folder git may not enter, fix its permissions. |

@@ -6,7 +6,7 @@ suite.
 
 ## Install
 
-You need Rust 1.89 or later and `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
+You need Rust 1.89 or later and an executable `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
 writes need git 2.46.0 or later.
 
 ```sh
@@ -71,7 +71,7 @@ it as `Error: <the error>` and exits 1. The first three below are what the progr
 
 | You see | It means | Do this |
 |---|---|---|
-| `Error: Unavailable` | No `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git (stuck, or past its cap) | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
+| `Error: Unavailable` | No executable `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git (stuck, or past its cap) | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
 | `Error: NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling. Run it on a folder that holds a repository, or run `git init` there. |
 | `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
 | `Error: Failed(VcsFailure { message: "git could not be started: ...", os_error: Some(24), ... })` | git was found but the system would not start it: too many open files or processes, or a folder git may not enter. `os_error` is the system's error number. On every system but Windows, `EAGAIN`, `EMFILE` and `ENFILE` are tried twice more (after 100 ms, then 400 ms), and the message then ends `(tried N times)`, N the starts made | Raise the open-files limit or wait for the load to drop, then ask again; for a folder git may not enter, fix its permissions. |
