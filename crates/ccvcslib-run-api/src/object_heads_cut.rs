@@ -7,6 +7,10 @@ mod push;
 mod push_tests;
 #[cfg(test)]
 mod held_tests;
+#[cfg(test)]
+mod new_tests;
+#[cfg(test)]
+mod finish_tests;
 
 pub struct ObjectHeadsCut {
     max_bytes: usize,

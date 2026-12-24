@@ -2,7 +2,7 @@
 - Carries the folder, args, policy, env pairs, stdin and limit as given, with no control. `git_request/new_tests.rs::new_carries_each_field_and_no_control`
 
 ## ObjectHeadsCut::new
-- Accepts zero through u64::MAX without allocating for the limit. `object_heads_cut/push_tests.rs::batch_frames`
+- Accepts zero through u64::MAX and holds nothing before the first push. `object_heads_cut/new_tests.rs::fresh_cut_holds_nothing`, `object_heads_cut/push_tests.rs::batch_frames`
 
 ## ObjectHeadsCut::push
 - Holds at most 16 bytes after every push of a 100000-byte body with a 16-byte limit. `object_heads_cut/held_tests.rs::large_body_stays_bounded`
@@ -17,9 +17,9 @@
 
 ## ObjectHeadsCut::finish
 - Returns heads in order, including empty and repeated objects. `object_heads_cut/push_tests.rs::batch_frames`
-- Rejects an unfinished header. `object_heads_cut/push_tests.rs::batch_frames`
-- Rejects an unfinished body even after the head is complete. `object_heads_cut/push_tests.rs::batch_frames`
-- Rejects a missing trailer. `object_heads_cut/push_tests.rs::batch_frames`
+- Rejects an unfinished header. `object_heads_cut/finish_tests.rs::finish_rejects_incomplete_stream`
+- Rejects an unfinished body even after the head is complete. `object_heads_cut/finish_tests.rs::finish_rejects_incomplete_stream`
+- Rejects a missing trailer. `object_heads_cut/finish_tests.rs::finish_rejects_incomplete_stream`
 
 ## GitRun::object_heads
 - Records the batch arguments, stdin, unlimited run limit and byte cap. `git_run_contract_tests.rs::scripted_git_run_meets_contract`

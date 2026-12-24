@@ -34,11 +34,6 @@ fn batch_frames() {
         let mut cut = ObjectHeadsCut::new(0);
         assert!(matches!(cut.push(stream), Err(VcsError::Failed(e)) if e.message.starts_with("cat-file: ")), "{name}");
     }
-    for stream in [&b"a blob"[..], b"a blob 4\nab", b"a blob 2\nab"] {
-        let mut cut = ObjectHeadsCut::new(1);
-        assert_eq!(cut.push(stream), Ok(()));
-        assert!(matches!(cut.finish(), Err(VcsError::Failed(e)) if e.message.starts_with("cat-file: ")), "{stream:?}");
-    }
 }
 
 #[test]
