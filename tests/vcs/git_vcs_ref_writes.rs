@@ -63,6 +63,22 @@ fn move_refs_transaction_and_stale_order() {
     }
 }
 
+#[test]
+fn move_refs_creates_beside_an_unchanged_same_id_guard() {
+    let tmp = TempDir::new("ref-create-same-id-guard");
+    let repo = init_repo(&tmp.join("repo"));
+    let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    git(&repo, &["update-ref", "refs/heads/sibling", &id.0]);
+    let moves = [
+        movement("refs/heads/created", Expected::MustNotExist, Some(id.clone())),
+        movement("refs/heads/sibling", Expected::At(id.clone()), Some(id.clone())),
+    ];
+    assert_eq!(GitVcs::default().move_refs(&repo, &moves, None), Ok(MoveRefsOutcome::Moved));
+    for name in ["created", "sibling"] {
+        assert_eq!(git_out(&repo, &["rev-parse", &format!("refs/heads/{name}")]), id.0, "{name}");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn move_refs_operation_label() {

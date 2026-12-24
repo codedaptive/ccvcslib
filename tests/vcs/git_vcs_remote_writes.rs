@@ -126,6 +126,25 @@ fn push_refs_atomic_reports_outcomes_and_changes_all_or_no_refs() {
 }
 
 #[test]
+fn push_refs_atomic_creates_beside_an_unchanged_same_id_guard() {
+    let tmp = TempDir::new("push-atomic-create-same-id-guard");
+    let (repo, bare) = with_remote(&tmp);
+    let id = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    git(&repo, &["push", "-q", "origin", "HEAD:refs/heads/sibling"]);
+    let pushes = [
+        RefPush { local: Some(id.clone()), remote_ref: "refs/heads/created".into(), check: PushCheck::MustNotExist },
+        RefPush { local: Some(id.clone()), remote_ref: "refs/heads/sibling".into(), check: PushCheck::At(id.clone()) },
+    ];
+    assert_eq!(
+        GitVcs::default().push_refs_atomic(&repo, "origin", &pushes, None),
+        Ok(vec![PushOutcome::Pushed, PushOutcome::UpToDate]),
+    );
+    for name in ["created", "sibling"] {
+        assert_eq!(ref_id(&bare, &format!("refs/heads/{name}")), id.0, "remote {name}");
+    }
+}
+
+#[test]
 fn push_refs_atomic_fails_when_remote_does_not_advertise_atomic() {
     let tmp = TempDir::new("push-atomic-unsupported");
     let (repo, bare) = with_remote(&tmp);
