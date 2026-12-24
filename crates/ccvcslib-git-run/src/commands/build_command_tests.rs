@@ -1,5 +1,5 @@
 // codechi:test zut
-use super::git_command::build_command;
+use super::build_command::build_command;
 use ccvcslib_data::GitEnvPolicy;
 use std::ffi::OsStr;
 use std::path::Path;

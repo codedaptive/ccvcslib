@@ -499,6 +499,7 @@
 - counted requests: Each listing variant requests its exact command with paging and colour disabled, literal paths, no lazy fetch and a bounded count. `reads/git_listing_size_tests.rs::listing_size_requests_and_answers`
 - outcomes: Returns the successful count, maps a repository error, preserves runner unavailability and retains failed exit details. `reads/git_listing_size_tests.rs::listing_size_requests_and_answers`
 - On git, class 1 (spec 24): counts log characters including the replacement message and patch. `tests/vcs/git_vcs_stored_history.rs::listing_size_sees_replacement`
+- On git, class 1 (spec 37): LogWithPatches from the root to the commit two above it counts the same with an inherited GIT_GRAFT_FILE that gives that commit no parent as with it unset. `tests/vcs/git_vcs_stored_history.rs::listing_size_ignores_inherited_graft`
 - On git, class 3 (contract: GitVcs reaches q51): counts characters rather than bytes in plain log, diff and status output. `tests/vcs/git_vcs_tree_and_misc_reads.rs::listing_size`
 - On git, class 1 (spec 24 and q51): measuring status leaves the stale index unchanged. `tests/vcs/git_vcs_tree_and_misc_reads.rs::listing_size_status_index_unchanged`
 - On git, class 1 (spec 24 and q51): measuring a working copy diff leaves the stale index unchanged. `tests/vcs/git_vcs_tree_and_misc_reads.rs::listing_size_diff_to_working_copy_index_unchanged`

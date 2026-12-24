@@ -3,7 +3,7 @@ use crate::git_env_removes;
 use ccvcslib_data::GitEnvPolicy;
 
 #[test]
-fn lifecycle_removes_the_repository_redirects_config_injections_prefix_and_pathspec_controls() {
+fn lifecycle_removes_repository_history_shallow_config_prefix_and_pathspec_redirects() {
     for name in [
         "GIT_DIR",
         "GIT_WORK_TREE",
@@ -24,8 +24,28 @@ fn lifecycle_removes_the_repository_redirects_config_injections_prefix_and_paths
         "GIT_GLOB_PATHSPECS",
         "GIT_NOGLOB_PATHSPECS",
         "GIT_ICASE_PATHSPECS",
+        "GIT_SHALLOW_FILE",
+        "GIT_SUPER_PREFIX",
+        "GIT_GRAFT_FILE",
+        "GIT_REPLACE_REF_BASE",
     ] {
         assert!(git_env_removes(GitEnvPolicy::Lifecycle, name), "{name}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn lifecycle_removes_history_and_shallow_redirects_without_case() {
+    for name in ["git_shallow_file", "Git_Super_Prefix", "git_graft_file", "Git_Replace_Ref_Base"] {
+        assert!(git_env_removes(GitEnvPolicy::Lifecycle, name), "{name}");
+    }
+}
+
+#[cfg(not(windows))]
+#[test]
+fn lifecycle_keeps_history_and_shallow_redirects_in_another_case() {
+    for name in ["git_graft_file", "Git_Shallow_File", "git_super_prefix", "Git_Replace_Ref_Base"] {
+        assert!(!git_env_removes(GitEnvPolicy::Lifecycle, name), "{name}");
     }
 }
 

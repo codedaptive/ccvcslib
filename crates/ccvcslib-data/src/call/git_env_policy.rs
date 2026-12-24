@@ -8,14 +8,6 @@
 /// locks it takes only to refresh the index. Every git also gets its slot's token, `CCVCSLIB_GIT_SLOT`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GitEnvPolicy {
-    /// The repo anchor's calls: removes the variables that point git at another repository, object store or
-    /// namespace or change its discovery, the config injected for one invocation (`git -c`, `GIT_CONFIG_COUNT`
-    /// pairs), `GIT_CONFIG` (the file git reads in place of the repository's own config), `GIT_PREFIX` (set in
-    /// hooks and aliases, it shifts relative paths) and the four pathspec-reading
-    /// variables (`GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`, `GIT_NOGLOB_PATHSPECS`, `GIT_ICASE_PATHSPECS`), so
-    /// `:/` and literal names read as the crate means them. The user's own config files (`GIT_CONFIG_GLOBAL`,
-    /// `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_NOSYSTEM`) stay. The fork's `gitEnv`, plus `GIT_PREFIX` and the four
-    /// pathspec variables.
     Lifecycle,
     Hook,
 }
