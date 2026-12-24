@@ -55,6 +55,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 40 | Bob 2026-12-23 (creator #4274, Director-Ccvcslib #4275): Intel Macs (`x86_64-apple-darwin`) are not supported (13) | this file |
 | 41 | Bob 2026-12-24 (creator #4482, Ccvcslib-Orc #4495, for Wuji's `add-release`): release lines made from questions 1, 31-33, 43, 49, 52, 68, 69a and 72, with what Wuji relies on from them; no new question (45) | this file |
 | 42 | Neon defensive review (creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542): only a runnable file counts as the git found on `PATH`, and an empty `PATHEXT` is taken as `.EXE` (46) | this file |
+| 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -1762,7 +1763,8 @@ Asked by Wuji (W-identity), through creator (#2394), Ccvcslib-Orc (#2395) and li
 variables a git run removes from the environment it inherits, so git answers about the folder it runs in and not
 about a repository, store or config an inherited variable names. `Lifecycle` removes the variables that point git
 elsewhere or change how it reads (the repository and store redirects, discovery, injected config, `GIT_CONFIG`,
-`GIT_PREFIX` and the four pathspec variables). `Hook`, for a caller running inside a git hook, removes every
+`GIT_PREFIX` and the four pathspec variables, and since ADR 0105 the history and shallow redirects below). `Hook`,
+for a caller running inside a git hook, removes every
 `GIT_*` variable but `GIT_EXEC_PATH`, names compared without case. Until 1.1.0 that took the caller's identity too,
 so a harness that sets it committed as someone other than git would.
 
@@ -1778,6 +1780,22 @@ so a harness that sets it committed as someone other than git would.
   given `None` removes all three so git takes its configured identity; that run's own setting comes after the
   policy, so neither depends on what the caller inherited.
 - `git_env_removed(GitEnvPolicy::Hook, names)` no longer names the four. No signature changes.
+- **`Lifecycle` also removes four history and shallow redirects** (Neon defensive review, creator #4514; Ccvcslib-Orc
+  #4521; ADR 0105): `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE`. Each makes git
+  read another shallow file, another graft file or another replace-ref namespace, or shifts the paths git is given,
+  so each points git elsewhere. That is what `Lifecycle` removes.
+  - Section 1, rule 9 already sets `GIT_NO_REPLACE_OBJECTS=1` and `GIT_GRAFT_FILE=/dev/null` on every run but its two
+    exceptions: question 51 and question 74's hook runs. The removal matters there. Those runs now see the repository's
+    own grafts (`info/grafts`) and replace refs (`refs/replace/`), as plain git in that folder shows them, never a file
+    or namespace an inherited variable names.
+  - `GIT_SUPER_PREFIX` is no longer read by git 2.54, which passes the prefix as `--super-prefix`. Older git reads it,
+    and reads keep no version floor (section 1, rule 6), so it is removed too.
+  - `Hook` already removes all four, since it removes every `GIT_*` but the kept ones.
+
+  Tests: a ZUT that `git_env_removed(GitEnvPolicy::Lifecycle, names)` names each of the four, compared as the other
+  `Lifecycle` names are (exact on macOS and Linux, without case on Windows). A ZIT on real git: question 51's `LogWithPatches` from the root to a
+  commit two above it, run with `GIT_GRAFT_FILE` naming a file that gives that commit no parent, counts what it counts
+  with the variable unset.
 
 Tests: under `Hook`, with the four and `GIT_COMMITTER_DATE` set in the caller's environment, question 56 replays
 with that committer's name and email and a date of now; a ref write's reflog entry names them; question 54 given
