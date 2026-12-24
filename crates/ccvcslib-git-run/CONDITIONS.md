@@ -149,8 +149,14 @@
 ## git_program
 - Skips empty and relative PATH entries. `git_program_tests.rs::skips_empty_and_relative_entries_and_takes_the_first_absolute_one`
 - Chooses the first matching absolute entry. `git_program_tests.rs::skips_empty_and_relative_entries_and_takes_the_first_absolute_one`
-- Finds nothing if only a relative entry supplies git. `git_program_tests.rs::a_git_only_in_a_relative_entry_is_not_found`
+- Finds nothing if only a relative entry supplies git, checked in a child process. `git_program_tests.rs::a_git_only_in_a_relative_entry_is_not_found` `git_program_tests.rs::child_relative_entry`
 - Searches PATH again when the cached git file is gone. `git_program_tests.rs::git_program_searches_path_again_when_the_kept_file_is_gone` `git_program_tests.rs::child_git_program_searches_path_again`
+- On Unix, skips a git file with no execute bit and takes the next executable one (section 46). `git_program_tests.rs::skips_git_without_an_execute_bit`
+- On Unix, counts a symlink to an executable git, judged after following the link (section 46). `git_program_tests.rs::returns_the_link_to_an_executable_git`
+- On Windows, an empty PATHEXT, or one with no extensions, means `.EXE` (section 46). `git_program_tests.rs::pathext_without_extensions_defaults_to_exe`
+
+## git_command
+- The per-call env cannot remove or change GIT_TERMINAL_PROMPT=0. `git_command_tests.rs::per_call_env_cannot_remove_or_enable_terminal_prompts`
 
 ## git_spawn_sets
 - A cwd that is missing answers NotAWorkingCopy (section 26), and no path is made. `git_spawn_sets_tests.rs::a_missing_cwd_or_file_is_not_a_working_copy`
