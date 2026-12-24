@@ -1,6 +1,7 @@
 CARGO ?= cargo
 GROUP ?= unit
-.PHONY: check test-one test clippy clean
+TING_DIR := $(CURDIR)/.ccting
+.PHONY: check test-one test clippy clean tingclean
 
 check:
 	$(CARGO) clippy --offline --workspace --all-targets -- -D warnings
@@ -28,5 +29,17 @@ test:
 clippy:
 	$(CARGO) clippy --offline --workspace --all-targets -- -D warnings
 
-clean:
+clean: tingclean
 	$(CARGO) clean
+
+tingclean:
+	@if [ -d "$(TING_DIR)" ]; then \
+	  if command -v ccting >/dev/null 2>&1; then ccting project remove "$(CURDIR)" >/dev/null 2>&1 || true; fi; \
+	  bytes=0; \
+	  for f in "$(TING_DIR)"/ccting*.db "$(TING_DIR)"/ccting*.db-* "$(TING_DIR)"/writer.pid; do \
+	    if [ -f "$$f" ]; then bytes=$$((bytes + $$(wc -c < "$$f"))); rm -f "$$f"; fi; \
+	  done; \
+	  echo "tingclean: removed $$bytes bytes of Ting index from $(TING_DIR)"; \
+	else \
+	  echo "tingclean: no Ting index in $(CURDIR)"; \
+	fi
