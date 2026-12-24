@@ -99,7 +99,17 @@ tingclean:
 	    elif [ "$$prc" != 1 ] || [ -n "$$alive" ]; then echo "tingclean: ps could not confirm writer pid $$writer has ended (exit $$prc: $$alive); nothing removed"; exit 1; fi; \
 	  fi; \
 	fi; \
-	if command -v ccting >/dev/null 2>&1; then ccting project remove "$$top" >/dev/null 2>&1 || true; fi; \
+	if command -v ccting >/dev/null 2>&1 && [ -f "$$dir/ccting.db" ] && [ ! -L "$$dir/ccting.db" ]; then \
+	  before=$$(ccting project list 2>/dev/null | awk -F'  ' '{print $$1}'); \
+	  if printf '%s\n' "$$before" | grep -Fxq -- "$$top"; then \
+	    ccting project remove "$$top" >/dev/null 2>&1; \
+	    after=$$(ccting project list 2>/dev/null | awk -F'  ' '{print $$1}'); \
+	    lost=""; set -f; IFS=$$nl; \
+	    for e in $$before; do [ "$$e" = "$$top" ] && continue; printf '%s\n' "$$after" | grep -Fxq -- "$$e" || lost="$$lost $$e"; done; \
+	    unset IFS; set +f; \
+	    if [ -n "$$lost" ]; then echo "tingclean: ccting project remove also unregistered:$$lost; nothing removed, re-register it"; exit 1; fi; \
+	  fi; \
+	fi; \
 	files=$$(listing); \
 	set -f; IFS=$$nl; set -- $$files; unset IFS; set +f; if [ -n "$$files" ]; then confirm_safe "$$@"; fi; \
 	bytes=0; \
