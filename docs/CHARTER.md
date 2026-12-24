@@ -21,7 +21,7 @@ Loop 2, 2026-11-24. New; agreed with Bob in the chat of 2026-11-24.
 
 1. No Code Chi tool reads or writes version control except through this library.
 2. Its public functions take and return plain values: paths, strings, revision ids, lists. So a Swift program can call it through a generated binding.
-3. It works the same on macOS, Linux and Windows.
+3. It works the same on macOS on Apple silicon, Linux and Windows.
 4. A tagged version never changes. A tool's pinned version keeps building.
 
 **What it needs.** Rust and git. Nothing from any Code Chi tool.
