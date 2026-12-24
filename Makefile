@@ -29,10 +29,16 @@ clippy:
 	$(CARGO) clippy --offline --workspace --all-targets -- -D warnings
 
 clean:
-	$(CARGO) clean
+	@top=$$(pwd -P); \
+	for d in target cargo-target; do if [ -L "$$d" ]; then echo "clean: $$top/$$d is a symlink and may be shared build output; not cleaned"; exit 1; fi; done; \
+	if [ -n "$${CARGO_TARGET_DIR:-}" ]; then \
+	  t=$$(cd "$$CARGO_TARGET_DIR" 2>/dev/null && pwd -P) || { echo "clean: no build output at $$CARGO_TARGET_DIR; nothing to clean"; exit 0; }; \
+	  case "$$t" in "$$top"/*) ;; *) echo "clean: build output $$t is outside this checkout and may be shared; not cleaned"; exit 0;; esac; \
+	elif [ ! -e target ] && [ ! -e cargo-target ]; then echo "clean: no build output in $$top; nothing to clean"; exit 0; fi; \
+	echo "$(CARGO) clean"; $(CARGO) clean
 
 tingclean:
-	@top=$$(pwd -P); dir="$$top/.ccting"; \
+	@top=$$(pwd -P); dir="$$top/.ccting"; nl=$$(printf '\nx'); nl=$${nl%x}; \
 	if [ -L "$$dir" ]; then echo "tingclean: $$dir is a symlink and may be another checkout's index; nothing removed"; exit 1; fi; \
 	if [ ! -d "$$dir" ]; then echo "tingclean: no Ting index in $$top"; exit 0; fi; \
 	listing() { \
@@ -71,7 +77,7 @@ tingclean:
 	  for tool in lsof ps python3 sqlite3; do \
 	    if ! command -v $$tool >/dev/null 2>&1; then echo "tingclean: $$tool not found, cannot confirm the index is Ting's and closed; nothing removed"; exit 1; fi; \
 	  done; \
-	  confirm_safe $$files; \
+	  set -f; IFS=$$nl; set -- $$files; unset IFS; set +f; confirm_safe "$$@"; \
 	  if [ -f "$$dir/writer.pid" ]; then \
 	    writer=$$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("pid", ""))' "$$dir/writer.pid" 2>/dev/null); \
 	    case "$$writer" in ''|*[!0-9]*) echo "tingclean: cannot read the writer pid in $$dir/writer.pid; nothing removed"; exit 1;; esac; \
@@ -83,7 +89,7 @@ tingclean:
 	fi; \
 	if command -v ccting >/dev/null 2>&1; then ccting project remove "$$top" >/dev/null 2>&1 || true; fi; \
 	files=$$(listing); \
-	if [ -n "$$files" ]; then confirm_safe $$files; fi; \
+	set -f; IFS=$$nl; set -- $$files; unset IFS; set +f; if [ -n "$$files" ]; then confirm_safe "$$@"; fi; \
 	bytes=0; \
-	for f in $$files; do bytes=$$((bytes + $$(wc -c < "$$f"))); rm -f "$$f"; done; \
+	for f in "$$@"; do bytes=$$((bytes + $$(wc -c < "$$f"))); rm -f "$$f"; done; \
 	echo "tingclean: removed $$bytes bytes of Ting index from $$dir"
