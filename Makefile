@@ -29,12 +29,24 @@ clippy:
 	$(CARGO) clippy --offline --workspace --all-targets -- -D warnings
 
 clean:
-	@top=$$(pwd -P); \
+	@top=$$(pwd -P); nl=$$(printf '\nx'); nl=$${nl%x}; \
 	for d in target cargo-target; do if [ -L "$$d" ]; then echo "clean: $$top/$$d is a symlink and may be shared build output; not cleaned"; exit 1; fi; done; \
 	if [ -n "$${CARGO_TARGET_DIR:-}" ]; then \
 	  t=$$(cd "$$CARGO_TARGET_DIR" 2>/dev/null && pwd -P) || { echo "clean: no build output at $$CARGO_TARGET_DIR; nothing to clean"; exit 0; }; \
 	  case "$$t" in "$$top"/*) ;; *) echo "clean: build output $$t is outside this checkout and may be shared; not cleaned"; exit 0;; esac; \
 	elif [ ! -e target ] && [ ! -e cargo-target ]; then echo "clean: no build output in $$top; nothing to clean"; exit 0; fi; \
+	if [ -z "$${CARGO_TARGET_DIR:-}" ]; then \
+	  if [ -n "$${CARGO_BUILD_TARGET_DIR:-}" ]; then echo "clean: CARGO_BUILD_TARGET_DIR=$$CARGO_BUILD_TARGET_DIR sets the build output and it may be shared; not cleaned"; exit 1; fi; \
+	  d="$$top"; cfgs=""; \
+	  while :; do cfgs="$$cfgs$$nl$$d/.cargo/config$$nl$$d/.cargo/config.toml"; [ "$$d" = / ] && break; d=$${d%/*}; [ -n "$$d" ] || d=/; done; \
+	  home="$${CARGO_HOME:-$$HOME/.cargo}"; cfgs="$$cfgs$$nl$$home/config$$nl$$home/config.toml"; \
+	  set -f; IFS=$$nl; set -- $$cfgs; unset IFS; set +f; \
+	  for f in "$$@"; do \
+	    [ -f "$$f" ] || continue; \
+	    td=$$(python3 -I -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb")).get("build",{}).get("target-dir",""))' "$$f" 2>&1) || { echo "clean: cannot read $$f ($$td); not cleaned"; exit 1; }; \
+	    if [ -n "$$td" ]; then echo "clean: $$f sets build.target-dir = $$td, which may be shared; not cleaned"; exit 1; fi; \
+	  done; \
+	fi; \
 	echo "$(CARGO) clean"; $(CARGO) clean
 
 tingclean:
@@ -45,7 +57,7 @@ tingclean:
 	  for f in "$$dir"/*; do \
 	    [ -e "$$f" ] || [ -L "$$f" ] || continue; \
 	    n=$${f##*/}; \
-	    case "$$n" in *.db-shm|*.db-wal) b=$${n%-*};; *) b=$$n;; esac; \
+	    case "$$n" in *.db-shm|*.db-wal) b=$${n%-*}; [ -f "$$dir/$$b" ] || continue;; *) b=$$n;; esac; \
 	    case "$$b" in \
 	      ccting.db|ccting-search.db|ccting-search-delta.db) ;; \
 	      writer.pid) [ "$$b" = "$$n" ] || continue;; \
@@ -91,5 +103,10 @@ tingclean:
 	files=$$(listing); \
 	set -f; IFS=$$nl; set -- $$files; unset IFS; set +f; if [ -n "$$files" ]; then confirm_safe "$$@"; fi; \
 	bytes=0; \
-	for f in "$$@"; do bytes=$$((bytes + $$(wc -c < "$$f"))); rm -f "$$f"; done; \
+	for f in "$$@"; do \
+	  sz=$$(wc -c < "$$f" 2>/dev/null) || sz=0; \
+	  err=$$(rm -f -- "$$f" 2>&1); \
+	  if [ -e "$$f" ] || [ -L "$$f" ]; then echo "tingclean: could not remove $$f ($$err); stopped after removing $$bytes bytes from $$dir"; exit 1; fi; \
+	  bytes=$$((bytes + sz)); \
+	done; \
 	echo "tingclean: removed $$bytes bytes of Ting index from $$dir"
