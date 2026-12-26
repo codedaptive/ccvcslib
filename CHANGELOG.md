@@ -15,6 +15,11 @@ What changes:
   for Windows can) turned a missing source into an error.
 - Every other reply is an error as before, including a line naming a longer or shorter ref, or one ending in a
   carriage return. No signature changes.
+- A folder whose `.git` file points at a missing git folder is `NotAWorkingCopy` on every OS. Git's exit 128 is read
+  as no working copy when its stderr, in any case, says `not a git repository` or `gitfile does not point to a valid
+  repository` (Git for Windows' wording, which before made those questions an error). The same wording sends
+  `config_origin`'s relative origin to the folder made absolute. Exit 1 with that text, any other exit-128 message
+  and `invalid gitfile format` are errors as before. No signature changes.
 
 ## 1.0.7 — 2026-12-21
 

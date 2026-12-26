@@ -12,6 +12,7 @@ use super::is_config_key::is_config_key;
 use super::parse_config_origin::parse_config_origin;
 use super::reply_bytes::reply_bytes;
 use super::reply_error::reply_error;
+use super::stderr_means_no_working_copy::stderr_means_no_working_copy;
 use super::top_level_line::top_level_line;
 use super::{ConfigSetting, GitEnvPolicy, VcsError};
 use std::path::{Path, PathBuf};
@@ -40,12 +41,6 @@ pub(crate) fn git_config_origin(
     }
 }
 
-/// A relative origin joined to the top of `dir`'s working copy: `git rev-parse --show-toplevel` in `dir`, bounded,
-/// with the first read's `env` and, like it, without `GIT_READ_CONFIG` (section 28: both reads run under the same
-/// rules), its line read by `top_level_line`. Its exit 128 saying "this operation must be run in a work tree" (a bare
-/// repository's top or a `.git` folder) or "not a git repository" (any case, as `reply_error` matches it: `dir` in no
-/// repository, where a relative global or system file gives a relative origin) joins the origin to `dir` made absolute
-/// instead; an empty line is Failed("empty answer"), and any other reply as `reply_error` reads it.
 fn absolute_origin(
     policy: GitEnvPolicy,
     dir: &Path,
@@ -58,7 +53,7 @@ fn absolute_origin(
     let base = match git_run_with_input(dir, &["rev-parse", "--show-toplevel"], policy, env, None, GitLimit::Bounded) {
         GitReply::Exit { status: Some(128), stderr, .. }
             if stderr.contains("this operation must be run in a work tree")
-                || stderr.to_lowercase().contains("not a git repository") =>
+                || stderr_means_no_working_copy(&stderr) =>
         {
             std::path::absolute(dir).map_err(|err| VcsError::Failed(format!("{}: {err}", dir.display()).into()))?
         }

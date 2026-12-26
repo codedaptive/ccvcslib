@@ -195,6 +195,7 @@ mod read_dot_git_entry;
 mod release_tags_reply;
 mod reply_bytes;
 mod reply_error;
+mod stderr_means_no_working_copy;
 mod masked_args;
 mod bounded_stop_notice;
 mod masked_urls;
@@ -751,6 +752,8 @@ mod is_config_key_tests;
 mod read_gpgsign_tests;
 #[cfg(test)]
 mod reply_error_tests;
+#[cfg(test)]
+mod stderr_means_no_working_copy_tests;
 #[cfg(test)]
 mod not_a_folder_tests;
 #[cfg(test)]
