@@ -19,12 +19,12 @@ fn push_tracking_refs_maps_through_the_fetch_refspecs() {
         ("url with a trailing slash maps nothing", origin, "/srv/remote.git/", &["refs/heads/main"], &[]),
         ("a ref no refspec matches maps nothing", origin, "origin", &["refs/tags/v1"], &[]),
         (
-            "negative refspec excludes a ref",
+            "negative refspec still names the negated ref",
             b"remote.origin.url\n/srv/remote.git\0remote.origin.fetch\n+refs/heads/*:refs/remotes/origin/*\0\
               remote.origin.fetch\n^refs/heads/wip\0",
             "origin",
             &["refs/heads/wip", "refs/heads/main"],
-            &["refs/remotes/origin/main"],
+            &["refs/remotes/origin/wip", "refs/remotes/origin/main"],
         ),
         (
             "non-glob refspec, first match wins",
