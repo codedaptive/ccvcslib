@@ -38,6 +38,21 @@ fn classify_fetch_ref_reads_missing_source_from_git_refusal_line() {
             exit(128, "warning: fatal: couldn't find remote ref refs/heads/a\n"),
             failed("warning: fatal: couldn't find remote ref refs/heads/a", 128),
         ),
+        (
+            "ref extension",
+            exit(128, "fatal: couldn't find remote ref refs/heads/ab\n"),
+            failed("fatal: couldn't find remote ref refs/heads/ab", 128),
+        ),
+        (
+            "ref prefix",
+            exit(128, "fatal: couldn't find remote ref refs/heads/\n"),
+            failed("fatal: couldn't find remote ref refs/heads/", 128),
+        ),
+        (
+            "crlf line",
+            exit(128, "fatal: couldn't find remote ref refs/heads/a\r\n"),
+            failed("fatal: couldn't find remote ref refs/heads/a", 128),
+        ),
         ("missing text, exit 1", exit(1, missing), failed("fatal: couldn't find remote ref refs/heads/a", 1)),
         ("other 128", exit(128, "fatal: refusing to fetch into branch\n"), failed("fatal: refusing to fetch into branch", 128)),
         (
