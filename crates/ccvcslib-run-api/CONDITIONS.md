@@ -284,14 +284,17 @@
 - Rejects empty and whitespace-only answers. `reply_line_tests.rs::a_blank_answer_is_an_empty_answer_failure`
 
 ## reply_error
-- Recognizes the not-a-repository diagnostic at status 128 regardless of case. `reply_error_tests.rs::unit_a_status_128_not_a_repository_is_case_insensitive`
-- The same diagnostic at status 1 or without a status remains a failure. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
+- Recognizes git's no-working-copy diagnostic at status 128, either 'not a git repository' or 'gitfile does not point to a valid repository', regardless of case. `reply_error_tests.rs::unit_a_status_128_no_working_copy_is_case_insensitive`
+- Either diagnostic at status 1, or without a status, remains a failure with its message trimmed. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
 - Other status 128 diagnostics retain their status and trimmed message. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
 - A signal termination retains the signal and arguments without an exit code. `reply_error_tests.rs::unit_a_other_exits_are_trimmed_failures_carrying_the_status`
 - Keeps a failure without inventing an exit code. `reply_error_tests.rs::a_failed_reply_preserves_the_failure_without_an_exit_code`
 - Preserves Unavailable. `reply_error_tests.rs::unit_a_unavailable_and_not_a_working_copy_are_preserved`
 - Preserves NotAWorkingCopy. `reply_error_tests.rs::unit_a_unavailable_and_not_a_working_copy_are_preserved`
 - Maps an empty successful reply to an empty answer failure. `reply_error_tests.rs::unit_a_success_used_as_error_means_empty_answer`
+
+## stderr_means_no_working_copy
+- Matches 'not a git repository' and 'gitfile does not point to a valid repository' in any case; rejects other git diagnostics, including 'does not appear to be a git repository', and empty text. `stderr_means_no_working_copy_tests.rs::stderr_means_no_working_copy_matches_both_diagnostics_case_insensitively`
 
 ## reply_utf8_line
 - Rejects invalid UTF-8. `reply_utf8_line_tests.rs::an_answer_that_is_not_utf8_is_a_failure`
