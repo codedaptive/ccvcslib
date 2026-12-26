@@ -8,7 +8,7 @@ use crate::test_repo::{git, init_repo, TempDir};
 #[test]
 fn broken_gitfile_is_not_a_working_copy() {
     let tmp = TempDir::new("broken-gitfile");
-    let repo = init_repo(&tmp.path.join("repo")).canonicalize().unwrap();
+    let repo = init_repo(&tmp.path.join("repo"));
     git(&repo, &["branch", "-M", "main"]);
     let tree = Revision(git_out(&repo, &["rev-parse", "HEAD^{tree}"]));
     let broken = repo.join("broken");
