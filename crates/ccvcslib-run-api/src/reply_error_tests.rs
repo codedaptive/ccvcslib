@@ -4,16 +4,23 @@ use crate::reply_error::reply_error;
 use ccvcslib_data::{VcsError, VcsFailure};
 
 #[test]
-fn unit_a_status_128_not_a_repository_is_case_insensitive() {
-    assert_eq!(
-        reply_error(GitReply::Exit {
-            status: Some(128),
-            stderr: "fatal: NOT A GIT REPOSITORY\n".into(),
-            args: Vec::new(),
-            signal: None,
-        }),
-        VcsError::NotAWorkingCopy
-    );
+fn unit_a_status_128_no_working_copy_is_case_insensitive() {
+    for stderr in [
+        "fatal: NOT A GIT REPOSITORY\n",
+        "fatal: gitfile does not point to a valid repository: C:/x/.git",
+        "fatal: GitFile Does Not Point To A Valid Repository: C:/x/.git\n",
+    ] {
+        assert_eq!(
+            reply_error(GitReply::Exit {
+                status: Some(128),
+                stderr: stderr.into(),
+                args: Vec::new(),
+                signal: None,
+            }),
+            VcsError::NotAWorkingCopy,
+            "{stderr:?}"
+        );
+    }
 }
 
 #[test]
@@ -36,6 +43,13 @@ fn unit_a_other_exits_are_trimmed_failures_carrying_the_status() {
             vec![],
             "  not a git repository \n",
             VcsError::Failed(VcsFailure::new("not a git repository", Some(1))),
+        ),
+        (
+            Some(1),
+            None,
+            vec![],
+            "  fatal: gitfile does not point to a valid repository: C:/x/.git \n",
+            VcsError::Failed(VcsFailure::new("fatal: gitfile does not point to a valid repository: C:/x/.git", Some(1))),
         ),
         (
             None,
