@@ -15,22 +15,6 @@ use ccvcslib_run_api::reply_error;
 use ccvcslib_data::{CommitSignature, GitEnvPolicy, Revision, VcsError};
 use std::path::Path;
 
-/// Up to two git runs in `dir`. `git cat-file --batch` given `<commit>\n` gives the object's type and stored bytes, read
-/// by `commit_object` as question 39 reads them, so an id that is not a commit's is Failed("not a commit") before the
-/// log runs: a tag's own signature is not its commit's. Then `git log -1 --no-walk --format=%G?%x00%GS%x00%GK` of
-/// `commit`: git checks the signature by the repository's own settings (`gpg.program`,
-/// `gpg.ssh.allowedSignersFile`) and `parse_commit_signature` reads its answer. Git prints `N` both for an unsigned
-/// commit and for a signed one it cannot check, so on `N` the batch's object decides through `has_signature_header`:
-/// a `gpgsig` or `gpgsig-sha256` header makes it CannotCheck with the log's stderr, none makes it Unsigned.
-/// `--no-show-signature` keeps a `log.showSignature` setting from printing verification text into stdout; the
-/// trailing `--` keeps a file named like the id from making the id ambiguous. The log runs through `GitRun::output`
-/// rather than `GitRun::reply`, which drops stderr on exit 0, where git writes what CannotCheck carries; a
-/// non-zero exit is read by `reply_error`, so a log git cannot answer is Failed with git's message, exit status, args
-/// and signal, or NotAWorkingCopy when git says "not a git repository".
-/// `commit` must be a full id (`is_full_revision_id`), else Failed("not a revision id") before git runs. Both runs
-/// are Bounded, with `GIT_READ_CONFIG` (`-c diff.autoRefreshIndex=false`) before the subcommand, `GIT_ENV_STORED`, so
-/// the commit is the stored one, never a replace ref's or a graft's, and `GIT_READ_ENV`, so on git 2.44 and later a
-/// partial clone fetches nothing (rule 6).
 pub fn git_commit_signature(
     run: &impl GitRun,
     policy: GitEnvPolicy,

@@ -1,5 +1,7 @@
 use ccvcslib_data::{ConfigSetting, GitEnvPolicy, VcsError};
-use ccvcslib_run_api::{reply_bytes, reply_error, GitFiles, GitLimit, GitReply, GitRequest, GitRun};
+use ccvcslib_run_api::{
+    reply_bytes, reply_error, stderr_means_no_working_copy, GitFiles, GitLimit, GitReply, GitRequest, GitRun,
+};
 use ccvcslib_text::{is_config_key, parse_config_origin, top_level_line, GIT_ENV_STORED, GIT_READ_ENV};
 use std::path::{Path, PathBuf};
 
@@ -34,7 +36,7 @@ pub fn git_config_origin(
     ))? {
         GitReply::Exit { status: Some(128), stderr, .. }
             if stderr.contains("this operation must be run in a work tree")
-                || stderr.to_lowercase().contains("not a git repository") =>
+                || stderr_means_no_working_copy(&stderr) =>
         {
             files.absolute(dir).map_err(|err| VcsError::Failed(format!("{}: {err}", dir.display()).into()))?
         }
