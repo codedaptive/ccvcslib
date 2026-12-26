@@ -7,7 +7,7 @@ type Row<'a> = (&'a str, &'a [u8], &'a str, &'a [&'a str], &'a [&'a str]);
 #[test]
 fn push_tracking_refs_maps_through_the_fetch_refspecs() {
     let origin = b"remote.origin.url\n/srv/remote.git\0remote.origin.fetch\n+refs/heads/*:refs/remotes/origin/*\0";
-    let rows: [Row; 8] = [
+    let rows: [Row; 10] = [
         (
             "default refspec, by name",
             origin,
@@ -25,6 +25,22 @@ fn push_tracking_refs_maps_through_the_fetch_refspecs() {
             "origin",
             &["refs/heads/wip", "refs/heads/main"],
             &["refs/remotes/origin/wip", "refs/remotes/origin/main"],
+        ),
+        (
+            "negative refspec with a dst is skipped",
+            b"remote.origin.url\n/srv/remote.git\0remote.origin.fetch\n^refs/heads/wip:refs/remotes/origin/elsewhere\0\
+              remote.origin.fetch\n+refs/heads/*:refs/remotes/origin/*\0",
+            "origin",
+            &["refs/heads/wip"],
+            &["refs/remotes/origin/wip"],
+        ),
+        (
+            "refspec with no dst is skipped",
+            b"remote.origin.url\n/srv/remote.git\0remote.origin.fetch\nrefs/heads/main\0\
+              remote.origin.fetch\n+refs/heads/*:refs/remotes/origin/*\0",
+            "origin",
+            &["refs/heads/main"],
+            &["refs/remotes/origin/main"],
         ),
         (
             "non-glob refspec, first match wins",
