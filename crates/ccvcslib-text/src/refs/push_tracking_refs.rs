@@ -8,8 +8,7 @@
 /// else every remote whose url is `remote` exactly: some gits move those remotes' tracking refs on a push to their
 /// exact url and some do not, so they are named for their lock paths only; only a remote's name is promised to move
 /// them (spec 69). A pushed ref maps through a remote's first positive fetch refspec (`[+]src:dst`, exact or with one
-/// `*` on each side) that matches it, unless a negative refspec (`^src`) matches it; a refspec with no `:dst` is
-/// skipped. Runs no git.
+/// `*` on each side) that matches it; a refspec with no `:dst` is skipped. Runs no git.
 pub fn push_tracking_refs(config: &[u8], remote: &str, remote_refs: &[&str]) -> Vec<String> {
     let entries = config_entries(config);
     let named = entries.iter().any(|(name, _, _)| *name == remote);
@@ -44,15 +43,7 @@ fn config_entries(config: &[u8]) -> Vec<(&str, &str, &str)> {
         .collect()
 }
 
-/// The ref `pushed` maps to through `refspecs`: None when a negative refspec matches it or no positive one does.
-fn map_through<'a>(refspecs: impl Iterator<Item = &'a str> + Clone, pushed: &str) -> Option<String> {
-    let negated = refspecs
-        .clone()
-        .filter_map(|refspec| refspec.strip_prefix('^'))
-        .any(|src| match_side(src, pushed).is_some());
-    if negated {
-        return None;
-    }
+fn map_through<'a>(refspecs: impl Iterator<Item = &'a str>, pushed: &str) -> Option<String> {
     refspecs.filter(|refspec| !refspec.starts_with('^')).find_map(|refspec| {
         let (src, dst) = refspec.strip_prefix('+').unwrap_or(refspec).split_once(':')?;
         map_one(src, dst, pushed)
