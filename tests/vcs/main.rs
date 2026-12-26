@@ -1,4 +1,5 @@
 mod git_fixture;
+mod git_vcs_broken_gitfile;
 mod git_vcs_build_reads;
 mod git_vcs_capability_answers;
 mod git_vcs_changes;
