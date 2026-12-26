@@ -5,6 +5,7 @@ mod reply_error;
 mod reply_line;
 mod reply_text;
 mod reply_utf8_line;
+mod stderr_means_no_working_copy;
 #[cfg(test)]
 mod reply_error_tests;
 #[cfg(test)]
@@ -15,6 +16,8 @@ mod reply_text_tests;
 mod reply_utf8_line_tests;
 #[cfg(test)]
 mod reply_bytes_tests;
+#[cfg(test)]
+mod stderr_means_no_working_copy_tests;
 pub use git_limit::GitLimit;
 pub use git_reply::GitReply;
 pub use reply_bytes::reply_bytes;
@@ -22,6 +25,7 @@ pub use reply_error::reply_error;
 pub use reply_line::reply_line;
 pub use reply_text::reply_text;
 pub use reply_utf8_line::reply_utf8_line;
+pub use stderr_means_no_working_copy::stderr_means_no_working_copy;
 #[cfg(any(test, feature = "test-support"))]
 mod git_run_fixture;
 #[cfg(any(test, feature = "test-support"))]
