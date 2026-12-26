@@ -324,6 +324,7 @@
 - Whole-copy status: separates changed, untracked and conflicted records, accepts clean output and maps a repository error. `changes/git_working_copy_changes_tests.rs::working_copy_changes_requests_and_answers`
 - Class 3 (contract: GitVcs reaches q36): Lists changed and untracked files and leaves ignored ones out. `tests/vcs/git_vcs_working_copy_reads.rs::working_copy_changes_lists_changed_and_untracked_files_and_leaves_ignored_ones_out`
 - Class 1 (spec section 1, rule 6: reads touch nothing): Leaves the index unchanged. `tests/vcs/git_vcs_working_copy_reads.rs::working_copy_changes_index_unchanged`
+- On git, class 1 (spec 26): a folder whose .git file points at a missing gitdir answers NotAWorkingCopy for working_copy_changes, tree_with_paths, set_index and refs_under. `tests/vcs/git_vcs_broken_gitfile.rs::broken_gitfile_is_not_a_working_copy`
 
 ## git_working_tree_diff
 - Invalid base: refuses before git runs. `changes/git_working_tree_diff_tests.rs::working_tree_diff_requests_and_answers`
@@ -605,7 +606,7 @@
 - Reads all four file scopes. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
 - Joins relative origins to the top from a second bounded read under the same policy. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
 - Uses the absolute directory for exit 128 requiring a work tree. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
-- Uses the absolute directory for exit 128 outside a repository. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
+- Uses the absolute directory for exit 128 outside a repository, in either no-working-copy wording. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
 - Reports other top-level failures. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
 - Rejects an empty top level. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`
 - Returns None for silent exit 1. `git_config_origin_tests.rs::reads_setting_and_resolves_relative_origin`

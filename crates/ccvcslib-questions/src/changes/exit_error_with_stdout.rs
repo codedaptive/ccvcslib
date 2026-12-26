@@ -5,11 +5,6 @@ use ccvcslib_run_api::GitReply;
 use ccvcslib_run_api::reply_error;
 use ccvcslib_data::{VcsError, VcsFailure};
 
-/// `reply_error` of the exit with `stderr`; when that is Failed, its message becomes `stdout` trimmed and that message
-/// joined by a line feed, an empty part left out, made through `VcsFailure::new` so stdout is masked too, its exit
-/// status unchanged. It names no args and no signal: the caller, which holds the run, adds them (`run_failure`). Any
-/// other answer (NotAWorkingCopy for exit 128 saying "not a git repository") is returned as is: `git commit` exits 1
-/// when a hook refuses, never 128, so a hook's words cannot be read as that.
 pub(crate) fn exit_error_with_stdout(status: Option<i32>, stdout: &[u8], stderr: &[u8]) -> VcsError {
     let stderr = String::from_utf8_lossy(stderr).into_owned();
     match reply_error(GitReply::Exit { status, stderr, args: Vec::new(), signal: None }) {
