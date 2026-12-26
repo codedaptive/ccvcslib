@@ -150,6 +150,7 @@
 - Requests destination and shallow locks and monitors them around the fetch. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
 - Forces only the requested ref without a time limit and answers Fetched. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
 - The missing remote ref answers MissingSource without another write. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
+- Exit 128 whose stderr has a warning line before the exact `fatal: couldn't find remote ref <remote_ref>` line still answers MissingSource. `remotes/classify_fetch_ref_tests.rs::classify_fetch_ref_reads_missing_source_from_git_refusal_line`
 - Other exit 128 failures keep git's error. `remotes/git_fetch_ref_tests.rs::git_fetch_ref_contract`
 - class 3 (contract: GitVcs reaches q68): forces one ref with no other write; MissingSource and git's 128 refusals. `tests/vcs/git_vcs_remote_writes.rs::fetch_ref_forces_one_ref_without_other_writes_and_reports_failures`
 

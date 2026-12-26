@@ -704,7 +704,7 @@
 ## push_tracking_refs
 - Maps fetch patterns for a remote name or exact URL. `push_tracking_refs_tests.rs::push_tracking_refs_maps_through_the_fetch_refspecs`
 - Preserves dotted remote names. `push_tracking_refs_tests.rs::push_tracking_refs_maps_through_the_fetch_refspecs`
-- Applies negative refspec exclusions. `push_tracking_refs_tests.rs::push_tracking_refs_maps_through_the_fetch_refspecs`
+- Ignores negative refspecs: a pushed ref maps through the first matching positive refspec even when a negative one matches it. `push_tracking_refs_tests.rs::push_tracking_refs_maps_through_the_fetch_refspecs`
 - Uses the first matching explicit mapping. `push_tracking_refs_tests.rs::push_tracking_refs_maps_through_the_fetch_refspecs`
 - Returns no tracking refs without matching config. `push_tracking_refs_tests.rs::push_tracking_refs_maps_through_the_fetch_refspecs`
 
