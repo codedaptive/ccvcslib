@@ -4,7 +4,7 @@ use ccvcslib_run_api::GitReply;
 use ccvcslib_data::{FetchOutcome, VcsError, VcsFailure};
 
 #[test]
-fn classify_fetch_ref_reads_missing_source_only_from_git_exact_refusal() {
+fn classify_fetch_ref_reads_missing_source_from_git_refusal_line() {
     let exit = |status: i32, stderr: &str| GitReply::Exit {
         status: Some(status),
         stderr: stderr.into(),
@@ -18,6 +18,26 @@ fn classify_fetch_ref_reads_missing_source_only_from_git_exact_refusal() {
     let rows = [
         ("ok", GitReply::Ok(Vec::new()), Ok(FetchOutcome::Fetched)),
         ("missing", exit(128, missing), Ok(FetchOutcome::MissingSource)),
+        (
+            "warning then missing",
+            exit(128, "warning: unable to access '/x/.config/git/attributes': Permission denied\nfatal: couldn't find remote ref refs/heads/a\n"),
+            Ok(FetchOutcome::MissingSource),
+        ),
+        (
+            "warning then another ref",
+            exit(128, "warning: unable to access '/x/.config/git/attributes': Permission denied\nfatal: couldn't find remote ref refs/heads/b\n"),
+            failed("warning: unable to access '/x/.config/git/attributes': Permission denied\nfatal: couldn't find remote ref refs/heads/b", 128),
+        ),
+        (
+            "missing, no newline",
+            exit(128, "fatal: couldn't find remote ref refs/heads/a"),
+            Ok(FetchOutcome::MissingSource),
+        ),
+        (
+            "fatal text inside a warning",
+            exit(128, "warning: fatal: couldn't find remote ref refs/heads/a\n"),
+            failed("warning: fatal: couldn't find remote ref refs/heads/a", 128),
+        ),
         ("missing text, exit 1", exit(1, missing), failed("fatal: couldn't find remote ref refs/heads/a", 1)),
         ("other 128", exit(128, "fatal: refusing to fetch into branch\n"), failed("fatal: refusing to fetch into branch", 128)),
         (
