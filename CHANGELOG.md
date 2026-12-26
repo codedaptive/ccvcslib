@@ -4,6 +4,18 @@ Versions are `major.minor.patch`, and each release is a tag `v<version>`. A tagg
 1.0.0 on, a release with a new feature moves the second number (1.1.0) and a release with only bug fixes moves the
 third (1.1.1); the first number stays 1.
 
+## 1.0.8 — 2026-12-26
+
+**`fetch_ref` answers `MissingSource` when a warning line comes before git's missing-ref refusal.**
+
+What changes:
+
+- Question 68 answers `MissingSource` on exit 128 when any line of git's stderr is exactly `fatal: couldn't find
+  remote ref <remote_ref>`. Before, only a stderr holding that one line did, so a warning git printed first (as Git
+  for Windows can) turned a missing source into an error.
+- Every other reply is an error as before, including a line naming a longer or shorter ref, or one ending in a
+  carriage return. No signature changes.
+
 ## 1.0.7 — 2026-12-21
 
 **`files_as_tree` keeps `base`'s value for every entry outside a partial copy's cone, on disk or not.**
