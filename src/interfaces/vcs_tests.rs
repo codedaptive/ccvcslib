@@ -68,6 +68,7 @@ mod capability_union {
             ("files_at_revision", u.files_at_revision(dir, &id).err()),
             ("stored_contents", u.stored_contents(dir, &[]).err()),
             ("stored_contents_up_to", u.stored_contents_up_to(dir, &[], 10).err()),
+            ("stored_file_size", u.stored_file_size(dir, &id, Path::new("f")).err()),
             ("tracked_entries", u.tracked_entries(dir).err()),
             ("file_bytes_at_revision", u.file_bytes_at_revision(dir, &id, "f").err()),
             ("added_lines", u.added_lines(dir, &id, &[]).err()),

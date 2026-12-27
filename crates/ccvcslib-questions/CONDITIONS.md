@@ -454,7 +454,7 @@
 - Probe request: Uses bounded replay help with stored-object environment and no stdin. `replay/git_replay_usage_tests.rs::git_replay_usage_caches_only_successful_probes`
 
 ## git_tree_entry
-- Invalid input: Refuses an abbreviated tree, empty path, trailing slash or NUL before any run, and non-Unicode paths on Windows. `trees/git_tree_entry_tests.rs::git_tree_entry_requests_and_answers`
+- Invalid input: Refuses an abbreviated tree, empty path, trailing slash, NUL, or a `.` or `..` part before any run, and non-Unicode paths on Windows. `trees/git_tree_entry_tests.rs::git_tree_entry_requests_and_answers`
 - Literal path: Requests a leading-dash wildcard literally and preserves non-UTF-8 path bytes on Unix. `trees/git_tree_entry_tests.rs::git_tree_entry_requests_and_answers`
 - Entry: Returns the link itself, None for absent output and Failed for the git exit failure. `trees/git_tree_entry_tests.rs::git_tree_entry_requests_and_answers`
 - On git, class 3 (contract: GitVcs reaches q46): returns matching entry ids and kinds from commit and tree roots and None for absent paths. `tests/vcs/git_vcs_tree_and_misc_reads.rs::tree_entry`
@@ -513,6 +513,16 @@
 
 ## object_batch_request
 - validation: No ids builds no request, a bad id refuses the batch, and valid ids keep order and repeats on stdin. `reads/object_batch_request_tests.rs::batch_request_validates_and_orders_ids`
+
+## git_stored_file_size
+- refusals: Checks the revision (`not a revision id`) and the path (q46's rules: empty, trailing `/`, NUL, or a `.` or `..` part answer `not a usable tree path`) before git runs. `reads/git_stored_file_size_tests.rs::stored_file_size_requests_and_answers`
+- request: Runs one bounded `git cat-file --batch-check -Z` in q14's environment with `<revision>:<path>\0` on stdin, never in an argument. `reads/git_stored_file_size_tests.rs::stored_file_size_requests_and_answers`
+- answers: A blob (file or link) answers its size with no byte read; a folder or submodule answers `Failed("not a file")`. `reads/git_stored_file_size_tests.rs::stored_file_size_requests_and_answers`
+- missing: Only on a `missing` record, runs q46's bounded `ls-tree` (no blob read): no entry answers None; a file, executable file or link answers `Failed("blob not in store")`; a folder or submodule answers `Failed("not a file")`. A found file costs one git run, a missing one two. `reads/git_stored_file_size_tests.rs::stored_file_size_requests_and_answers`
+- On git, class 1 (spec 47): answers sizes for a file, an empty file, a link, non-UTF-8 and newline names, None for an absent path, and `not a file` for a folder and an absent submodule. `tests/vcs/git_vcs_stored_file.rs::stored_file_size`
+- On git, class 1 (spec 47): refuses `./` and `../` paths before git runs, from the root and from a subfolder. `tests/vcs/git_vcs_stored_file.rs::stored_file_dot_segments`
+- On git, class 1 (spec 47, checked in a blob:none clone): an absent blob answers `blob not in store` without fetching it; an absent path answers None. `tests/vcs/git_vcs_stored_file.rs::stored_file_partial_clone`
+- On git, class 1 (spec 47): a missing path longer than 1024 bytes answers None. `tests/vcs/git_vcs_stored_file.rs::stored_file_long_missing_path`
 
 ## git_stored_contents_up_to
 - refusals: No ids and invalid ids run nothing; a missing object or wrong object count is Failed. `reads/git_stored_contents_up_to_tests.rs::stored_contents_up_to_requests_and_answers`

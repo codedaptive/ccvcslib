@@ -88,6 +88,7 @@ use ccvcslib_questions::git_shared_store;
 use ccvcslib_questions::git_sibling_working_copies;
 use ccvcslib_questions::git_stage_all;
 use ccvcslib_questions::{git_stored_contents, git_stored_contents_up_to};
+use ccvcslib_questions::git_stored_file_size;
 use ccvcslib_questions::git_track_paths_with_kinds;
 use ccvcslib_questions::git_tracked_changes;
 use ccvcslib_questions::git_tracked_entries;
@@ -245,6 +246,10 @@ impl Vcs for GitVcs {
 
     fn stored_contents_up_to(&self, dir: &Path, ids: &[String], max_bytes: u64) -> Result<Vec<Vec<u8>>, VcsError> {
         git_stored_contents_up_to(&RealGitRun, self.policy, dir, ids, max_bytes)
+    }
+
+    fn stored_file_size(&self, dir: &Path, revision: &Revision, path: &Path) -> Result<Option<u64>, VcsError> {
+        git_stored_file_size(&RealGitRun, self.policy, dir, revision, path)
     }
 
     /// `git_file_at_revision`; tools' orphans reads pre-images through it (S-121).

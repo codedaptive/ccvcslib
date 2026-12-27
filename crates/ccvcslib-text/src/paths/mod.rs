@@ -10,6 +10,9 @@ mod sparse_query_path;
 mod check_usable_path;
 mod paths_in_the_way;
 mod check_cone_paths;
+mod tree_path_bytes;
+#[cfg(test)]
+mod tree_path_bytes_tests;
 #[cfg(test)]
 mod parse_partial_paths_tests;
 #[cfg(test)]
@@ -47,4 +50,5 @@ pub use path_from_bytes::path_from_bytes;
 pub use paths_in_the_way::paths_in_the_way;
 pub use sparse_query_path::sparse_query_path;
 pub use stdin_path_line::stdin_path_line;
+pub use tree_path_bytes::tree_path_bytes;
 pub use utf8_character_count::utf8_character_count;

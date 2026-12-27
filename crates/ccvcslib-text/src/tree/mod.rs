@@ -13,6 +13,7 @@ mod refuse_tree_entries;
 mod refuse_tree_paths;
 mod listed_blob_ids;
 mod batch_check_missing;
+mod batch_check_record;
 #[cfg(test)]
 mod parse_tree_entry_tests;
 #[cfg(test)]
@@ -43,12 +44,15 @@ mod parse_object_batch_tests;
 mod listed_blob_ids_tests;
 #[cfg(test)]
 mod batch_check_missing_tests;
+#[cfg(test)]
+mod batch_check_record_tests;
 
 pub(crate) use kind_of_mode::kind_of_mode;
 pub(crate) use ls_tree_record::ls_tree_record;
 pub(crate) use ls_tree_record_bytes::ls_tree_record_bytes;
 
 pub use batch_check_missing::batch_check_missing;
+pub use batch_check_record::batch_check_record;
 pub use file_at_revision_reply::file_at_revision_reply;
 pub use hash_ids_reply::hash_ids_reply;
 pub use listed_blob_ids::listed_blob_ids;

@@ -5,6 +5,11 @@
 - Skips malformed task readings. `activity_from_proc_stats_tests.rs::activity_from_proc_stats_reads_cpu_from_the_leader_and_runnable_from_any_task`
 - Returns no reading for malformed leader statistics. `activity_from_proc_stats_tests.rs::activity_from_proc_stats_reads_cpu_from_the_leader_and_runnable_from_any_task`
 
+## batch_check_record
+- Reads one `--batch-check -Z` record: `<id> <type> <size>` as the type and size, and `<name> missing` as None. `batch_check_record_tests.rs::batch_check_record_reads_exactly_one_nul_terminated_answer`
+- Reads `<id> submodule` (a gitlink whose commit is absent) as type `submodule` with size 0. `batch_check_record_tests.rs::batch_check_record_reads_exactly_one_nul_terminated_answer`
+- Answers anything else `Failed("cat-file: unreadable record")`. `batch_check_record_tests.rs::batch_check_record_reads_exactly_one_nul_terminated_answer`
+
 ## batch_check_missing
 - Lists missing IDs in reply order. `batch_check_missing_tests.rs::batch_check_missing_names_the_missing_ids`
 - Omits present objects. `batch_check_missing_tests.rs::batch_check_missing_names_the_missing_ids`
@@ -655,6 +660,10 @@
 - Leaves missing or empty HEAD without a revision. `parse_worktree_list_tests.rs::unit_a_bare_and_missing_or_empty_heads_have_no_revision`
 - Accepts CRLF. `parse_worktree_list_tests.rs::unit_a_accepts_crlf_and_ignores_lines_outside_a_block`
 - Ignores lines outside worktree blocks. `parse_worktree_list_tests.rs::unit_a_accepts_crlf_and_ignores_lines_outside_a_block`
+
+## tree_path_bytes
+- q46's path check, shared by q46 and q99: refuses an empty path, a trailing `/`, a NUL, or any `.` or `..` segment with `Failed("not a usable tree path: ...")` before git runs. `tree_path_bytes_tests.rs::tree_path_bytes_keeps_literal_names_and_reports_unusable_paths`
+- Accepts names that only contain dots (`..x`, `.hidden`, `a..b`) and keeps non-UTF-8 bytes on Unix. `tree_path_bytes_tests.rs::tree_path_bytes_keeps_literal_names_and_reports_unusable_paths`
 
 ## path_from_bytes
 - Keeps non-UTF-8 bytes on Unix. `path_from_bytes_tests.rs::a_non_utf8_name_keeps_its_bytes_on_unix`

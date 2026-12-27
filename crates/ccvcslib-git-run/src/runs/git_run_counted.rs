@@ -20,7 +20,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-const CHUNK: usize = 64 * 1024;
+use crate::CHUNK;
 
 pub fn git_run_counted(
     cwd: &Path,

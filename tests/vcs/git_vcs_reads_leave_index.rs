@@ -13,7 +13,8 @@ fn reads_leave_index_untouched() {
         "dirty_paths", "tracked_changes", "files", "is_ignored", "ignored_folders", "ignore_rule_files",
         "nested_repositories", "untracked_folders", "shared_store", "sibling_working_copies", "working_copy_root",
         "revision_distance", "common_ancestor", "uncommitted_paths", "file_at_revision", "files_at_revision",
-        "stored_contents", "stored_contents_up_to", "tracked_entries", "file_bytes_at_revision", "added_lines", "nested_repository_pins",
+        "stored_contents", "stored_contents_up_to", "stored_file_size",
+        "tracked_entries", "file_bytes_at_revision", "added_lines", "nested_repository_pins",
         "uncommitted_diff", "untracked_entries", "working_tree_diff",
     ];
     let mut failures = Vec::new();
@@ -50,6 +51,7 @@ fn reads_leave_index_untouched() {
                 "files_at_revision" => { vcs.files_at_revision(&repo, &revision).unwrap(); }
                 "stored_contents" => { vcs.stored_contents(&repo, &[blob]).unwrap(); }
                 "stored_contents_up_to" => { vcs.stored_contents_up_to(&repo, &[blob], 4).unwrap(); }
+                "stored_file_size" => { vcs.stored_file_size(&repo, &revision, Path::new("README.md")).unwrap(); }
                 "tracked_entries" => { vcs.tracked_entries(&repo).unwrap(); }
                 "file_bytes_at_revision" => { vcs.file_bytes_at_revision(&repo, &revision, "README.md").unwrap(); }
                 "added_lines" => { vcs.added_lines(&repo, &revision, &["README.md".into()]).unwrap(); }

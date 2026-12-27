@@ -5,7 +5,7 @@ use std::io::{self, ErrorKind, Read};
 use std::path::Path;
 use std::process::{Output, Stdio};
 
-const CHUNK: usize = 64 * 1024;
+use crate::CHUNK;
 
 pub(crate) fn git_run_object_heads(
     cwd: &Path,

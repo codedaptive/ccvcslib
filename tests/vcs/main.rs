@@ -43,6 +43,7 @@ mod git_vcs_sparse_patterns;
 mod git_vcs_sparse_watch_paths;
 #[cfg(unix)]
 mod git_vcs_start_failure;
+mod git_vcs_stored_file;
 mod git_vcs_stored_history;
 mod git_vcs_stored_objects;
 mod git_vcs_reads_leave_index;

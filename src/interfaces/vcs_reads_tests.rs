@@ -68,6 +68,7 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         files_at_revision(dir, &id),
         stored_contents(dir, &[]),
         stored_contents_up_to(dir, &[], 10),
+        stored_file_size(dir, &id, Path::new("f")),
         tracked_entries(dir),
         file_bytes_at_revision(dir, &id, "f"),
         added_lines(dir, &id, &[]),
@@ -128,4 +129,11 @@ fn git_vcs_answers_stored_contents_up_to_through_vcs_reads() {
         vcs.stored_contents_up_to(Path::new(DIR), &["HEAD".into()], 10)
     }
     assert_eq!(read(&GitVcs::default()), Err(VcsError::Failed("not a revision id".into())));
+    fn read_file(vcs: &impl VcsReads) -> Result<Option<u64>, VcsError> {
+        let dir = Path::new(DIR);
+        let revision = Revision("HEAD".into());
+        let path = Path::new("file");
+        vcs.stored_file_size(dir, &revision, path)
+    }
+    assert_eq!(read_file(&GitVcs::default()), Err(VcsError::Failed("not a revision id".into())));
 }

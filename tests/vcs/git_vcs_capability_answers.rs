@@ -141,6 +141,7 @@ fn reads_answers() {
         files_at_revision(&id),
         stored_contents(&[]),
         stored_contents_up_to(&[], 10),
+        stored_file_size(&id, Path::new("README.md")),
         tracked_entries(),
         file_bytes_at_revision(&id, "f"),
         added_lines(&id, &[]),

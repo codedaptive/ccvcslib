@@ -16,6 +16,7 @@ fn git_tree_entry_requests_and_answers() {
         ("--all", "file", "not a revision id"),
         (tree, "", "not a usable tree path: \"\""),
         (tree, "a/", "not a usable tree path: \"a/\""),
+        (tree, "../x", "not a usable tree path: \"../x\""),
         (tree, "a\0b", "not a usable tree path: \"a\\0b\""),
     ] {
         let run = ScriptedGitRun::new(vec![]);

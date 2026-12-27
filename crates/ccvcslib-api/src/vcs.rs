@@ -204,6 +204,10 @@ pub trait Vcs {
         Err(VcsError::Unavailable)
     }
 
+    fn stored_file_size(&self, _dir: &Path, _revision: &Revision, _path: &Path) -> Result<Option<u64>, VcsError> {
+        Err(VcsError::Unavailable)
+    }
+
     /// 15. Every path the working copy tracks, whatever folder of it `dir` is, each once, relative to the top of the
     /// working copy, in the system's order, with where its file stands and its kind, from the mode the system records
     /// for the path (so an exec bit or a link holds where the working tree cannot show one). A system that cannot
