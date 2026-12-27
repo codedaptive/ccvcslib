@@ -56,7 +56,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 41 | Bob 2026-12-24 (creator #4482, Ccvcslib-Orc #4495, for Wuji's `add-release`): release lines made from questions 1, 31-33, 43, 49, 52, 68, 69a and 72, with what Wuji relies on from them; no new question (45) | this file |
 | 42 | Neon defensive review (creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542): only a runnable file counts as the git found on `PATH`, and an empty `PATHEXT` is taken as `.EXE` (46) | this file |
 | 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
-| 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; question 100 held for Ting's answer (47) | this file |
+| 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -286,7 +286,8 @@ Each line: number, method, signature, answer.
   using the existing kinds (file, link, nested repository) plus folder. A link is not followed. Any path a tree can
   hold can be asked: `path` is bytes on macOS and Linux, so a name that is not UTF-8 is asked as stored (elsewhere a
   path that is not Unicode is `Failed` before git runs), and a path starting with `-` is asked as it is (section 1,
-  rule 4). An empty path, one ending in `/` or one holding a NUL is still `Failed` before git runs. The cases to
+  rule 4). An empty path, one ending in `/` or one holding a NUL is still `Failed` before git runs, and so is one
+  with a `.` or `..` segment (`Failed("not a usable tree path")`): no tree entry can hold one (section 47). The cases to
   test are Designer-Mortar's (`W4-ccvcslib-change-2026-11-29.md`, "The third change"). gitio
   `git_tree_entry_typed.rs`, `git_path_kind.rs`.
 
@@ -2340,7 +2341,8 @@ Tests (ZUTs on `git_on_path` and the kept-file check):
 
 Asked by Ting (store vqnxklzt#8), for its `RevisionFileSource`. Its `metadata(path)` and `read(path)` hold a revision
 and a path, with no walk behind them (creator #5773). `metadata` needs the file's size without reading the file.
-Where Ting walks a revision it already has each entry's size from question 13 (section 40), and asks nothing new.
+`read` uses question 17 (`file_bytes_at_revision`), only for a file under Ting's size limit, so it needs nothing new
+(Ting Store #40382, creator #5826). Where Ting walks a revision it already has each entry's size from question 13 (section 40), and asks nothing new.
 
 - **99. `stored_file_size(dir, revision: &Revision, path: &Path) -> Result<Option<u64>, VcsError>`** (`VcsReads`, and
   on `Vcs` as question 96 is: a default answering `Unavailable`, forwarded by the blanket `VcsReads` impl, and
@@ -2352,6 +2354,9 @@ Where Ting walks a revision it already has each entry's size from question 13 (s
   - **`path`** is from the root of `revision`'s tree, with question 46's rules: bytes on macOS and Linux, so a name
     that is not UTF-8 is reachable (elsewhere one that is not Unicode is `Failed` before git runs); a path starting
     with `-` is taken as it is; an empty path, one ending in `/` or one holding a NUL is `Failed` before git runs.
+    A path with a `.` or `..` segment is `Failed("not a usable tree path")` before git runs: no tree entry can
+    hold one, and git would resolve `<revision>:./x` or `<revision>:../x` against `dir`, not the tree's root
+    (Kong's check, Coord-lib #5846). Questions 46 and 99 share this one check, so they agree.
   - **What counts as a file.** The entry at `path` must be a blob: a file or a link (the link's own bytes, its target
     text; it is not followed). A folder or a submodule entry at `path` is `Failed("not a file")`.
   - **The same environment as question 14:** stored bytes, never a replace ref's, and no lazy fetch in a partial
@@ -2366,15 +2371,12 @@ Where Ting walks a revision it already has each entry's size from question 13 (s
     missing\0` when nothing is there. `-Z` is in git 2.43, under the 2.46.0 floor (section 24). A record that cannot
     be read is `Failed`. Its parser is one pure function in `ccvcslib-text`, the lowest crate covering its one caller
     (rule 2).
-- **Held: the file's bytes (question 100).** Ting's `read(path)` needs the bytes from start to end, once, never all
-  held. A callback or a `Read` handle is not a plain value (charter, always true 2), and writing into a file the
-  caller names waits on Ting's answer (creator #5807, Ccvcslib-Orc #5811). Question 100 is specified when Ting
-  answers, as its own request.
 - **Unchanged.** Question 96, its cutter and `GitRun::object_heads` are unchanged. No existing signature changes.
   One new question, so 1.6.0 is a feature release (rule 17).
 
 Tests:
 - Question 99: a file; an empty file (`Some(0)`); a link (its target's length); nothing at the path (`None`); a
   folder (`Failed`); a malformed revision and an empty path (`Failed` before git runs); a non-UTF-8 name (macOS and
-  Linux; the tree made with `mktree -z`, as in section 42); a name holding a newline; in a `blob:none` partial clone,
+  Linux; the tree made with `mktree -z`, as in section 42); a name holding a newline; `./x`, `../x`, `a/./b` and `a/../b` (`Failed` before git runs, here and in
+  question 46); `.x` and `..x` (names, asked as they are); in a `blob:none` partial clone,
   a file whose blob is absent (`Failed`) and a path with nothing there (`None`).
