@@ -58,7 +58,6 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
 | 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4, 5 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
-| 46 | Ting Extract (creator #5944, Designer-Ting #42765; 1.7.0, internal): question 101, the tracked entries with each active submodule's own, paths as stored (49) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2420,8 +2419,8 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
   gitlink failing at any level is `Failed` naming its whole path from `dir` (checked on git 2.54, Kong #5992: inside
   recursed submodule `a`, a nested submodule `b` whose git folder is gone was dropped, `a/af.txt` still listed, exit
   0). The cost is one plain listing for `dir` and one per recursed submodule, plus the empty-index check only for a
-  gitlink that does not appear. Questions 4, 6's `nested_repositories` and 101
-  (section 49) share this rule, so they recurse into the same gitlinks and fail on the same ones.
+  gitlink that does not appear. Questions 4 and 6's `nested_repositories` share
+  this rule, so they recurse into the same gitlinks and fail on the same ones.
 - **No decode anywhere.** Each listing is split on NUL as bytes and never passes through text. Question 4's
   skip-worktree check asks for the file at `dir` joined with the path's own bytes, so it looks for the file git named.
 - **Unchanged.** What each question lists, its git runs and its limits. A repository whose names are all UTF-8 lists
@@ -2443,55 +2442,12 @@ Tests:
   submodule is in neither `tracked` nor `untracked`; a tracked file deleted from disk stays in `tracked`; a
   skip-worktree file missing from disk is left out; the four non-UTF-8 names come back distinct, with their bytes
   (the on-disk rows on Linux, rule 18).
-- Real git, Kong's two cases (#5981), for question 4, `nested_repositories` and question 101: an active submodule
+- Real git, Kong's two cases (#5981), for question 4 and `nested_repositories`: an active submodule
   whose `.git` file names a missing folder (git 2.54 still lists its files, exit 0): its files are answered, as git
   lists them; an active submodule whose git folder is moved away (git drops it from the recursive listing, exit 0):
   `Failed("submodule not listed: <gitlink>")`.
-- Real git, Kong's nested case (#5992), for question 4, `nested_repositories` and question 101: active submodule `a`
+- Real git, Kong's nested case (#5992), for question 4 and `nested_repositories`: active submodule `a`
   holding active submodule `b` whose git folder is moved away: `Failed("submodule not listed: a/b")`.
 - Real git: an active submodule whose index is empty answers no entries for it and no `nested` entry, not `Failed`.
 - A repository of UTF-8 names, one not ASCII, answers the same names as before.
 - The NUL split as bytes: pure rows for empty entries, `.` and `./`, a trailing `/`, and non-UTF-8 bytes kept.
-
-## 49. Tracked entries through active submodules (1.7.0, internal; creator #5944, Designer-Ting #42765, for Ting Extract)
-
-Ting Extract reads a working copy's files through question 4, which recurses into active submodules
-(`ls-files --recurse-submodules`, section 48). Question 15 alone answers each active submodule as one bare gitlink,
-so Extract would then walk the submodule's folder and take its untracked files in (creator #5944). Extract needs
-question 15's entries (paths as stored, kind, state) with question 4's recursion.
-
-- **101. `tracked_entries_recursive(dir) -> Result<Vec<TrackedEntry>, VcsError>`** (`VcsReads`, and on `Vcs` as
-  question 99 is: a default answering `Unavailable`, forwarded by the blanket `VcsReads` impl, answered by `GitVcs`
-  and `GitVcsUnder`).
-  - **The answer.** Question 15's entries for `dir`'s working copy, in its order, except that each active submodule's
-    gitlink entry is replaced, at its place, by that submodule's own answer to this question, each path prefixed with
-    the gitlink's path and `/`. Paths are from the top of `dir`'s working copy, as question 15's.
-  - **Which submodules recurse.** Exactly those question 4's listing recurses into, by section 48's rule (every
-    gitlink accounted for, at every recursed level): a gitlink that appears as the prefix of recursed entries, or passes section 48's
-    empty-index check, is recursed into, its entries (none, for an empty one) taken from its own working copy at
-    `dir/<gitlink path>`; one listed as its own `160000` entry stays one entry, kind `NestedRepository`, with question
-    15's state; one that does neither is `Failed("submodule not listed: <gitlink>")`. So the set never differs from
-    question 4's.
-  - **States.** Each entry keeps question 15's state from its own repository's run: `CheckedOut`, `LeftOut` for
-    skip-worktree, `Missing` for a deleted file. git 2.56 refuses `--recurse-submodules` with `--deleted`, so states
-    never come from the recursive run: that run only decides which gitlinks recurse.
-  - **Bytes.** On macOS and Linux every path, submodule paths and prefixes included, holds the bytes git printed;
-    elsewhere one name that is not UTF-8 is `Failed`, as question 15's. No listing is decoded as text.
-  - **Untracked files.** None: every entry is an index entry of some repository. An untracked file inside a submodule
-    is never listed.
-  - **The runs.** Per repository level: question 15's run, and the one recursive `ls-files` above; then the same in
-    each active submodule, nested submodules included. Each bounded, with section 1's read environment
-    (`GIT_OPTIONAL_LOCKS=0`, no lazy fetch, stored objects). A failure in any run is the answer's `Failed`, never a
-    partial answer.
-- **Unchanged.** Question 15 and question 4 (section 48) are unchanged; question 4's text-listing fix goes on as
-  written. One new question, internal, no release.
-
-Tests (real git):
-- A top repository with an active submodule holding files, a nested active submodule inside it, and an uninitialised
-  gitlink: the submodule files come back prefixed in place of their gitlinks, the uninitialised gitlink stays one
-  `NestedRepository` entry; the set of recursed gitlinks equals question 4's.
-- An untracked file inside the active submodule: not listed.
-- In the submodule, a skip-worktree file (`LeftOut`) and a deleted file (`Missing`).
-- Two distinct non-UTF-8 names, `caf\xe9` and `caf\xff`, in the top index and in the submodule's index (each index
-  written with `git update-index -z --index-info`): four distinct paths with those bytes (macOS and Linux; the on-disk rows on Linux, rule 18).
-- A repository with no submodules answers question 15's entries exactly.
