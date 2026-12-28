@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use ccvcslib::{GitVcs, Vcs};
 #[cfg(unix)]
 use ccvcslib::VcsError;
-use crate::git_fixture::{commit_all, git_out};
+use crate::git_fixture::commit_all;
+#[cfg(unix)]
+use crate::git_fixture::git_out;
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[cfg(unix)]
@@ -130,16 +132,16 @@ fn repo_with_submodule(tmp: &TempDir) -> PathBuf {
 
 #[cfg(unix)]
 #[test]
-fn submodule_whose_gitfile_names_a_missing_folder_lists_its_files() {
+fn submodule_whose_gitfile_names_a_missing_folder_fails() {
     let tmp = TempDir::new("listing-submodule-missing-gitfile-target");
     let repo = repo_with_submodule(&tmp);
     std::fs::write(repo.join("sub/.git"), format!("gitdir: {}\n", tmp.join("missing").display())).unwrap();
     let vcs = GitVcs::default();
-    let files = vcs.files(&repo).unwrap();
-    let sub_files: Vec<_> = files.tracked.iter().filter(|path| path.starts_with("sub")).cloned().collect();
-    assert_eq!(sub_files, vec![PathBuf::from("sub/README.md"), PathBuf::from("sub/src/deep/sub/leaf.ts")]);
-    assert!(!files.nested.contains(&PathBuf::from("sub")));
-    assert!(vcs.nested_repositories(&repo).unwrap().is_empty());
+    let results = [vcs.files(&repo).map(|_| ()), vcs.nested_repositories(&repo).map(|_| ())];
+    for result in results {
+        assert!(matches!(&result, Err(VcsError::Failed(failure)) if failure.message == "submodule not listed: sub"),
+            "expected submodule failure, got {result:?}");
+    }
 }
 
 #[cfg(unix)]
@@ -191,6 +193,23 @@ fn submodule_with_an_empty_index_has_no_entries() {
     assert!(!files.tracked.iter().any(|path| path.starts_with("sub")));
     assert!(!files.nested.contains(&PathBuf::from("sub")));
     assert!(!vcs.nested_repositories(&repo).unwrap().contains(&PathBuf::from("sub")));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn empty_index_submodule_through_a_linked_dir_has_no_entries() {
+    let tmp = TempDir::new("listing-submodule-empty-index-linked");
+    let repo = repo_with_submodule(&tmp);
+    git(&repo.join("sub"), &["rm", "-r", "-q", "--cached", "."]);
+    assert!(repo.starts_with("/private/var"), "unexpected canonical repository path: {repo:?}");
+    let linked_repo = Path::new("/").join(repo.strip_prefix("/private").unwrap());
+    assert!(linked_repo.exists());
+    assert_ne!(linked_repo, linked_repo.canonicalize().unwrap());
+    let vcs = GitVcs::default();
+    let files = vcs.files(&linked_repo).unwrap();
+    assert!(!files.tracked.iter().any(|path| path.starts_with("sub")));
+    assert!(!files.nested.contains(&PathBuf::from("sub")));
+    assert!(!vcs.nested_repositories(&linked_repo).unwrap().contains(&PathBuf::from("sub")));
 }
 
 #[test]
