@@ -352,7 +352,21 @@
 
 ## staged_listing
 - One bounded recursive listing; a failure is reply_error's answer (NotAWorkingCopy, Failed or Unavailable) with no non-recursive run. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
-- Returns raw stdout, including NUL and non-UTF-8 bytes. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
+- Returns the parsed recursive entries with their flags and native path bytes only after a successful plain listing and gitlink check. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
+- On git, class 1 (spec 48): tracked files of active submodules keep their prefixes and distinct non-UTF-8 names on Unix; inactive gitlinks stay nested and untracked submodule files are excluded. `tests/vcs/git_vcs_listing_bytes.rs::files_lists_submodules_with_non_utf8_index_names`
+- On git, class 1 (spec 48): on Linux the same names on disk remain distinct at both levels. `tests/vcs/git_vcs_listing_bytes.rs::files_lists_submodules_with_non_utf8_on_disk_names`
+
+## account_gitlinks
+- An exact 160000 match needs no further request; a slash prefix requires a bounded plain listing in the submodule, with deeper gitlinks checked against the same recursive entries. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- A missing nested gitlink names its whole path from the root; plain listing errors propagate unchanged. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- On git, class 1 (spec 48): both questions list the recursed files when the gitfile names a missing folder. `tests/vcs/git_vcs_listing_bytes.rs::submodule_whose_gitfile_names_a_missing_folder_lists_its_files`
+- On git, class 1 (spec 48): moving the git folder away fails both questions with `submodule not listed: sub`. `tests/vcs/git_vcs_listing_bytes.rs::submodule_whose_git_folder_moved_away_fails`
+- On git, class 1 (spec 48): moving a nested git folder away fails both questions with `submodule not listed: a/b`. `tests/vcs/git_vcs_listing_bytes.rs::nested_submodule_whose_git_folder_moved_away_fails`
+
+## require_empty_index
+- An absent gitlink must have its own absolute top level by bytes and an empty index before the plain listing runs there. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- A different top, a nonempty index or a refused check gives `submodule not listed` with the gitlink path; Unavailable and Stopped propagate. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- On git, class 1 (spec 48): an empty active submodule contributes neither tracked files nor a nested entry to either question. `tests/vcs/git_vcs_listing_bytes.rs::submodule_with_an_empty_index_has_no_entries`
 
 ## git_resolve_revision
 - Option-like name: returns None without a request. `reads/git_resolve_revision_tests.rs::resolve_revision_peels_only_non_options`

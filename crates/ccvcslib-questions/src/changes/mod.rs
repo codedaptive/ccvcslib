@@ -1,3 +1,7 @@
+mod account_gitlinks;
+#[cfg(test)]
+mod account_gitlinks_tests;
+pub(crate) use account_gitlinks::account_gitlinks;
 mod exit_error_with_stdout;
 mod git_added_lines;
 mod git_changed_between;

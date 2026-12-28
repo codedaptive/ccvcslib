@@ -1,7 +1,7 @@
 use crate::{read_request, staged_listing};
 use ccvcslib_data::{GitEnvPolicy, VcsError, WorkingCopyFiles};
 use ccvcslib_run_api::{reply_bytes, GitFiles, GitRun};
-use ccvcslib_text::{parse_staged_entries, parse_untracked_entries};
+use ccvcslib_text::parse_untracked_entries;
 use std::path::Path;
 
 pub fn git_files(
@@ -11,7 +11,7 @@ pub fn git_files(
     dir: &Path,
 ) -> Result<WorkingCopyFiles, VcsError> {
     let mut listing = WorkingCopyFiles::default();
-    for (path, is_gitlink, is_skip_worktree) in parse_staged_entries(&staged_listing(run, policy, dir)?)? {
+    for (path, is_gitlink, is_skip_worktree) in staged_listing(run, files, policy, dir)? {
         if is_gitlink {
             listing.nested.push(path);
         } else if !is_skip_worktree || files.exists(&dir.join(&path)) {

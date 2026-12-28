@@ -189,7 +189,7 @@ impl Vcs for GitVcs {
     }
 
     fn nested_repositories(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
-        git_nested_repositories(&RealGitRun, self.policy, dir)
+        git_nested_repositories(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
     fn own_repository(&self, dir: &Path) -> Result<OwnRepository, VcsError> {
