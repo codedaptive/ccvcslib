@@ -16,20 +16,20 @@ pub(crate) fn folder_entries(files: &impl GitFiles, folder: &Path, rel: &[u8]) -
         if !child_rel.is_empty() {
             child_rel.push(b'/');
         }
-        child_rel.extend_from_slice(name_bytes(name, &path)?);
+        child_rel.extend_from_slice(name_bytes(name));
+        #[cfg(not(unix))]
+        ccvcslib_text::path_from_bytes(&child_rel)?;
         out.push((path, child_rel, is_folder));
     }
     Ok(out)
 }
 
 #[cfg(unix)]
-fn name_bytes<'a>(name: &'a OsStr, _path: &Path) -> Result<&'a [u8], VcsError> {
-    Ok(std::os::unix::ffi::OsStrExt::as_bytes(name))
+fn name_bytes(name: &OsStr) -> &[u8] {
+    std::os::unix::ffi::OsStrExt::as_bytes(name)
 }
 
 #[cfg(not(unix))]
-fn name_bytes<'a>(name: &'a OsStr, path: &Path) -> Result<&'a [u8], VcsError> {
-    name.to_str()
-        .map(str::as_bytes)
-        .ok_or_else(|| VcsError::Failed(format!("{} is not valid Unicode", path.display()).into()))
+fn name_bytes(name: &OsStr) -> &[u8] {
+    name.as_encoded_bytes()
 }

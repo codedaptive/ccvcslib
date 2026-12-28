@@ -1,4 +1,4 @@
-use super::lookup::{lookup, read, target};
+use super::lookup::{lookup, read};
 use super::{tree, ScriptedGitFiles, Tree};
 use crate::{GitFiles, GitFilesAsked as Asked, PathKind, ScriptedPath};
 use std::io;
@@ -9,6 +9,25 @@ fn paths(files: &ScriptedGitFiles, call: Asked) -> MutexGuard<'_, Tree> {
     let tree = files.paths.lock().unwrap_or_else(|error| error.into_inner());
     files.record(call);
     tree
+}
+
+fn resolve_links(tree: &Tree, path: &Path) -> io::Result<PathBuf> {
+    let mut current = path.to_owned();
+    'resolve: for _ in 0..=tree.len() {
+        let mut prefix = PathBuf::new();
+        let mut components = current.components();
+        while let Some(component) = components.next() {
+            prefix.push(component);
+            if let Some(ScriptedPath::Link(next)) = tree.get(&prefix) {
+                prefix.clone_from(next);
+                prefix.extend(components);
+                current = prefix;
+                continue 'resolve;
+            }
+        }
+        return Ok(current);
+    }
+    Err(io::Error::other("link cycle"))
 }
 
 impl GitFiles for ScriptedGitFiles {
@@ -105,8 +124,8 @@ impl GitFiles for ScriptedGitFiles {
 
     fn canonical(&self, path: &Path) -> io::Result<PathBuf> {
         let tree = paths(self, Asked::Canonical(path.into()));
-        let resolved = target(&tree, path)?;
-        match lookup(&tree, resolved, false)? {
+        let resolved = resolve_links(&tree, path)?;
+        match lookup(&tree, &resolved, false)? {
             ScriptedPath::Unreachable(kind) => Err((*kind).into()),
             _ => Ok(self.cwd.join(resolved)),
         }

@@ -7,9 +7,15 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
     let file = folder.join("a");
     let missing = fixture.root().join("missing");
     let link = fixture.root().join("link");
+    let parent_link = fixture.root().join("parent_link");
+    let chain = fixture.root().join("chain");
     let refused = fixture.root().join("refused");
     let files = fixture.files(vec![
-        (fixture.root().to_owned(), ScriptedPath::Folder(vec![folder.clone(), link.clone(), refused.clone()])),
+        (fixture.root().to_owned(), ScriptedPath::Folder(vec![
+            folder.clone(), link.clone(), parent_link.clone(), chain.clone(), refused.clone(),
+        ])),
+        (parent_link.clone(), ScriptedPath::Link(folder.clone())),
+        (chain.clone(), ScriptedPath::Link(parent_link.clone())),
         (folder.clone(), ScriptedPath::Folder(vec![folder.join("z"), file.clone()])),
         (file.clone(), ScriptedPath::File(b"a\0\xff\n".to_vec())),
         (folder.join("z"), ScriptedPath::File(vec![])),
@@ -21,6 +27,14 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
     assert_eq!(files.read_bytes(&missing).map_err(|e| e.kind()), Err(NotFound), "missing read");
     #[cfg(unix)]
     assert_eq!(files.canonical(&link).map_err(|e| e.kind()), Ok(fixture.cwd().join(&file)), "canonical link target");
+    #[cfg(unix)]
+    for (name, path, expected) in [
+        ("canonical parent link", parent_link.join("a"), Ok(fixture.cwd().join(&file))),
+        ("canonical chained parent link", chain.join("a"), Ok(fixture.cwd().join(&file))),
+        ("canonical missing under parent link", parent_link.join("missing"), Err(NotFound)),
+    ] {
+        assert_eq!(files.canonical(&path).map_err(|e| e.kind()), expected, "{name}");
+    }
     assert_eq!(files.canonical(&missing).map_err(|e| e.kind()), Err(NotFound), "canonical missing");
     assert!(!files.exists(&missing), "missing exists");
     assert!(files.exists(&file), "file exists");

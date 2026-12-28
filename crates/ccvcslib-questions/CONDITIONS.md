@@ -872,6 +872,7 @@
 - Skips .git and both file and folder forms of .jj. `src/ignore/folder_entries_tests.rs::entries`
 - Treats links as files without following them. `src/ignore/folder_entries_tests.rs::entries`
 - Names an unreadable folder or missing entry in Failed. `src/ignore/folder_entries_tests.rs::entries`
+- Off Unix, a name that is not UTF-8 returns `Failed("path is not valid UTF-8: <entry>")` through `path_from_bytes`, with the path relative to the folder and each bad byte as `\xNN` (a lone surrogate reads `sub/\xed\xa0\x80`). `src/ignore/folder_entries_tests.rs::entries_off_unix_name`
 
 ## holds_git
 - Recognizes a nested .git directory. `src/ignore/holds_git_tests.rs::nested_repository`

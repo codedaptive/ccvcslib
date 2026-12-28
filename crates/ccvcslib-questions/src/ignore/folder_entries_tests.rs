@@ -34,3 +34,15 @@ fn entries() {
             Err(VcsError::Failed(f)) if f.message.contains(&format!("{name}:"))));
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn entries_off_unix_name() {
+    let name: std::ffi::OsString = std::os::windows::ffi::OsStringExt::from_wide(&[0xD800]);
+    let path = Path::new("a").join(name);
+    let files = ScriptedGitFiles::new(vec![("a".into(), Folder(vec![path.clone()])), (path, File(vec![]))], None);
+    match folder_entries(&files, Path::new("a"), b"sub") {
+        Err(VcsError::Failed(failure)) => assert_eq!(failure.message, "path is not valid UTF-8: sub/\\xed\\xa0\\x80"),
+        actual => panic!("{actual:?}"),
+    }
+}

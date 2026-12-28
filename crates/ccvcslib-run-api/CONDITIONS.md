@@ -149,6 +149,7 @@
 
 ## GitFiles::canonical
 - Resolves a link to its target under the scripted working directory on Unix. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- Resolves a link in a parent folder, and a chain of links, on Unix. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A missing path returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## RunFolder::make

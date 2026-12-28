@@ -77,6 +77,7 @@
 
 ## RealGitFiles::canonical
 - Resolves a link to its target's absolute path on Unix. `git_files_tests.rs::real_git_files_meets_contract`
+- Resolves a link in a parent folder, and a chain of links, to the target's absolute path on Unix. `git_files_tests.rs::real_git_files_meets_contract`
 - A missing path returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
 
 ## CallScope::enter
