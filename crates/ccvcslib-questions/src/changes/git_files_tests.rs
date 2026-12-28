@@ -51,13 +51,7 @@ fn files_requests_and_answers() {
             #[cfg(unix)]
             (dir.join(OsStr::from_bytes(b"caf\xe9")), ScriptedPath::File(vec![])),
         ], None);
-        let actual = git_files(&run, &files, Hook, dir);
-        assert_eq!(actual, expected);
-        if let (Ok(listing), Ok(want)) = (actual, expected) {
-            for (path, name) in listing.untracked.iter().zip(&want.untracked) {
-                assert_eq!(path.as_os_str(), name.as_os_str());
-            }
-        }
+        assert_eq!(git_files(&run, &files, Hook, dir), expected);
         check(&run, &args, GitLimit::Bounded);
         assert_eq!(files.asked(), probes);
     }

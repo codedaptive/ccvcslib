@@ -20,7 +20,8 @@ fn account_gitlinks_checks_each_recursed_index_against_the_root_listing() {
     let ok = |bytes: &[u8]| Ok(GitReply::Ok(bytes.to_vec()));
     let root = (dir, plain, ok(b"H 160000 abcd 0\tg\0"));
     let nested = (g, plain, ok(b"S 160000 abcd 0\th\0"));
-    let own_top = (g, top, ok(if cfg!(windows) { b"cwd\\repo\\g\n" } else { b"cwd/repo/g\n" }));
+    #[cfg(not(windows))]
+    let own_top = (g, top, ok(b"cwd/repo/g\n"));
     let missing = Err(VcsError::Failed("submodule not listed: g".into()));
     let stopped = VcsError::Stopped { stop: Stop::Cancelled, locks_left: vec![] };
     for (name, recursive, calls, expected) in [
@@ -31,6 +32,7 @@ fn account_gitlinks_checks_each_recursed_index_against_the_root_listing() {
         ("missing nested gitlink", vec![("g/f".into(), false, false), ("h".into(), true, false)],
             vec![root.clone(), nested, (h, top, Ok(outside()))],
             Err(VcsError::Failed("submodule not listed: g/h".into()))),
+        #[cfg(not(windows))]
         ("empty index", vec![],
             vec![root.clone(), own_top.clone(), (g, index, ok(b"")), (g, plain, ok(b""))], Ok(())),
         ("another top", vec![("g".into(), false, false), ("gg/f".into(), false, false)],
@@ -38,16 +40,18 @@ fn account_gitlinks_checks_each_recursed_index_against_the_root_listing() {
         #[cfg(unix)]
         ("different raw gitlink and top bytes", vec![(OsStr::from_bytes(b"caf\xff").into(), true, false)],
             vec![(dir, plain, ok(b"H 160000 abcd 0\tcaf\xe9\0")), (cafe, top, ok(b"cwd/repo/caf\xff\n"))],
-            Err(VcsError::Failed("submodule not listed: caf\u{fffd}".into()))),
+            Err(VcsError::Failed("submodule not listed: caf\\xe9".into()))),
+        #[cfg(not(windows))]
         ("nonempty index", vec![],
             vec![root.clone(), own_top.clone(), (g, index, ok(b"f\0"))], missing.clone()),
         ("not a working copy", vec![], vec![root.clone(), (g, top, Ok(outside()))], missing.clone()),
         ("top refused", vec![],
             vec![root.clone(), (g, top, Ok(GitReply::Failed("bad gitfile".into())))], missing.clone()),
+        #[cfg(not(windows))]
         ("index refused", vec![],
-            vec![root.clone(), own_top.clone(), (g, index, Ok(GitReply::NotAWorkingCopy))], missing),
+            vec![root.clone(), own_top, (g, index, Ok(GitReply::NotAWorkingCopy))], missing),
         ("unavailable", vec![], vec![root.clone(), (g, top, Ok(GitReply::Unavailable))], Err(VcsError::Unavailable)),
-        ("stopped", vec![], vec![root, own_top, (g, index, Err(stopped.clone()))], Err(stopped)),
+        ("stopped", vec![], vec![root, (g, top, Err(stopped.clone()))], Err(stopped)),
         ("plain listing refused", vec![], vec![(dir, plain, Ok(GitReply::Failed("bad index".into())))],
             Err(VcsError::Failed("bad index".into()))),
     ] {

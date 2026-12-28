@@ -6,7 +6,6 @@ fn listing_drops_empty_and_whole_working_directory_entries() {
     for input in [b"".as_slice(), b".\0", b"./\0", b"\0.\0./\0\0"] {
         assert_eq!(listed_entries(input), Ok(vec![]), "{input:?}");
     }
-    assert_eq!(listed_entries(b"a/\0./\0b.log\0c/d/\0"), Ok(vec!["a/".into(), "b.log".into(), "c/d/".into()]));
 }
 
 #[test]

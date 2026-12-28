@@ -41,7 +41,7 @@ fn require_empty_index(
     folder: &Path,
     full: &[u8],
 ) -> Result<(), VcsError> {
-    let missing = || VcsError::Failed(format!("submodule not listed: {}", String::from_utf8_lossy(full)).into());
+    let missing = || VcsError::Failed(format!("submodule not listed: {}", full.escape_ascii()).into());
     let read = |args: &[&str]| {
         run.reply(&read_request(folder, args, policy)).and_then(reply_bytes).map_err(|error| match error {
             VcsError::NotAWorkingCopy | VcsError::Failed(_) => missing(),
