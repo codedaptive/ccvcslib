@@ -12,6 +12,7 @@
   recursive listing is `reply_error`'s answer (Kong #5961).
 - Every gitlink of the plain listing must appear in the recursive one, as its own entry or as a prefix, or pass an
   empty-index check; otherwise `Failed`: git 2.54 drops a submodule whose git folder is gone and exits 0 (Kong #5981).
+- The rule holds at every recursed level, one plain listing per recursed submodule (Kong #5992).
 - No listing is decoded as text; question 4's skip-worktree check looks for the path's own bytes.
 - A public type change, so 1.7.0 under rule 17; internal, no release. Batch row 45.
 

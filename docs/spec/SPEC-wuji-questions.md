@@ -2414,8 +2414,13 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
   does neither is checked once more, for an active submodule whose index is empty: `rev-parse --show-toplevel` run in
   `dir/<gitlink>` must answer that folder itself (by bytes, after both are made absolute), and `ls-files -z` there must
   answer nothing; then the submodule is recursed and holds no entries. Otherwise the answer is
-  `Failed("submodule not listed: <gitlink>")`, never a listing without it. The check runs only for such a gitlink, so a
-  copy whose gitlinks all appear costs one extra plain listing. Questions 4, 6's `nested_repositories` and 101
+  `Failed("submodule not listed: <gitlink>")`, never a listing without it. The rule holds at every recursed level: for each
+  gitlink accounted for as recursed, the plain `ls-files -z -s -t` runs in `dir/<gitlink>`, and each of its gitlinks,
+  prefixed `<gitlink>/`, is accounted for against the same recursive listing in the same way, down every level. A
+  gitlink failing at any level is `Failed` naming its whole path from `dir` (checked on git 2.54, Kong #5992: inside
+  recursed submodule `a`, a nested submodule `b` whose git folder is gone was dropped, `a/af.txt` still listed, exit
+  0). The cost is one plain listing for `dir` and one per recursed submodule, plus the empty-index check only for a
+  gitlink that does not appear. Questions 4, 6's `nested_repositories` and 101
   (section 49) share this rule, so they recurse into the same gitlinks and fail on the same ones.
 - **No decode anywhere.** Each listing is split on NUL as bytes and never passes through text. Question 4's
   skip-worktree check asks for the file at `dir` joined with the path's own bytes, so it looks for the file git named.
@@ -2442,6 +2447,8 @@ Tests:
   whose `.git` file names a missing folder (git 2.54 still lists its files, exit 0): its files are answered, as git
   lists them; an active submodule whose git folder is moved away (git drops it from the recursive listing, exit 0):
   `Failed("submodule not listed: <gitlink>")`.
+- Real git, Kong's nested case (#5992), for question 4, `nested_repositories` and question 101: active submodule `a`
+  holding active submodule `b` whose git folder is moved away: `Failed("submodule not listed: a/b")`.
 - Real git: an active submodule whose index is empty answers no entries for it and no `nested` entry, not `Failed`.
 - A repository of UTF-8 names, one not ASCII, answers the same names as before.
 - The NUL split as bytes: pure rows for empty entries, `.` and `./`, a trailing `/`, and non-UTF-8 bytes kept.
@@ -2460,7 +2467,7 @@ question 15's entries (paths as stored, kind, state) with question 4's recursion
     gitlink entry is replaced, at its place, by that submodule's own answer to this question, each path prefixed with
     the gitlink's path and `/`. Paths are from the top of `dir`'s working copy, as question 15's.
   - **Which submodules recurse.** Exactly those question 4's listing recurses into, by section 48's rule (every
-    gitlink accounted for): a gitlink that appears as the prefix of recursed entries, or passes section 48's
+    gitlink accounted for, at every recursed level): a gitlink that appears as the prefix of recursed entries, or passes section 48's
     empty-index check, is recursed into, its entries (none, for an empty one) taken from its own working copy at
     `dir/<gitlink path>`; one listed as its own `160000` entry stays one entry, kind `NestedRepository`, with question
     15's state; one that does neither is `Failed("submodule not listed: <gitlink>")`. So the set never differs from
