@@ -2,17 +2,19 @@
 
 use std::path::PathBuf;
 use ccvcslib::{GitVcs, Vcs};
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use ccvcslib::VcsError;
 use crate::git_fixture::commit_all;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use crate::git_fixture::git_out;
 use crate::test_repo::{git, init_repo, TempDir};
 
 #[cfg(unix)]
-use std::{ffi::OsStr, io::Write, os::unix::ffi::OsStrExt, path::Path, process::{Command, Stdio}};
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+#[cfg(any(unix, windows))]
+use std::{io::Write, path::Path, process::{Command, Stdio}};
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn index_entry(repo: &Path, mode: &str, id: &str, name: &[u8]) {
     let mut child = Command::new("git").args(["update-index", "-z", "--index-info"])
         .current_dir(repo).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE")
@@ -25,6 +27,32 @@ fn index_entry(repo: &Path, mode: &str, id: &str, name: &[u8]) {
     drop(input);
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[cfg(windows)]
+#[test]
+fn files_fails_on_a_non_utf8_index_name_on_windows() {
+    let tmp = TempDir::new("listing-index-bytes-windows");
+    let repo = init_repo(&tmp.join("repo"));
+    git(&repo, &["rm", "-q", "src/deep/sub/leaf.ts"]);
+    git(&repo, &["commit", "-q", "-m", "one file"]);
+    let blob = git_out(&repo, &["hash-object", "-w", "README.md"]);
+    index_entry(&repo, "100644", &blob, b"caf\xe9");
+    let result = GitVcs::default().files(&repo);
+    assert!(matches!(&result, Err(VcsError::Failed(failure)) if failure.message == "path is not valid UTF-8: caf\\xe9"),
+        "expected non-UTF-8 path failure, got {result:?}");
+}
+
+#[cfg(windows)]
+#[test]
+fn nested_repositories_fails_on_a_non_utf8_gitlink_on_windows() {
+    let tmp = TempDir::new("listing-gitlink-bytes-windows");
+    let repo = init_repo(&tmp.join("repo"));
+    let head = git_out(&repo, &["rev-parse", "HEAD"]);
+    index_entry(&repo, "160000", &head, b"caf\xe9");
+    let result = GitVcs::default().nested_repositories(&repo);
+    assert!(matches!(&result, Err(VcsError::Failed(failure)) if failure.message == "path is not valid UTF-8: caf\\xe9"),
+        "expected non-UTF-8 path failure, got {result:?}");
 }
 
 #[cfg(unix)]
