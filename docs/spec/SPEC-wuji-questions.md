@@ -2397,6 +2397,11 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
 - **The bytes.** On macOS and Linux each path holds the bytes git printed for that entry, exactly, as question 15's
   `TrackedEntry.path` and question 27's entries do. Elsewhere one name that is not UTF-8 makes the whole answer
   `Failed`, as question 27's does. No name is ever replaced, and no entry is left out for its name.
+- **The message off unix.** A path that is not UTF-8 where paths are not bytes is `Failed("path is not valid UTF-8:
+  <entry>")`, the entry written with each byte that is not UTF-8 as `\xNN` (two lowercase hex digits) and every other
+  character as it is, so `caf\xe9` reads `path is not valid UTF-8: caf\xe9`. The one shared conversion from git's bytes
+  to a path gives this message, so every question that answers paths as stored (15, 27 and the others that use it)
+  names the entry the same way; only the text changes, the variant stays `Failed`.
 - **A folder entry.** An entry that git prints ending in `/` (an untracked or ignored folder git does not enter)
   keeps its trailing `/` byte in the `PathBuf`, so a caller tells it from a file as before. The whole-folder entry
   (`.` or `./`) is still left out.
@@ -2411,11 +2416,14 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
   `ls-files -z -s -t` (bytes), and each `160000` gitlink there must appear in the recursive listing either as its own
   `160000` entry (not recursed: answered in `nested`) or as the prefix `<gitlink>/` of recursed entries. A gitlink that
   does neither is checked once more, for an active submodule whose index is empty: `rev-parse --show-toplevel` run in
-  `dir/<gitlink>` must answer that folder itself (by bytes, after both are made absolute), and `ls-files -z` there must
+  `dir/<gitlink>` must answer that folder itself (by bytes, after both are canonicalized, links resolved, since git resolves them:
+  on macOS `/var` is a link to `/private/var`), and `ls-files -z` there must
   answer nothing; then the submodule is recursed and holds no entries. Otherwise the answer is
   `Failed("submodule not listed: <gitlink>")`, never a listing without it. The rule holds at every recursed level: for each
   gitlink accounted for as recursed, the plain `ls-files -z -s -t` runs in `dir/<gitlink>`, and each of its gitlinks,
   prefixed `<gitlink>/`, is accounted for against the same recursive listing in the same way, down every level. A
+  plain listing that fails in a recursed `dir/<gitlink>`, whatever git's error, is `Failed("submodule not listed:
+  <gitlink>")`, never `NotAWorkingCopy` and never an answer without the check (Coord-lib #6025). A
   gitlink failing at any level is `Failed` naming its whole path from `dir` (checked on git 2.54, Kong #5992: inside
   recursed submodule `a`, a nested submodule `b` whose git folder is gone was dropped, `a/af.txt` still listed, exit
   0). The cost is one plain listing for `dir` and one per recursed submodule, plus the empty-index check only for a
@@ -2443,11 +2451,13 @@ Tests:
   skip-worktree file missing from disk is left out; the four non-UTF-8 names come back distinct, with their bytes
   (the on-disk rows on Linux, rule 18).
 - Real git, Kong's two cases (#5981), for question 4 and `nested_repositories`: an active submodule
-  whose `.git` file names a missing folder (git 2.54 still lists its files, exit 0): its files are answered, as git
-  lists them; an active submodule whose git folder is moved away (git drops it from the recursive listing, exit 0):
+  whose `.git` file names a missing folder (git 2.54's recursive listing still lists its files from
+  `.git/modules/<name>`, exit 0, but the plain listing in it fails `not a git repository`):
+  `Failed("submodule not listed: <gitlink>")`; an active submodule whose git folder is moved away (git drops it from the recursive listing, exit 0):
   `Failed("submodule not listed: <gitlink>")`.
 - Real git, Kong's nested case (#5992), for question 4 and `nested_repositories`: active submodule `a`
   holding active submodule `b` whose git folder is moved away: `Failed("submodule not listed: a/b")`.
-- Real git: an active submodule whose index is empty answers no entries for it and no `nested` entry, not `Failed`.
+- Real git: an active submodule whose index is empty answers no entries for it and no `nested` entry, not `Failed`,
+  also when `dir` is reached through a link (on macOS, under `/var` rather than `/private/var`).
 - A repository of UTF-8 names, one not ASCII, answers the same names as before.
 - The NUL split as bytes: pure rows for empty entries, `.` and `./`, a trailing `/`, and non-UTF-8 bytes kept.
