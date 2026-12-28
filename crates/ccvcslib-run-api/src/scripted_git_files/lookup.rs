@@ -1,25 +1,15 @@
+use super::resolve::resolve;
 use super::Tree;
 use crate::ScriptedPath;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
-pub(super) fn target<'a>(tree: &'a Tree, path: &'a Path) -> io::Result<&'a Path> {
-    let mut current = path;
-    for _ in 0..=tree.len() {
-        match tree.get(current) {
-            Some(ScriptedPath::Link(next)) => current = next,
-            _ => return Ok(current),
-        }
-    }
-    Err(io::Error::other("link cycle"))
-}
-
 pub(super) fn lookup<'a>(tree: &'a Tree, path: &Path, follow: bool) -> io::Result<&'a ScriptedPath> {
-    let key = if follow { target(tree, path)? } else { path };
+    let key = resolve(tree, path, follow)?;
     if key.ancestors().skip(1).any(|parent| matches!(tree.get(parent), Some(ScriptedPath::File(_)))) {
         return Err(ErrorKind::NotADirectory.into());
     }
-    tree.get(key).ok_or_else(|| ErrorKind::NotFound.into())
+    tree.get(&key).ok_or_else(|| ErrorKind::NotFound.into())
 }
 
 pub(super) fn read(tree: &Tree, path: &Path) -> io::Result<Vec<u8>> {

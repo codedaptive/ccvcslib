@@ -18,16 +18,19 @@ fn checks_own_locks() {
         ("head", folder(), false, Some(local[1]), &local[..], true),
         ("absolute clear", pointer(b"gitdir: /admin"), true, None, &absolute[..], false),
         ("absolute", pointer(b"gitdir: /admin"), true, Some(absolute[0]), &absolute[..1], true),
-        ("relative", pointer(b"gitdir: ../admin"), true, Some(relative[0]), &relative[..], true),
+        ("relative", pointer(b"gitdir: ../admin"), true, Some("admin/index.lock"), &relative[..], true),
         ("blank absolute", pointer(b"gitdir:\n/admin"), true, Some(absolute[0]), &absolute[..1], true),
-        ("blank relative", pointer(b"gitdir:\n../admin"), true, Some(relative[0]), &relative[..], true),
+        ("blank relative", pointer(b"gitdir:\n../admin"), true, Some("admin/index.lock"), &relative[..], true),
         ("lossy", pointer(b"gitdir: \xff"), true, Some("w/�/index.lock"), &["w/�/index.lock"][..], true),
         ("blank", pointer(b"gitdir:   \n"), true, None, &[][..], false),
         ("other", pointer(b"not-gitdir: w"), true, None, &[][..], false),
         ("refused", Some(Refused(ErrorKind::PermissionDenied)), true, None, &[][..], false),
         ("removed", pointer(b"gitdir: gone"), true, None, &["w/gone/index.lock", "w/gone/HEAD.lock"][..], false),
     ] {
-        let mut tree = vec![("w/index.lock".into(), File(vec![])), ("/admin".into(), Folder(vec![]))];
+        let mut tree = vec![
+            ("w".into(), Folder(vec![])), ("w/index.lock".into(), File(vec![])), ("/admin".into(), Folder(vec![])),
+            ("admin".into(), Folder(vec![])),
+        ];
         if let Some(entry) = entry { tree.push(("w/.git".into(), entry)); }
         if let Some(lock) = lock { tree.push((lock.into(), File(vec![]))); }
         let files = ScriptedGitFiles::new(tree, None);

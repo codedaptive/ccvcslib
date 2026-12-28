@@ -25,7 +25,9 @@ fn working_copy_run_git_set_index_file() {
 fn private_index_marks_only_missing_outside_paths_from_the_top() {
     let row = "partial";
     let top = Path::new("repo/..");
-    let files = ScriptedGitFiles::new(vec![(top.join("present"), ScriptedPath::File(vec![]))], None);
+    let files = ScriptedGitFiles::new(vec![
+        ("repo".into(), ScriptedPath::Folder(vec![])), ("present".into(), ScriptedPath::File(vec![])),
+    ], None);
     let entries = b"inside\0present\0missing\0";
     let run = ScriptedGitRun::new(vec![
         stdout(b"tree"), stdout(b""), stdout(b"true\n"), stdout(b"../\n"),

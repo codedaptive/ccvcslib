@@ -19,12 +19,15 @@ impl GitFilesFixture for Directory {
         fs::create_dir(&folder).expect("folder");
         fs::write(folder.join("z"), []).expect("folder entry");
         fs::write(folder.join("a"), b"a\0\xff\n").expect("file bytes");
+        fs::create_dir(folder.join("sub")).expect("subfolder");
+        fs::write(folder.join("sub/b"), b"b").expect("subfolder entry");
         #[cfg(unix)]
         {
             use std::os::unix::fs::{symlink, PermissionsExt};
             symlink(folder.join("a"), self.root().join("link")).expect("link");
             symlink(&folder, self.root().join("parent_link")).expect("parent link");
             symlink(self.root().join("parent_link"), self.root().join("chain")).expect("chained parent link");
+            symlink(folder.join("sub"), self.root().join("deep")).expect("deep link");
             let refused = self.root().join("refused");
             fs::write(&refused, []).expect("refused file");
             fs::set_permissions(refused, fs::Permissions::from_mode(0o000)).expect("deny read");

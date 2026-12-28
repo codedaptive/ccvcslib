@@ -1,4 +1,5 @@
 use super::lookup::{lookup, read};
+use super::resolve::resolve;
 use super::{tree, ScriptedGitFiles, Tree};
 use crate::{GitFiles, GitFilesAsked as Asked, PathKind, ScriptedPath};
 use std::io;
@@ -11,25 +12,6 @@ fn paths(files: &ScriptedGitFiles, call: Asked) -> MutexGuard<'_, Tree> {
     tree
 }
 
-fn resolve_links(tree: &Tree, path: &Path) -> io::Result<PathBuf> {
-    let mut current = path.to_owned();
-    'resolve: for _ in 0..=tree.len() {
-        let mut prefix = PathBuf::new();
-        let mut components = current.components();
-        while let Some(component) = components.next() {
-            prefix.push(component);
-            if let Some(ScriptedPath::Link(next)) = tree.get(&prefix) {
-                prefix.clone_from(next);
-                prefix.extend(components);
-                current = prefix;
-                continue 'resolve;
-            }
-        }
-        return Ok(current);
-    }
-    Err(io::Error::other("link cycle"))
-}
-
 impl GitFiles for ScriptedGitFiles {
     fn read_bytes(&self, path: &Path) -> io::Result<Vec<u8>> {
         read(&paths(self, Asked::ReadBytes(path.into())), path)
@@ -37,7 +19,9 @@ impl GitFiles for ScriptedGitFiles {
 
     fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
         match lookup(&paths(self, Asked::ReadDir(path.into())), path, true)? {
-            ScriptedPath::Folder(entries) => Ok(entries.clone()),
+            ScriptedPath::Folder(entries) => Ok(entries.iter().map(|entry| {
+                entry.file_name().map_or_else(|| entry.clone(), |name| path.join(name))
+            }).collect()),
             ScriptedPath::Unreachable(kind) => Err((*kind).into()),
             _ => Err(io::Error::other("not a folder")),
         }
@@ -71,8 +55,8 @@ impl GitFiles for ScriptedGitFiles {
 
     fn copy(&self, from: &Path, to: &Path) -> io::Result<u64> {
         let mut tree = paths(self, Asked::Copy(from.into(), to.into()));
-        tree::writable(&tree, to)?;
         let bytes = read(&tree, from)?;
+        tree::writable(&tree, &resolve(&tree, to, true)?)?;
         let count = u64::try_from(bytes.len()).map_err(io::Error::other)?;
         tree::write(&mut tree, to, bytes)?;
         Ok(count)
@@ -108,7 +92,7 @@ impl GitFiles for ScriptedGitFiles {
         loop {
             let n = self.next_name.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = dir.join(format!("{stem}-{n}"));
-            if !tree.contains_key(&path) {
+            if !resolve(&tree, &path, false).is_ok_and(|key| tree.contains_key(&key)) {
                 return path;
             }
         }
@@ -124,7 +108,7 @@ impl GitFiles for ScriptedGitFiles {
 
     fn canonical(&self, path: &Path) -> io::Result<PathBuf> {
         let tree = paths(self, Asked::Canonical(path.into()));
-        let resolved = resolve_links(&tree, path)?;
+        let resolved = resolve(&tree, path, true)?;
         match lookup(&tree, &resolved, false)? {
             ScriptedPath::Unreachable(kind) => Err((*kind).into()),
             _ => Ok(self.cwd.join(resolved)),

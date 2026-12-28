@@ -28,8 +28,8 @@ fn locates_worktree() {
         ("relative", Some(pointer()), Some(File(b"../main \nignored".to_vec())), 4, linked),
     ] {
         let mut tree = vec![("target".into(), folder()), ("alias".into(), Link("physical".into()))];
-        if let Some(entry) = entry { tree.push(("alias/w/.git".into(), entry)); }
-        if let Some(common) = common { tree.push(("alias/admin/commondir".into(), common)); }
+        if let Some(entry) = entry { tree.push(("physical/w/.git".into(), entry)); }
+        if let Some(common) = common { tree.push(("physical/admin/commondir".into(), common)); }
         let files = ScriptedGitFiles::new(tree, None);
         assert_eq!(git_worktree_link(&files, Path::new("alias/w")), Ok(expected), "{label}");
         assert_eq!(files.asked(), calls[..count], "{label}");

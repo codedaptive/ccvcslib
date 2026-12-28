@@ -88,9 +88,13 @@
 - file bytes: Returns NUL, invalid UTF-8 and the final newline unchanged. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - missing read: Returns NotFound for an absent file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - refused read: Returns PermissionDenied on Unix when the fixture can deny access. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, reads a file through a linked parent folder and a chain of links. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, `..` after a link leaves the link's target folder, not the lexical parent; `..` after a file returns NotADirectory and after a missing folder NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, resolves a path that expands the same link sixteen times. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::read_dir
-- folder entries: Returns both child paths regardless of enumeration order. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- folder entries: Returns the three child paths regardless of enumeration order. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, lists a folder through a linked parent, naming entries under the path asked. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::kind
 - file: Identifies a regular file without following links. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
@@ -99,10 +103,12 @@
 - under a file: A Unix no-follow lookup below a regular file returns NotADirectory. `git_files_contract_tests.rs::scripted_git_files_meets_contract` `git_files_tests.rs::real_git_files_meets_contract`
 - link: Identifies a Unix symlink without following it. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - link target: Identifies the file behind a followed Unix symlink. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, identifies a file and a folder through a linked parent folder. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::exists
 - missing exists: Returns false for an absent path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - file exists: Returns true for a regular file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, answers through a linked parent folder. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::home
 - home: Some returns the supplied home path. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
@@ -111,14 +117,17 @@
 ## GitFiles::write
 - Preserves binary bytes and the final newline. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A missing parent returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, writes through a linked parent folder into the link's target and lists the file there. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::copy
 - Copies all four bytes and returns four. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A missing source returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, a missing source returns NotFound even when the destination is under a file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::rename
 - Moves the bytes and removes the source. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A missing source returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, moves a file between linked parent folders and updates both target listings. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::create_new
 - Creates an empty file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
@@ -127,18 +136,22 @@
 ## GitFiles::remove_file
 - Removes the file. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A second removal returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, removes the file behind a linked parent folder and its listing entry. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::create_dir
 - Creates a path of folder kind. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A second creation returns AlreadyExists. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, creates the folder inside a linked parent's target and lists it there. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::remove_dir_all
 - Removes the folder and its child. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - A second removal returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, removes a folder through a linked parent folder. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::fresh_name
 
 - Returns an unused name under the requested folder with the given stem and skips it once created. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- On Unix, under a linked parent folder, skips a name already taken in the link's target. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
 ## GitFiles::temp_dir
 - Returns the fixture's temporary directory. `git_files_contract_tests.rs::scripted_git_files_meets_contract`

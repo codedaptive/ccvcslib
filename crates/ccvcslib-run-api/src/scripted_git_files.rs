@@ -8,6 +8,7 @@ mod git_files;
 mod lookup;
 mod new;
 mod record;
+mod resolve;
 mod tree;
 mod with_cwd;
 mod with_temp_dir;

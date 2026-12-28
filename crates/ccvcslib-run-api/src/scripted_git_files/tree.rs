@@ -1,4 +1,5 @@
-use super::lookup::{lookup, target};
+use super::lookup::lookup;
+use super::resolve::resolve;
 use super::Tree;
 use crate::ScriptedPath::{self, File, Folder, Refused, Unreachable};
 use std::io::{self, ErrorKind};
@@ -33,7 +34,7 @@ fn unlist(tree: &mut Tree, path: &Path) {
 }
 
 pub(super) fn write(tree: &mut Tree, path: &Path, bytes: Vec<u8>) -> io::Result<()> {
-    let dest = target(tree, path)?.to_owned();
+    let dest = resolve(tree, path, true)?;
     writable(tree, &dest)?;
     if matches!(tree.get(&dest), Some(Folder(_))) {
         return Err(io::Error::other("is a folder"));
@@ -44,25 +45,27 @@ pub(super) fn write(tree: &mut Tree, path: &Path, bytes: Vec<u8>) -> io::Result<
 }
 
 pub(super) fn create(tree: &mut Tree, path: &Path, entry: ScriptedPath) -> io::Result<()> {
-    writable(tree, path)?;
-    if tree.contains_key(path) {
+    let key = resolve(tree, path, false)?;
+    writable(tree, &key)?;
+    if tree.contains_key(&key) {
         return Err(ErrorKind::AlreadyExists.into());
     }
-    list(tree, path)?;
-    tree.insert(path.to_owned(), entry);
+    list(tree, &key)?;
+    tree.insert(key, entry);
     Ok(())
 }
 
 pub(super) fn remove(tree: &mut Tree, path: &Path, folder: bool) -> io::Result<()> {
-    writable(tree, path)?;
-    if matches!(lookup(tree, path, false)?, Folder(_)) != folder {
+    let key = resolve(tree, path, false)?;
+    writable(tree, &key)?;
+    if matches!(lookup(tree, &key, false)?, Folder(_)) != folder {
         return Err(io::Error::other("wrong entry kind"));
     }
-    unlist(tree, path);
+    unlist(tree, &key);
     if folder {
-        tree.retain(|key, _| !key.starts_with(path));
+        tree.retain(|entry, _| !entry.starts_with(&key));
     } else {
-        tree.remove(path);
+        tree.remove(&key);
     }
     Ok(())
 }
@@ -76,6 +79,8 @@ fn rekey(path: &Path, from: &Path, to: &Path) -> PathBuf {
 }
 
 pub(super) fn rename(tree: &mut Tree, from: &Path, to: &Path) -> io::Result<()> {
+    let from: &Path = &resolve(tree, from, false)?;
+    let to: &Path = &resolve(tree, to, false)?;
     writable(tree, from)?;
     writable(tree, to)?;
     let folder = matches!(lookup(tree, from, false)?, Folder(_));

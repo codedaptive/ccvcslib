@@ -83,7 +83,10 @@ fn sparse_off_disables_a_partial_copy_with_an_existing_index() {
         ("subfolder", Path::new("copy/d"), "../.git/index\n", "../.git/index"),
     ] {
         let index = dir.join(relative);
-        let files = ScriptedGitFiles::new(vec![(index.clone(), ScriptedPath::File(vec![]))], None);
+        let files = ScriptedGitFiles::new(vec![
+            ("copy".into(), ScriptedPath::Folder(vec![])), (dir.into(), ScriptedPath::Folder(vec![])),
+            ("copy/.git".into(), ScriptedPath::Folder(vec![])), ("copy/.git/index".into(), ScriptedPath::File(vec![])),
+        ], None);
         let run = ScriptedGitRun::new(vec![
             GitScripted::LockPaths(Ok(vec!["held".into()])),
             GitScripted::Reply(Ok(GitReply::Ok(reply.as_bytes().to_vec()))),
