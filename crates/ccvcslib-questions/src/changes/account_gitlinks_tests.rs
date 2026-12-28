@@ -53,6 +53,9 @@ fn account_gitlinks_checks_each_recursed_index_against_the_root_listing() {
             Err(VcsError::Failed("submodule not listed: g/h".into()))),
         ("another top", vec![("g".into(), false, false), ("gg/f".into(), false, false)],
             vec![root.clone(), (g, top, ok(b"cwd/repo\n"))], missing.clone()),
+        ("UTF-8 gitlink", vec![],
+            vec![(dir, plain, ok(b"H 160000 abcd 0\tcaf\xc3\xa9\0")), (dir.join("café").as_path(), top, Ok(outside()))],
+            Err(VcsError::Failed("submodule not listed: café".into()))),
         #[cfg(unix)]
         ("different raw gitlink and top bytes", vec![(OsStr::from_bytes(b"caf\xff").into(), true, false)],
             vec![(dir, plain, ok(b"H 160000 abcd 0\tcaf\xe9\0")), (cafe, top, ok(b"cwd/repo/caf\xff\n"))],

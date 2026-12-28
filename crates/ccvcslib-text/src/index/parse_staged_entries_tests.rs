@@ -26,10 +26,10 @@ fn staged_entries_keep_non_utf8_bytes() {
 #[cfg(not(unix))]
 #[test]
 fn one_non_utf8_name_fails_the_staged_listing() {
-    assert!(matches!(
+    assert_eq!(
         parse_staged_entries(b"H 100644 abc 0\tvalid\0H 100644 def 0\tcaf\xe9\0"),
-        Err(ccvcslib_data::VcsError::Failed(_))
-    ));
+        Err(ccvcslib_data::VcsError::Failed("path is not valid UTF-8: caf\\xe9".into()))
+    );
 }
 
 #[test]

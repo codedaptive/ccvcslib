@@ -30,8 +30,7 @@ fn parse_untracked_entries_splits_on_nul_keeping_order_repeats_and_bytes() {
         ]),
     ));
     #[cfg(not(unix))]
-    rows.push(("not UTF-8 is Failed", b"ok\0odd\xff\0", Err(VcsError::Failed("path is not valid UTF-8".into()))));
-    // Compared as bytes: `PathBuf` equality ignores a trailing `/`, which marks a nested repository.
+    rows.push(("not UTF-8 is Failed", b"ok\0odd\xff\0", Err(VcsError::Failed("path is not valid UTF-8: odd\\xff".into()))));
     let bytes = |answer: Result<Vec<PathBuf>, VcsError>| {
         answer.map(|paths| paths.iter().map(|path| path.as_os_str().as_encoded_bytes().to_vec()).collect::<Vec<_>>())
     };

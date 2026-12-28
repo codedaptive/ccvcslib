@@ -358,7 +358,7 @@
 
 ## account_gitlinks
 - An exact 160000 match needs no further request; a slash prefix requires a bounded plain listing in the submodule, with deeper gitlinks checked against the same recursive entries. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
-- A missing nested gitlink names its whole path from the root. A recursed plain listing that returns NotAWorkingCopy or Failed gives `submodule not listed` with that whole path. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- A missing gitlink or a recursed plain listing that returns NotAWorkingCopy or Failed gives `submodule not listed: <gitlink>` with the whole path from the root, preserving `café` and escaping only invalid bytes as in `caf\xe9`. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
 - Root plain listing errors, Unavailable and Stopped propagate unchanged. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
 - On git, class 1 (spec 48): a gitfile naming a missing folder fails both questions with `submodule not listed: sub`. `tests/vcs/git_vcs_listing_bytes.rs::submodule_whose_gitfile_names_a_missing_folder_fails`
 - On git, class 1 (spec 48): moving the git folder away fails both questions with `submodule not listed: sub`. `tests/vcs/git_vcs_listing_bytes.rs::submodule_whose_git_folder_moved_away_fails`
@@ -843,6 +843,7 @@
 - The whole working directory is not an entry. `src/ignore/git_ignored_folders_tests.rs::listing`
 - Git and runner failures propagate. `src/ignore/git_ignored_folders_tests.rs::listing`
 - Keeps the trailing `/` byte and, on Unix, non-UTF-8 bytes of an ignored folder. `src/ignore/git_ignored_folders_tests.rs::listing`
+- Off Unix, one non-UTF-8 folder fails the listing with `Failed("path is not valid UTF-8: caf\xe9/")`, including the trailing slash. `src/ignore/git_ignored_folders_tests.rs::listing`
 - On git, class 1 (spec 48): a non-UTF-8 ignored folder keeps its bytes and trailing `/` on Linux. `tests/vcs/git_vcs_listing_bytes.rs::ignored_folders_preserves_non_utf8_and_trailing_slash`
 - On git, class 3 (contract: GitVcs reaches ignored_folders): collapses an ignored folder while listing individual ignored files elsewhere. `tests/vcs/git_vcs_listing.rs::ignored_folders_collapse_a_wholly_ignored_folder`
 

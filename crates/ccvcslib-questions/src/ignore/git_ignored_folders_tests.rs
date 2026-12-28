@@ -11,6 +11,8 @@ fn listing() {
         (Ok(GitReply::Ok(b"build/\0src/\0src/a.log\0".to_vec())), Ok(vec![b"build/".as_slice(), b"src/", b"src/a.log"])),
         #[cfg(unix)]
         (Ok(GitReply::Ok(b"out\xff/\0".to_vec())), Ok(vec![b"out\xff/".as_slice()])),
+        #[cfg(not(unix))]
+        (Ok(GitReply::Ok(b"ok/\0caf\xe9/\0".to_vec())), Err(VcsError::Failed("path is not valid UTF-8: caf\\xe9/".into()))),
         (Ok(GitReply::Ok(b"./\0".to_vec())), Ok(vec![])),
         (Ok(GitReply::NotAWorkingCopy), Err(VcsError::NotAWorkingCopy)),
         (Err(VcsError::Unavailable), Err(VcsError::Unavailable)),

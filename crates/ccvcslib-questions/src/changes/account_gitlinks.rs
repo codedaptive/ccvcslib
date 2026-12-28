@@ -1,7 +1,7 @@
 use crate::read_request;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
 use ccvcslib_run_api::{reply_bytes, GitFiles, GitRun};
-use ccvcslib_text::{parse_staged_entries, path_from_bytes};
+use ccvcslib_text::{escaped_bytes, parse_staged_entries, path_from_bytes};
 use std::path::{Path, PathBuf};
 
 pub(crate) fn account_gitlinks(
@@ -64,5 +64,5 @@ fn read_listing(
 }
 
 fn not_listed(full: &[u8]) -> VcsError {
-    VcsError::Failed(format!("submodule not listed: {}", full.escape_ascii()).into())
+    VcsError::Failed(format!("submodule not listed: {}", escaped_bytes(full)).into())
 }
