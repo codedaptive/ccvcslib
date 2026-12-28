@@ -351,8 +351,8 @@
 - On git, class 1 (spec 48): only present skip-worktree files with non-UTF-8 names are listed on Linux. `tests/vcs/git_vcs_listing_bytes.rs::files_probes_skip_worktree_with_original_bytes`
 
 ## staged_listing
-- Recursive listing: success stops after one request; failure retries without recursion and uses the second answer or error. `changes/staged_listing_tests.rs::staged_listing_retries_without_recursion`
-- Both bounded requests return raw stdout, including NUL and non-UTF-8 bytes. `changes/staged_listing_tests.rs::staged_listing_retries_without_recursion`
+- One bounded recursive listing; a failure is reply_error's answer (NotAWorkingCopy, Failed or Unavailable) with no non-recursive run. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
+- Returns raw stdout, including NUL and non-UTF-8 bytes. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
 
 ## git_resolve_revision
 - Option-like name: returns None without a request. `reads/git_resolve_revision_tests.rs::resolve_revision_peels_only_non_options`

@@ -5,5 +5,4 @@ use std::path::Path;
 
 pub(crate) fn staged_listing(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<u8>, VcsError> {
     reply_bytes(run.reply(&read_request(dir, &["ls-files", "-z", "-s", "-t", "--recurse-submodules"], policy))?)
-        .or_else(|_| reply_bytes(run.reply(&read_request(dir, &["ls-files", "-z", "-s", "-t"], policy))?))
 }

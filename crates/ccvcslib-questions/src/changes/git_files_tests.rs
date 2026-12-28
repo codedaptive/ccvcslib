@@ -11,7 +11,6 @@ use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
 fn files_requests_and_answers() {
     let dir = Path::new("repo");
     let staged = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t", "--recurse-submodules"][..];
-    let retry = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t"][..];
     let other = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-o", "--exclude-standard"][..];
     let ok = |bytes: &[u8]| GitReply::Ok(bytes.to_vec());
     let empty = WorkingCopyFiles::default();
@@ -41,7 +40,7 @@ fn files_requests_and_answers() {
             Ok(WorkingCopyFiles { untracked: vec![OsStr::from_bytes(b"caf\xff").into()], ..empty.clone() })),
         (vec![ok(b""), ok(b"z\0\0a/\0")], vec![staged, other], vec![],
             Ok(WorkingCopyFiles { untracked: vec!["z".into(), "a/".into()], ..empty })),
-        (vec![outside(), GitReply::Unavailable], vec![staged, retry], vec![], Err(VcsError::Unavailable)),
+        (vec![outside(), ok(b"H 100644 abcd 0\tfile\0")], vec![staged], vec![], Err(VcsError::NotAWorkingCopy)),
         (vec![ok(b"H 100644 abcd 0\tfile\0"), outside()], vec![staged, other], vec![], Err(VcsError::NotAWorkingCopy)),
     ] {
         let run = script(replies);
