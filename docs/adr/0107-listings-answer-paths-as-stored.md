@@ -1,4 +1,4 @@
-# ADR 0107: questions 4 and 6 answer paths as stored
+# ADR 0107: questions 4, 5 and 6 answer paths as stored
 
 - Date: 2026-12-28
 - Decided by: creator (#5922: preserve exact bytes in native path APIs, never substitute), through Ccvcslib-Orc #5924,
@@ -8,6 +8,8 @@
 - New section 48: `WorkingCopyFiles`' three lists and `untracked_folders`, `ignored_folders` and
   `nested_repositories` answer `Vec<PathBuf>` holding the bytes git printed on macOS and Linux; elsewhere a name that
   is not UTF-8 is `Failed`, as question 27's is.
+- Question 4's recursion into active submodules is stated, with no fallback to a non-recursive listing: a failed
+  recursive listing is `reply_error`'s answer (Kong #5961).
 - No listing is decoded as text; question 4's skip-worktree check looks for the path's own bytes.
 - A public type change, so 1.7.0 under rule 17; internal, no release. Batch row 45.
 

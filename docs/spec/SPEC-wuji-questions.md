@@ -57,7 +57,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 42 | Neon defensive review (creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542): only a runnable file counts as the git found on `PATH`, and an empty `PATHEXT` is taken as `.EXE` (46) | this file |
 | 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
-| 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
+| 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4, 5 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
 | 46 | Ting Extract (creator #5944, Designer-Ting #42765; 1.7.0, internal): question 101, the tracked entries with each active submodule's own, paths as stored (49) | this file |
 
 ## 1. Conventions every new question keeps
@@ -2383,9 +2383,9 @@ Tests:
   question 46); `.x` and `..x` (names, asked as they are); in a `blob:none` partial clone,
   a file whose blob is absent (`Failed`) and a path with nothing there (`None`).
 
-## 48. Questions 4 and 6 answer paths as stored (1.7.0, internal; creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924, for Ting)
+## 48. Questions 4, 5 and 6 answer paths as stored (1.7.0, internal; creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924, for Ting)
 
-Question 4 (`files`) and question 6's three listings (`untracked_folders`, `ignored_folders`, `nested_repositories`)
+Question 4 (`files`), question 5's `ignored_folders` and question 6's `untracked_folders` and `nested_repositories`
 answered names as `String`, read from git's `ls-files -z` output with every byte that is not UTF-8 replaced by U+FFFD.
 A name that is not UTF-8 so came back as a name that exists nowhere: checked on git 2.x on macOS, index names
 `caf\xe9` and `caf\xff` both came back as `caf\u{FFFD}`, two files as one name; and question 4's skip-worktree check
@@ -2401,6 +2401,13 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
 - **A folder entry.** An entry that git prints ending in `/` (an untracked or ignored folder git does not enter)
   keeps its trailing `/` byte in the `PathBuf`, so a caller tells it from a file as before. The whole-folder entry
   (`.` or `./`) is still left out.
+- **Recursion into submodules.** Question 4's index listing, and the one question 6's `nested_repositories` reads, is
+  one `ls-files -z -s -t --recurse-submodules`: an active submodule's tracked files are listed, prefixed with its path,
+  in place of its gitlink; a gitlink git does not recurse into (not initialised, not active) is listed as a `160000`
+  entry and answered in `nested`. There is no fallback: a failed recursive listing is `reply_error`'s answer
+  (`Failed`, or `NotAWorkingCopy`), never a non-recursive listing in its place, so question 4 never answers a
+  different set without saying so, and question 101 (section 49) recurses into exactly the same gitlinks. No git at
+  or above the floor is known to refuse this listing on a valid working copy.
 - **No decode anywhere.** Each listing is split on NUL as bytes and never passes through text. Question 4's
   skip-worktree check asks for the file at `dir` joined with the path's own bytes, so it looks for the file git named.
 - **Unchanged.** What each question lists, its git runs and its limits. A repository whose names are all UTF-8 lists
@@ -2410,17 +2417,20 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
 
 Tests:
 - Question 4, real git: tracked `caf\xe9` and `caf\xff` come back as two distinct paths with those bytes (the index
-  made as in section 42; macOS and Linux). On Linux (rule 18, file paths: APFS cannot hold such a name): an untracked
+  written with `git update-index -z --index-info`, which takes each path's bytes as they are; macOS and Linux). On Linux (rule 18, file paths: APFS cannot hold such a name): an untracked
   non-UTF-8 file listed with its bytes; a present skip-worktree non-UTF-8 file listed and an absent one left out;
   nothing else left out.
-- Question 6, real git: `nested_repositories` with a gitlink at a non-UTF-8 path (the index made as in section 42);
-  on Linux, `untracked_folders` and `ignored_folders` each with a non-UTF-8 folder, kept with its trailing `/`.
+- Questions 5 and 6, real git: `nested_repositories` with a gitlink at a non-UTF-8 path (the index written with
+  `git update-index -z --index-info`, which takes each path's bytes as they are); on Linux, `ignored_folders` and
+  `untracked_folders` each with a non-UTF-8 folder, kept with its trailing `/`.
 - Question 4, real git, a top repository with an active submodule, a deinitialised submodule and index names
   `caf\xe9` and `caf\xff` at both levels: the active submodule's tracked files come back in `tracked`, prefixed, and
   its gitlink is not in `nested`; the deinitialised gitlink is in `nested`; an untracked file inside the active
   submodule is in neither `tracked` nor `untracked`; a tracked file deleted from disk stays in `tracked`; a
   skip-worktree file missing from disk is left out; the four non-UTF-8 names come back distinct, with their bytes
   (the on-disk rows on Linux, rule 18).
+- Question 4 and `nested_repositories` when the recursive listing fails (a submodule whose `.git` names a missing
+  folder): `Failed`, with no non-recursive answer.
 - A repository of UTF-8 names, one not ASCII, answers the same names as before.
 - The NUL split as bytes: pure rows for empty entries, `.` and `./`, a trailing `/`, and non-UTF-8 bytes kept.
 
@@ -2462,6 +2472,6 @@ Tests (real git):
   `NestedRepository` entry; the set of recursed gitlinks equals question 4's.
 - An untracked file inside the active submodule: not listed.
 - In the submodule, a skip-worktree file (`LeftOut`) and a deleted file (`Missing`).
-- Two distinct non-UTF-8 names, `caf\xe9` and `caf\xff`, in the top index and in the submodule's index (indexes made
-  as in section 42): four distinct paths with those bytes (macOS and Linux; the on-disk rows on Linux, rule 18).
+- Two distinct non-UTF-8 names, `caf\xe9` and `caf\xff`, in the top index and in the submodule's index (each index
+  written with `git update-index -z --index-info`): four distinct paths with those bytes (macOS and Linux; the on-disk rows on Linux, rule 18).
 - A repository with no submodules answers question 15's entries exactly.
