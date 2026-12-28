@@ -8,13 +8,19 @@ use std::path::Path;
 fn listing() {
     let dir = Path::new("repo");
     for (reply, expected) in [
-        (Ok(GitReply::Ok(b"build/\0src/\0src/a.log\0".to_vec())), Ok(vec!["build/".into(), "src/".into(), "src/a.log".into()])),
+        (Ok(GitReply::Ok(b"build/\0src/\0src/a.log\0".to_vec())), Ok(vec![b"build/".as_slice(), b"src/", b"src/a.log"])),
+        #[cfg(unix)]
+        (Ok(GitReply::Ok(b"out\xff/\0".to_vec())), Ok(vec![b"out\xff/".as_slice()])),
         (Ok(GitReply::Ok(b"./\0".to_vec())), Ok(vec![])),
         (Ok(GitReply::NotAWorkingCopy), Err(VcsError::NotAWorkingCopy)),
         (Err(VcsError::Unavailable), Err(VcsError::Unavailable)),
     ] {
         let run = ScriptedGitRun::new(vec![GitScripted::Reply(reply)]);
-        assert_eq!(git_ignored_folders(&run, GitEnvPolicy::Hook, dir), expected);
+        let answer = git_ignored_folders(&run, GitEnvPolicy::Hook, dir);
+        match expected {
+            Ok(names) => assert_eq!(answer.unwrap().iter().map(|p| p.as_os_str().as_encoded_bytes()).collect::<Vec<_>>(), names),
+            Err(error) => assert_eq!(answer, Err(error)),
+        }
         assert_read(&run, dir, &["ls-files", "-z", "-o", "-i", "--exclude-standard", "--directory"]);
     }
 }

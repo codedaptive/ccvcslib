@@ -180,7 +180,7 @@ impl Vcs for GitVcs {
         git_is_ignored(&RealGitRun, &RealGitFiles, self.policy, dir, path)
     }
 
-    fn ignored_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_ignored_folders(&RealGitRun, self.policy, dir)
     }
 
@@ -188,8 +188,7 @@ impl Vcs for GitVcs {
         git_ignore_rule_files(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
-    /// `git_nested_repositories`; No Tensile call site today.
-    fn nested_repositories(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn nested_repositories(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_nested_repositories(&RealGitRun, self.policy, dir)
     }
 
@@ -197,7 +196,7 @@ impl Vcs for GitVcs {
         Ok(git_own_repository(&RealGitFiles, dir))
     }
 
-    fn untracked_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn untracked_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_untracked_folders(&RealGitRun, self.policy, dir)
     }
 

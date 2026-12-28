@@ -95,7 +95,7 @@ pub trait Vcs {
     /// with its files (`sub/y.log`); an ignored file in any other folder is listed by itself. The fork's
     /// `listIgnoredDirs` and `listGitIgnoredDirectories` (fork :870-881, :605-630; the latter names its root a second
     /// time, the folder the call already runs in). Callers keep their own filtering.
-    fn ignored_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError>;
+    fn ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError>;
 
     /// 5. The ignore-rule files the fork reads for `dir`'s working copy, in reading order: first the exclude file in
     /// the store `dir`'s own store entry names (for a linked worktree that is its per-worktree folder, which git
@@ -108,7 +108,7 @@ pub trait Vcs {
 
     /// 6. The nested repositories `dir`'s working copy tracks by revision, in listing order.
     /// The fork's `discoverEmbeddedRepoRoots` gitlink pass (fork :1196-1212).
-    fn nested_repositories(&self, dir: &Path) -> Result<Vec<String>, VcsError>;
+    fn nested_repositories(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError>;
 
     /// 6. Whether the folder holds a repository of its own, read from the folder's own entry alone: none, one of its
     /// own (distinct code to index), or another working copy of a repository stored elsewhere. A system that cannot
@@ -120,7 +120,7 @@ pub trait Vcs {
     /// 6. The untracked, not-ignored entries under `dir`, relative to `dir`, the whole-`dir` entry left out: a wholly
     /// untracked folder is one entry ending in `/`. The fork's `discoverEmbeddedRepoRoots`
     /// untracked pass (fork :1179-1190); the caller keeps its `/`-ending and defaults filter.
-    fn untracked_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError>;
+    fn untracked_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError>;
 
     /// 7. The store `dir`'s working copy shares with its siblings, joined onto `dir` when git prints it relative (an
     /// absolute one as it is), not canonicalized; NotAWorkingCopy outside one; Failed when the answer is not valid
@@ -318,7 +318,7 @@ pub trait Vcs {
 
     /// 27. The untracked, not-ignored entries under `dir`, relative to `dir`, in the system's order: a nested
     /// repository is one entry ending in `/`. Each name is kept as the system printed it; off unix one name that is
-    /// not UTF-8 makes the whole listing Failed. Never decoded lossily, unlike `files(dir).untracked`. Runs with no
+    /// not UTF-8 makes the whole listing Failed. Never decoded lossily. Runs with no
     /// time limit: a build id that hashes this listing would be unknown were it stopped. A system that cannot answer
     /// keeps this default, Unavailable. Answers what Tensile's runners ask for a folder's listing and a repository's
     /// untracked paths, and what Tensile's build id asks for the untracked files it hashes.

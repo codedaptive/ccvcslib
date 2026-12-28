@@ -37,8 +37,10 @@ fn staged_listing_retries_without_recursion() {
     let first = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t", "--recurse-submodules"][..];
     let retry = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t"][..];
     for (replies, args, expected) in [
-        (vec![GitReply::Ok(b"x\0".to_vec())], vec![first], Ok("x\0".into())),
-        (vec![outside(), GitReply::Ok(b"y\0".to_vec())], vec![first, retry], Ok("y\0".into())),
+        (vec![GitReply::Ok(b"x\0".to_vec())], vec![first], Ok(b"x\0".to_vec())),
+        (vec![GitReply::Ok(b"caf\xff\0".to_vec())], vec![first], Ok(b"caf\xff\0".to_vec())),
+        (vec![outside(), GitReply::Ok(b"y\0".to_vec())], vec![first, retry], Ok(b"y\0".to_vec())),
+        (vec![outside(), GitReply::Ok(b"caf\xe9\0".to_vec())], vec![first, retry], Ok(b"caf\xe9\0".to_vec())),
         (vec![outside(), GitReply::Unavailable], vec![first, retry], Err(VcsError::Unavailable)),
     ] {
         let run = script(replies);

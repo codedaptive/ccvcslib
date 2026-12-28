@@ -366,9 +366,10 @@
 - Rejects malformed records. `listed_blob_ids_tests.rs::listed_blob_ids_reads_the_blob_ids`
 
 ## listed_entries
-- Drops empty entries and whole-directory markers. `listed_entries_tests.rs::listing_drops_empty_and_whole_working_directory_entries`
+- Splits on NUL bytes and drops empty entries, `.` and `./`. `listed_entries_tests.rs::listing_drops_empty_and_whole_working_directory_entries`
 - Preserves order and repetitions. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
-- Preserves path spelling including slashes. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
+- Keeps trailing `/`, `./x` and entries that resemble but do not exactly match whole-directory markers. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
+- On Unix, keeps non-UTF-8 bytes in file and folder names. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
 
 ## ls_tree_record
 - Separates mode, type, ID and space-padded size from the path at the first tab. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
@@ -594,7 +595,9 @@
 - Rejects abbreviated IDs, boundary markers and carriage returns. `parse_revision_lines_tests.rs::parse_revision_lines_reads_one_full_id_per_line_or_fails`
 
 ## parse_staged_entries
-- Preserves complete paths in entry order. `parse_staged_entries_tests.rs::unit_a_preserves_paths_and_entry_order`
+- Splits on NUL bytes and keeps each path after the first tab in entry order. `parse_staged_entries_tests.rs::unit_a_preserves_paths_and_entry_order`
+- On Unix, distinct non-UTF-8 names keep their exact bytes. `parse_staged_entries_tests.rs::staged_entries_keep_non_utf8_bytes`
+- Off Unix, one non-UTF-8 path makes the entire listing Failed. `parse_staged_entries_tests.rs::one_non_utf8_name_fails_the_staged_listing`
 - Skips records without a tab. `parse_staged_entries_tests.rs::unit_a_skips_entries_without_tabs`
 - Marks S but not H as skip-worktree. `parse_staged_entries_tests.rs::unit_a_marks_s_but_not_h_as_skip_worktree`
 - Recognizes mode 160000 after the tag. `parse_staged_entries_tests.rs::unit_a_detects_gitlink_mode_after_tag`
