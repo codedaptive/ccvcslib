@@ -19,6 +19,9 @@ pub fn git_files_contract(fixture: &impl GitFilesFixture) {
 
     assert_eq!(files.read_bytes(&file).map_err(|e| e.kind()), Ok(b"a\0\xff\n".to_vec()), "file bytes");
     assert_eq!(files.read_bytes(&missing).map_err(|e| e.kind()), Err(NotFound), "missing read");
+    #[cfg(unix)]
+    assert_eq!(files.canonical(&link).map_err(|e| e.kind()), Ok(fixture.cwd().join(&file)), "canonical link target");
+    assert_eq!(files.canonical(&missing).map_err(|e| e.kind()), Err(NotFound), "canonical missing");
     assert!(!files.exists(&missing), "missing exists");
     assert!(files.exists(&file), "file exists");
     let mut entries = files.read_dir(&folder).unwrap_or_else(|e| panic!("folder entries: {e}"));

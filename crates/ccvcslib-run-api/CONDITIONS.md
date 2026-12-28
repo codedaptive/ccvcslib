@@ -147,6 +147,10 @@
 - Resolves a relative path against the working directory. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 - An empty path returns InvalidInput. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
 
+## GitFiles::canonical
+- Resolves a link to its target under the scripted working directory on Unix. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+- A missing path returns NotFound. `git_files_contract_tests.rs::scripted_git_files_meets_contract`
+
 ## RunFolder::make
 - Creates a fresh ccvcslib-run directory under the temporary folder. `run_folder_tests.rs::run_folder_creates_and_removes_a_fresh_directory`
 - A missing temporary folder returns Failed. `run_folder_tests.rs::run_folder_creates_and_removes_a_fresh_directory`

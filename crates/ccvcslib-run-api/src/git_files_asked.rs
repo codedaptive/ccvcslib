@@ -17,4 +17,5 @@ pub enum GitFilesAsked {
     TempDir,
     FreshName(PathBuf, String),
     Absolute(PathBuf),
+    Canonical(PathBuf),
 }

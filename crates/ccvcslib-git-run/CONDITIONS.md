@@ -75,6 +75,10 @@
 - Resolves a relative path against the working directory. `git_files_tests.rs::real_git_files_meets_contract`
 - An empty path returns InvalidInput. `git_files_tests.rs::real_git_files_meets_contract`
 
+## RealGitFiles::canonical
+- Resolves a link to its target's absolute path on Unix. `git_files_tests.rs::real_git_files_meets_contract`
+- A missing path returns NotFound. `git_files_tests.rs::real_git_files_meets_contract`
+
 ## CallScope::enter
 - An inner control temporarily replaces the outer deadline. `call_scope_tests.rs::unit_call_scope_drop_restores_the_outer_call`
 - Starts with no locks. `call_scope_tests.rs::unit_call_scope_note_locks_left_keeps_each_call_its_own_list`
