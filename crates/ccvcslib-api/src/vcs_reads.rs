@@ -85,7 +85,7 @@ pub trait VcsReads {
     /// with its files (`sub/y.log`); an ignored file in any other folder is listed by itself. The fork's
     /// `listIgnoredDirs` and `listGitIgnoredDirectories` (fork :870-881, :605-630; the latter names its root a second
     /// time, the folder the call already runs in). Callers keep their own filtering.
-    fn ignored_folders(&self, _dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn ignored_folders(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -102,7 +102,7 @@ pub trait VcsReads {
 
     /// 6. The nested repositories `dir`'s working copy tracks by revision, in listing order.
     /// The fork's `discoverEmbeddedRepoRoots` gitlink pass (fork :1196-1212).
-    fn nested_repositories(&self, _dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn nested_repositories(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -116,7 +116,7 @@ pub trait VcsReads {
     /// 6. The untracked, not-ignored entries under `dir`, relative to `dir`, the whole-`dir` entry left out: a wholly
     /// untracked folder is one entry ending in `/`. The fork's `discoverEmbeddedRepoRoots`
     /// untracked pass (fork :1179-1190); the caller keeps its `/`-ending and defaults filter.
-    fn untracked_folders(&self, _dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn untracked_folders(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
@@ -269,7 +269,7 @@ pub trait VcsReads {
 
     /// 27. The untracked, not-ignored entries under `dir`, relative to `dir`, in the system's order: a nested
     /// repository is one entry ending in `/`. Each name is kept as the system printed it; off unix one name that is
-    /// not UTF-8 makes the whole listing Failed. Never decoded lossily, unlike `files(dir).untracked`. Runs with no
+    /// not UTF-8 makes the whole listing Failed. Never decoded lossily. Runs with no
     /// time limit: a build id that hashes this listing would be unknown were it stopped. A system that cannot answer
     /// keeps this default, Unavailable. Answers what Tensile's runners ask for a folder's listing and a repository's
     /// untracked paths, and what Tensile's build id asks for the untracked files it hashes.
@@ -732,19 +732,19 @@ impl<T: Vcs + ?Sized> VcsReads for T {
     fn is_ignored(&self, dir: &Path, path: &Path) -> Result<bool, VcsError> {
         Vcs::is_ignored(self, dir, path)
     }
-    fn ignored_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Vcs::ignored_folders(self, dir)
     }
     fn ignore_rule_files(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Vcs::ignore_rule_files(self, dir)
     }
-    fn nested_repositories(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn nested_repositories(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Vcs::nested_repositories(self, dir)
     }
     fn own_repository(&self, dir: &Path) -> Result<OwnRepository, VcsError> {
         Vcs::own_repository(self, dir)
     }
-    fn untracked_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn untracked_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Vcs::untracked_folders(self, dir)
     }
     fn shared_store(&self, dir: &Path) -> Result<PathBuf, VcsError> {

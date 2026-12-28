@@ -53,7 +53,7 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::is_ignored(vcs, dir, path))
     }
 
-    fn ignored_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn ignored_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         self.run(|vcs| Vcs::ignored_folders(vcs, dir))
     }
 
@@ -61,7 +61,7 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::ignore_rule_files(vcs, dir))
     }
 
-    fn nested_repositories(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn nested_repositories(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         self.run(|vcs| Vcs::nested_repositories(vcs, dir))
     }
 
@@ -69,7 +69,7 @@ impl Vcs for GitVcsUnder {
         self.run(|vcs| Vcs::own_repository(vcs, dir))
     }
 
-    fn untracked_folders(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
+    fn untracked_folders(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         self.run(|vcs| Vcs::untracked_folders(vcs, dir))
     }
 

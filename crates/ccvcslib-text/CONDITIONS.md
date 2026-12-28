@@ -94,6 +94,11 @@
 - Drops trailing whitespace. `common_dir_tests.rs::common_dir_joins_the_first_line_to_the_git_dir_and_resolves_it_by_name`
 - Returns no directory for an empty first line. `common_dir_tests.rs::common_dir_joins_the_first_line_to_the_git_dir_and_resolves_it_by_name`
 
+## escaped_bytes
+- Keeps ASCII `cafe` and multibyte UTF-8 `café` unchanged. `escaped_bytes_tests.rs::escaped_bytes_keeps_utf8_and_escapes_each_invalid_byte`
+- Escapes invalid bytes in `caf\xe9`, `a\x80b` and `\xff` as lowercase hex, preserving surrounding text. `escaped_bytes_tests.rs::escaped_bytes_keeps_utf8_and_escapes_each_invalid_byte`
+- Escapes both bytes of a truncated sequence separately as `x\xe2\x82`. `escaped_bytes_tests.rs::escaped_bytes_keeps_utf8_and_escapes_each_invalid_byte`
+
 ## exclude_pathspec
 - Rejects empty, absolute or NUL-containing paths. `exclude_pathspec_tests.rs::exclude_pathspec_refuses_unusable_paths`
 - Rejects empty, dot or parent components. `exclude_pathspec_tests.rs::exclude_pathspec_refuses_unusable_paths`
@@ -366,9 +371,10 @@
 - Rejects malformed records. `listed_blob_ids_tests.rs::listed_blob_ids_reads_the_blob_ids`
 
 ## listed_entries
-- Drops empty entries and whole-directory markers. `listed_entries_tests.rs::listing_drops_empty_and_whole_working_directory_entries`
+- Splits on NUL bytes and drops empty entries, `.` and `./`. `listed_entries_tests.rs::listing_drops_empty_and_whole_working_directory_entries`
 - Preserves order and repetitions. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
-- Preserves path spelling including slashes. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
+- Keeps trailing `/`, `./x` and entries that resemble but do not exactly match whole-directory markers. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
+- On Unix, keeps non-UTF-8 bytes in file and folder names. `listed_entries_tests.rs::listing_preserves_order_and_entry_spelling`
 
 ## ls_tree_record
 - Separates mode, type, ID and space-padded size from the path at the first tab. `ls_tree_record_tests.rs::ls_tree_record_splits_or_names_the_record`
@@ -594,7 +600,9 @@
 - Rejects abbreviated IDs, boundary markers and carriage returns. `parse_revision_lines_tests.rs::parse_revision_lines_reads_one_full_id_per_line_or_fails`
 
 ## parse_staged_entries
-- Preserves complete paths in entry order. `parse_staged_entries_tests.rs::unit_a_preserves_paths_and_entry_order`
+- Splits on NUL bytes and keeps each path after the first tab in entry order. `parse_staged_entries_tests.rs::unit_a_preserves_paths_and_entry_order`
+- On Unix, distinct non-UTF-8 names keep their exact bytes. `parse_staged_entries_tests.rs::staged_entries_keep_non_utf8_bytes`
+- Off Unix, one non-UTF-8 path fails the entire listing with `Failed("path is not valid UTF-8: caf\xe9")`. `parse_staged_entries_tests.rs::one_non_utf8_name_fails_the_staged_listing`
 - Skips records without a tab. `parse_staged_entries_tests.rs::unit_a_skips_entries_without_tabs`
 - Marks S but not H as skip-worktree. `parse_staged_entries_tests.rs::unit_a_marks_s_but_not_h_as_skip_worktree`
 - Recognizes mode 160000 after the tag. `parse_staged_entries_tests.rs::unit_a_detects_gitlink_mode_after_tag`
@@ -642,7 +650,7 @@
 - Splits at NUL and drops empty fields. `parse_untracked_entries_tests.rs::parse_untracked_entries_splits_on_nul_keeping_order_repeats_and_bytes`
 - Preserves path order and repeats. `parse_untracked_entries_tests.rs::parse_untracked_entries_splits_on_nul_keeping_order_repeats_and_bytes`
 - Accepts a final path without NUL. `parse_untracked_entries_tests.rs::parse_untracked_entries_splits_on_nul_keeping_order_repeats_and_bytes`
-- Keeps non-UTF-8 bytes on Unix and refuses them elsewhere. `parse_untracked_entries_tests.rs::parse_untracked_entries_splits_on_nul_keeping_order_repeats_and_bytes`
+- Keeps non-UTF-8 bytes on Unix; elsewhere the entire listing fails with `Failed("path is not valid UTF-8: odd\xff")`. `parse_untracked_entries_tests.rs::parse_untracked_entries_splits_on_nul_keeping_order_repeats_and_bytes`
 
 ## parse_working_copy_changes
 - Groups changed, untracked and conflicted paths in Git order. `parse_working_copy_changes_tests.rs::parse_working_copy_changes_sorts_each_record_by_kind_in_gits_order`
@@ -668,7 +676,7 @@
 ## path_from_bytes
 - Keeps non-UTF-8 bytes on Unix. `path_from_bytes_tests.rs::a_non_utf8_name_keeps_its_bytes_on_unix`
 - Preserves UTF-8 names. `path_from_bytes_tests.rs::a_utf8_name_round_trips`
-- Fails on non-UTF-8 names outside Unix. `path_from_bytes_tests.rs::a_non_utf8_name_is_failed_off_unix`
+- Off Unix, names the complete invalid path in `Failed("path is not valid UTF-8: caf\xe9.ts")`. `path_from_bytes_tests.rs::a_non_utf8_name_is_failed_off_unix`
 
 ## paths_in_the_way
 - Intersects changed paths with staged and working tree differences. `paths_in_the_way_tests.rs::paths_in_the_way_lists_changed_paths_that_differ_locally_and_the_named_one`

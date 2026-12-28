@@ -22,5 +22,5 @@ fn a_utf8_name_round_trips() {
 #[test]
 fn a_non_utf8_name_is_failed_off_unix() {
     use ccvcslib_data::VcsError;
-    assert_eq!(path_from_bytes(b"caf\xe9.ts"), Err(VcsError::Failed("path is not valid UTF-8".into())));
+    assert_eq!(path_from_bytes(b"caf\xe9.ts"), Err(VcsError::Failed("path is not valid UTF-8: caf\\xe9.ts".into())));
 }

@@ -16,7 +16,7 @@ fn batches_only_paths_needing_hashes() {
             Err(VcsError::Failed("hash-object printed 1 ids for 2 paths".into()))),
         (mixed, Some(GitReply::Failed("unreadable".into())), Err(VcsError::Failed("unreadable".into()))),
         #[cfg(not(unix))]
-        (&[b"\xff".as_slice()][..], None, Err(VcsError::Failed("path is not valid UTF-8".into()))),
+        (&[b"\xff".as_slice()][..], None, Err(VcsError::Failed("path is not valid UTF-8: \\xff".into()))),
     ] {
         let top = Path::new("work");
         let files = ScriptedGitFiles::new(vec![

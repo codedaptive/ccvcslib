@@ -1,4 +1,4 @@
-use super::lookup::{lookup, read};
+use super::lookup::{lookup, read, target};
 use super::{tree, ScriptedGitFiles, Tree};
 use crate::{GitFiles, GitFilesAsked as Asked, PathKind, ScriptedPath};
 use std::io;
@@ -101,5 +101,14 @@ impl GitFiles for ScriptedGitFiles {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         Ok(self.cwd.join(path))
+    }
+
+    fn canonical(&self, path: &Path) -> io::Result<PathBuf> {
+        let tree = paths(self, Asked::Canonical(path.into()));
+        let resolved = target(&tree, path)?;
+        match lookup(&tree, resolved, false)? {
+            ScriptedPath::Unreachable(kind) => Err((*kind).into()),
+            _ => Ok(self.cwd.join(resolved)),
+        }
     }
 }

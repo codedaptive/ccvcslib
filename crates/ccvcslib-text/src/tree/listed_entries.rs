@@ -1,7 +1,9 @@
-//! `listed_entries`: the entries of a NUL-separated `ls-files` listing.
+use crate::parse_untracked_entries;
+use ccvcslib_data::VcsError;
+use std::path::PathBuf;
 
-/// Splits `text` on NUL, in order and spelled as listed, leaving out empty entries and the whole working
-/// directory (`.` or `./`), which a `--directory` listing prints when everything under it is one entry.
-pub fn listed_entries(text: &str) -> Vec<String> {
-    text.split('\0').filter(|entry| !matches!(*entry, "" | "." | "./")).map(str::to_string).collect()
+pub fn listed_entries(stdout: &[u8]) -> Result<Vec<PathBuf>, VcsError> {
+    let mut entries = parse_untracked_entries(stdout)?;
+    entries.retain(|path| !matches!(path.as_os_str().as_encoded_bytes(), b"." | b"./"));
+    Ok(entries)
 }

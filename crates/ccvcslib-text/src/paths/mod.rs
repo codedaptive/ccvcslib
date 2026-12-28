@@ -1,5 +1,6 @@
 mod unquote_c_path;
 mod parse_partial_paths;
+mod escaped_bytes;
 mod path_from_bytes;
 mod stdin_path_line;
 mod utf8_character_count;
@@ -30,6 +31,8 @@ mod unquote_c_path_tests;
 #[cfg(test)]
 mod utf8_character_count_tests;
 #[cfg(test)]
+mod escaped_bytes_tests;
+#[cfg(test)]
 mod path_from_bytes_tests;
 #[cfg(test)]
 mod exclude_pathspec_tests;
@@ -43,6 +46,7 @@ pub(crate) use unquote_c_path::unquote_c_path;
 
 pub use check_cone_paths::check_cone_paths;
 pub use check_usable_path::check_usable_path;
+pub use escaped_bytes::escaped_bytes;
 pub use exclude_pathspec::exclude_pathspec;
 pub use normalize_by_name::normalize_by_name;
 pub use parse_partial_paths::parse_partial_paths;

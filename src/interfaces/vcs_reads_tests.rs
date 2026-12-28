@@ -1,6 +1,6 @@
 // codechi:test zut
 use crate::{ChangesSince, GitVcs, Listing, Revision, SeriesRange, VcsError, VcsReads};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const DIR: &str = "/nonexistent-ccvcslib-test";
 
@@ -43,6 +43,13 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
     }
     let (dir, id) = (Path::new(DIR), Revision("a".repeat(40)));
     let range = || SeriesRange { base: id.clone(), tip: id.clone() };
+    for (method, answer) in [
+        ("ignored_folders", NoCapability.ignored_folders(dir)),
+        ("nested_repositories", NoCapability.nested_repositories(dir)),
+        ("untracked_folders", NoCapability.untracked_folders(dir)),
+    ] {
+        assert_eq!(answer, Err::<Vec<PathBuf>, _>(VcsError::Unavailable), "{method}");
+    }
     assert_unavailable!(
         revision(dir),
         resolve_revision(dir, "HEAD"),
@@ -52,11 +59,8 @@ fn every_vcs_reads_method_defaults_to_unavailable() {
         tracked_changes(dir),
         files(dir),
         is_ignored(dir, Path::new("file")),
-        ignored_folders(dir),
         ignore_rule_files(dir),
-        nested_repositories(dir),
         own_repository(dir),
-        untracked_folders(dir),
         shared_store(dir),
         sibling_working_copies(dir),
         working_copy_root(dir),

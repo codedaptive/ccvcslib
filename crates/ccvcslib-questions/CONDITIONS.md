@@ -339,13 +339,36 @@
 - Lists ordinary staged entries as tracked. `changes/git_files_tests.rs::files_requests_and_answers`
 - Drops a missing skip-worktree file. `changes/git_files_tests.rs::files_requests_and_answers`
 - Keeps a present skip-worktree file. `changes/git_files_tests.rs::files_requests_and_answers`
-- Splits untracked names on NUL and drops empty entries. `changes/git_files_tests.rs::files_requests_and_answers`
+- Splits untracked names on NUL bytes, drops empty entries and keeps trailing slashes. `changes/git_files_tests.rs::files_requests_and_answers`
+- On Unix, keeps non-UTF-8 tracked and untracked names byte for byte. `changes/git_files_tests.rs::files_requests_and_answers`
+- On Unix, probes skip-worktree paths with the original bytes under `dir`, keeping present files and omitting missing ones. `changes/git_files_tests.rs::files_requests_and_answers`
 - Returns a staged listing failure without asking for untracked files. `changes/git_files_tests.rs::files_requests_and_answers`
 - Returns an untracked listing failure instead of a partial answer. `changes/git_files_tests.rs::files_requests_and_answers`
 - On git, class 3 (contract: GitVcs reaches files): separates tracked files, nested repositories and untracked files while excluding ignored files. `tests/vcs/git_vcs_listing.rs::files_lists_tracked_nested_and_untracked_but_not_ignored`
+- On git, class 1 (spec 48): distinct non-UTF-8 index names stay distinct on Unix. `tests/vcs/git_vcs_listing_bytes.rs::files_preserves_distinct_non_utf8_index_names`
+- On git, class 1 (spec 48): UTF-8 tracked and untracked names keep their spelling. `tests/vcs/git_vcs_listing_bytes.rs::files_preserves_utf8_names`
+- On git, class 1 (spec 48): an untracked name keeps its non-UTF-8 bytes on Linux. `tests/vcs/git_vcs_listing_bytes.rs::files_preserves_non_utf8_untracked_name`
+- On git, class 1 (spec 48): only present skip-worktree files with non-UTF-8 names are listed on Linux. `tests/vcs/git_vcs_listing_bytes.rs::files_probes_skip_worktree_with_original_bytes`
 
 ## staged_listing
-- Recursive listing: success stops after one request; failure retries without recursion and uses the second answer or error. `changes/staged_listing_tests.rs::staged_listing_retries_without_recursion`
+- One bounded recursive listing; a failure is reply_error's answer (NotAWorkingCopy, Failed or Unavailable) with no non-recursive run. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
+- Returns the parsed recursive entries with their flags and native path bytes only after a successful plain listing and gitlink check. `changes/staged_listing_tests.rs::staged_listing_is_one_recursive_run_with_no_fallback`
+- On git, class 1 (spec 48): tracked files of active submodules keep their prefixes and distinct non-UTF-8 names on Unix; inactive gitlinks stay nested and untracked submodule files are excluded. `tests/vcs/git_vcs_listing_bytes.rs::files_lists_submodules_with_non_utf8_index_names`
+- On git, class 1 (spec 48): on Linux the same names on disk remain distinct at both levels. `tests/vcs/git_vcs_listing_bytes.rs::files_lists_submodules_with_non_utf8_on_disk_names`
+
+## account_gitlinks
+- An exact 160000 match needs no further request; a slash prefix requires a bounded plain listing in the submodule, with deeper gitlinks checked against the same recursive entries. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- A missing gitlink or a recursed plain listing that returns NotAWorkingCopy or Failed gives `submodule not listed: <gitlink>` with the whole path from the root, preserving `café` and escaping only invalid bytes as in `caf\xe9`. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- Root plain listing errors, Unavailable and Stopped propagate unchanged. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- On git, class 1 (spec 48): a gitfile naming a missing folder fails both questions with `submodule not listed: sub`. `tests/vcs/git_vcs_listing_bytes.rs::submodule_whose_gitfile_names_a_missing_folder_fails`
+- On git, class 1 (spec 48): moving the git folder away fails both questions with `submodule not listed: sub`. `tests/vcs/git_vcs_listing_bytes.rs::submodule_whose_git_folder_moved_away_fails`
+- On git, class 1 (spec 48): moving a nested git folder away fails both questions with `submodule not listed: a/b`. `tests/vcs/git_vcs_listing_bytes.rs::nested_submodule_whose_git_folder_moved_away_fails`
+
+## require_empty_index
+- An absent gitlink must have an empty index and the same top level by bytes after resolving links on both paths before the plain listing runs there. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- A different canonical top, failure to resolve either path, a nonempty index or a refused check gives `submodule not listed` with the gitlink path; Unavailable and Stopped propagate. `changes/account_gitlinks_tests.rs::account_gitlinks_checks_each_recursed_index_against_the_root_listing`
+- On git, class 1 (spec 48): a linked working directory still admits an empty active submodule. `tests/vcs/git_vcs_listing_bytes.rs::empty_index_submodule_through_a_linked_dir_has_no_entries`
+- On git, class 1 (spec 48): an empty active submodule contributes neither tracked files nor a nested entry to either question. `tests/vcs/git_vcs_listing_bytes.rs::submodule_with_an_empty_index_has_no_entries`
 
 ## git_resolve_revision
 - Option-like name: returns None without a request. `reads/git_resolve_revision_tests.rs::resolve_revision_peels_only_non_options`
@@ -355,6 +378,8 @@
 
 ## git_nested_repositories
 - Staged listing: keeps only gitlinks in order regardless of status tag and propagates listing failure. `working_copy/git_nested_repositories_tests.rs::nested_repositories_keeps_only_gitlinks_in_listing_order`
+- On Unix, a gitlink path keeps its non-UTF-8 bytes. `working_copy/git_nested_repositories_tests.rs::nested_repositories_keeps_only_gitlinks_in_listing_order`
+- On git, class 1 (spec 48): both nested listings preserve a non-UTF-8 gitlink name on Unix. `tests/vcs/git_vcs_listing_bytes.rs::nested_repositories_preserves_non_utf8_gitlink`
 - On git, class 3 (contract: GitVcs reaches nested_repositories): lists gitlink paths and none before a gitlink is present. `tests/vcs/git_vcs_listing.rs::nested_repositories_are_the_gitlinks`
 
 ## fixed_diff_request
@@ -817,6 +842,9 @@
 - Retains both a collapsed folder and its listed children in git order. `src/ignore/git_ignored_folders_tests.rs::listing`
 - The whole working directory is not an entry. `src/ignore/git_ignored_folders_tests.rs::listing`
 - Git and runner failures propagate. `src/ignore/git_ignored_folders_tests.rs::listing`
+- Keeps the trailing `/` byte and, on Unix, non-UTF-8 bytes of an ignored folder. `src/ignore/git_ignored_folders_tests.rs::listing`
+- Off Unix, one non-UTF-8 folder fails the listing with `Failed("path is not valid UTF-8: caf\xe9/")`, including the trailing slash. `src/ignore/git_ignored_folders_tests.rs::listing`
+- On git, class 1 (spec 48): a non-UTF-8 ignored folder keeps its bytes and trailing `/` on Linux. `tests/vcs/git_vcs_listing_bytes.rs::ignored_folders_preserves_non_utf8_and_trailing_slash`
 - On git, class 3 (contract: GitVcs reaches ignored_folders): collapses an ignored folder while listing individual ignored files elsewhere. `tests/vcs/git_vcs_listing.rs::ignored_folders_collapse_a_wholly_ignored_folder`
 
 ## git_untracked_folders
@@ -824,6 +852,8 @@
 - Keeps collapsed folders and loose files in git order. `src/ignore/git_untracked_folders_tests.rs::listing`
 - The whole working directory is not an entry. `src/ignore/git_untracked_folders_tests.rs::listing`
 - Git and runner failures propagate. `src/ignore/git_untracked_folders_tests.rs::listing`
+- Keeps the trailing `/` byte and, on Unix, non-UTF-8 bytes of an untracked folder. `src/ignore/git_untracked_folders_tests.rs::listing`
+- On git, class 1 (spec 48): a non-UTF-8 untracked folder keeps its bytes and trailing `/` on Linux. `tests/vcs/git_vcs_listing_bytes.rs::untracked_folders_preserves_non_utf8_and_trailing_slash`
 - On git, class 3 (contract: GitVcs reaches untracked_folders): collapses a wholly untracked folder but lists loose files elsewhere. `tests/vcs/git_vcs_listing.rs::untracked_folders_collapse_a_wholly_untracked_folder`
 - On git, class 1 (spec 3, q36): lists an untracked clone once with a trailing slash. `tests/vcs/git_vcs_listing.rs::untracked_folders_list_an_untracked_clone_as_one_entry`
 

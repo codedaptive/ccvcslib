@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 /// `git ls-files -z -o --exclude-standard` in `dir`, read by `parse_untracked_entries`: with no pathspec git lists
 /// only under `dir`, paths relative to it, in its own order; a nested repository is one entry ending in `/`. `-z`
-/// keeps each name's bytes unquoted. Not `git_files`' untracked list, which decodes names lossily. One git call
+/// keeps each name's bytes unquoted. One git call
 /// with no time limit, since a listing stopped under load would leave a build id that hashes it unknown; with
 /// `GIT_READ_CONFIG` before `ls-files`, `GIT_ENV_STORED` and `GIT_READ_ENV`.
 pub fn git_untracked_entries(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {

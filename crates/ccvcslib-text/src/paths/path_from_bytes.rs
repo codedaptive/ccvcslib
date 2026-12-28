@@ -13,7 +13,8 @@ pub fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf, VcsError> {
 /// would name a different file. Failed when the bytes are not UTF-8.
 #[cfg(not(unix))]
 pub fn path_from_bytes(bytes: &[u8]) -> Result<PathBuf, VcsError> {
+    use crate::escaped_bytes;
     String::from_utf8(bytes.to_vec())
         .map(PathBuf::from)
-        .map_err(|_| VcsError::Failed("path is not valid UTF-8".into()))
+        .map_err(|_| VcsError::Failed(format!("path is not valid UTF-8: {}", escaped_bytes(bytes)).into()))
 }

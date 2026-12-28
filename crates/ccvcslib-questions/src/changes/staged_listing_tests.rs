@@ -1,8 +1,10 @@
 // codechi:test zut
 use super::staged_listing;
-use ccvcslib_data::{GitEnvPolicy::Hook, VcsError};
-use ccvcslib_run_api::{GitAsked, GitLimit, GitReply, GitScripted, ScriptedGitRun};
+use ccvcslib_data::{GitEnvPolicy::Hook, VcsError, VcsFailure};
+use ccvcslib_run_api::{GitAsked, GitLimit, GitReply, GitScripted, ScriptedGitFiles, ScriptedGitRun};
 use std::path::Path;
+#[cfg(unix)]
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
 
 pub(super) fn script(replies: Vec<GitReply>) -> ScriptedGitRun {
     ScriptedGitRun::new(replies.into_iter().map(|reply| GitScripted::Reply(Ok(reply))).collect())
@@ -33,16 +35,24 @@ pub(super) fn check(run: &ScriptedGitRun, args: &[&[&str]], limit: GitLimit) {
 }
 
 #[test]
-fn staged_listing_retries_without_recursion() {
+fn staged_listing_is_one_recursive_run_with_no_fallback() {
     let first = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t", "--recurse-submodules"][..];
-    let retry = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t"][..];
+    let plain = &["-c", "diff.autoRefreshIndex=false", "ls-files", "-z", "-s", "-t"][..];
+    let failed = GitReply::Exit { status: Some(128), stderr: "fatal: bad submodule".into(), args: vec![], signal: None };
+    let files = ScriptedGitFiles::new(vec![], None);
+    let entry = GitReply::Ok(b"H 100644 abcd 0\tx\0".to_vec());
     for (replies, args, expected) in [
-        (vec![GitReply::Ok(b"x\0".to_vec())], vec![first], Ok("x\0".into())),
-        (vec![outside(), GitReply::Ok(b"y\0".to_vec())], vec![first, retry], Ok("y\0".into())),
-        (vec![outside(), GitReply::Unavailable], vec![first, retry], Err(VcsError::Unavailable)),
+        (vec![entry.clone(), GitReply::Ok(vec![])], vec![first, plain], Ok(vec![("x".into(), false, false)])),
+        #[cfg(unix)]
+        (vec![GitReply::Ok(b"S 160000 abcd 0\tcaf\xff\0".to_vec()); 2], vec![first, plain],
+            Ok(vec![(OsStr::from_bytes(b"caf\xff").into(), true, true)])),
+        (vec![entry, outside()], vec![first, plain], Err(VcsError::NotAWorkingCopy)),
+        (vec![outside(), GitReply::Ok(b"y\0".to_vec())], vec![first], Err(VcsError::NotAWorkingCopy)),
+        (vec![failed, GitReply::Ok(b"y\0".to_vec())], vec![first], Err(VcsError::Failed(VcsFailure::new("fatal: bad submodule", Some(128))))),
+        (vec![GitReply::Unavailable, GitReply::Ok(b"y\0".to_vec())], vec![first], Err(VcsError::Unavailable)),
     ] {
         let run = script(replies);
-        assert_eq!(staged_listing(&run, Hook, Path::new("repo")), expected);
+        assert_eq!(staged_listing(&run, &files, Hook, Path::new("repo")), expected);
         check(&run, &args, GitLimit::Bounded);
     }
 }

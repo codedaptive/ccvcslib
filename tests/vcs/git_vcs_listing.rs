@@ -37,9 +37,9 @@ fn files_lists_tracked_nested_and_untracked_but_not_ignored() {
     std::fs::create_dir_all(repo.join("newdir")).unwrap();
     std::fs::write(repo.join("newdir/f.txt"), "f\n").unwrap();
     let expected = WorkingCopyFiles {
-        tracked: strings(&[".gitignore", "README.md", "src/deep/sub/leaf.ts"]),
-        nested: strings(&["vendor/nested"]),
-        untracked: strings(&["newdir/f.txt"]),
+        tracked: [".gitignore", "README.md", "src/deep/sub/leaf.ts"].into_iter().map(PathBuf::from).collect(),
+        nested: vec![PathBuf::from("vendor/nested")],
+        untracked: vec![PathBuf::from("newdir/f.txt")],
     };
     assert_eq!(GitVcs::default().files(&repo), Ok(expected));
 }
@@ -68,7 +68,9 @@ fn ignored_folders_collapse_a_wholly_ignored_folder() {
     std::fs::write(repo.join("build/top.bin"), "b\n").unwrap();
     std::fs::write(repo.join("debug.log"), "l\n").unwrap();
     std::fs::write(repo.join("src/trace.log"), "l\n").unwrap();
-    assert_eq!(GitVcs::default().ignored_folders(&repo), Ok(strings(&["build/", "debug.log", "src/trace.log"])));
+    let paths = GitVcs::default().ignored_folders(&repo).unwrap();
+    assert_eq!(paths.iter().map(|p| p.as_os_str().as_encoded_bytes()).collect::<Vec<_>>(),
+        vec![b"build/".as_slice(), b"debug.log", b"src/trace.log"]);
 }
 
 #[test]
@@ -79,7 +81,9 @@ fn untracked_folders_collapse_a_wholly_untracked_folder() {
     std::fs::write(repo.join("newdir/inner/f.txt"), "f\n").unwrap();
     std::fs::write(repo.join("newdir/g.txt"), "g\n").unwrap();
     std::fs::write(repo.join("src/loose.ts"), "l\n").unwrap();
-    assert_eq!(GitVcs::default().untracked_folders(&repo), Ok(strings(&["newdir/", "src/loose.ts"])));
+    let paths = GitVcs::default().untracked_folders(&repo).unwrap();
+    assert_eq!(paths.iter().map(|p| p.as_os_str().as_encoded_bytes()).collect::<Vec<_>>(),
+        vec![b"newdir/".as_slice(), b"src/loose.ts"]);
 }
 
 #[test]
@@ -105,7 +109,7 @@ fn nested_repositories_are_the_gitlinks() {
     assert_eq!(GitVcs::default().nested_repositories(&repo), Ok(vec![]));
     init_repo(&repo.join("vendor/nested"));
     git(&repo, &["add", "vendor/nested"]);
-    assert_eq!(GitVcs::default().nested_repositories(&repo), Ok(strings(&["vendor/nested"])));
+    assert_eq!(GitVcs::default().nested_repositories(&repo), Ok(vec![PathBuf::from("vendor/nested")]));
 }
 
 #[test]
@@ -114,5 +118,7 @@ fn untracked_folders_list_an_untracked_clone_as_one_entry() {
     let repo = init_repo(&tmp.join("repo"));
     init_repo(&repo.join("clone"));
     std::fs::write(repo.join("loose.ts"), "l\n").unwrap();
-    assert_eq!(GitVcs::default().untracked_folders(&repo), Ok(strings(&["clone/", "loose.ts"])));
+    let paths = GitVcs::default().untracked_folders(&repo).unwrap();
+    assert_eq!(paths.iter().map(|p| p.as_os_str().as_encoded_bytes()).collect::<Vec<_>>(),
+        vec![b"clone/".as_slice(), b"loose.ts"]);
 }

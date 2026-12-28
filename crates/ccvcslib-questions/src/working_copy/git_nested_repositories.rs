@@ -1,14 +1,15 @@
-use ccvcslib_run_api::GitRun;
-use ccvcslib_text::parse_staged_entries;
 use crate::staged_listing;
 use ccvcslib_data::{GitEnvPolicy, VcsError};
-use std::path::Path;
+use ccvcslib_run_api::{GitFiles, GitRun};
+use std::path::{Path, PathBuf};
 
-/// The gitlink paths of `staged_listing` in `dir`, in listing order, whatever their status tag: the only part of the
-/// staged listing the fork's `discoverEmbeddedRepoRoots` (4fdda779 src/extraction/index.ts:1196-1212) uses.
-pub fn git_nested_repositories(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<String>, VcsError> {
-    let listing = staged_listing(run, policy, dir)?;
-    Ok(parse_staged_entries(&listing)
+pub fn git_nested_repositories(
+    run: &impl GitRun,
+    files: &impl GitFiles,
+    policy: GitEnvPolicy,
+    dir: &Path,
+) -> Result<Vec<PathBuf>, VcsError> {
+    Ok(staged_listing(run, files, policy, dir)?
         .into_iter()
         .filter(|(_, is_gitlink, _)| *is_gitlink)
         .map(|(path, _, _)| path)

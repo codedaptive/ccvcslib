@@ -18,4 +18,5 @@ pub trait GitFiles {
     fn temp_dir(&self) -> PathBuf;
     fn fresh_name(&self, dir: &Path, stem: &str) -> PathBuf;
     fn absolute(&self, path: &Path) -> io::Result<PathBuf>;
+    fn canonical(&self, path: &Path) -> io::Result<PathBuf>;
 }
