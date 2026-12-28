@@ -57,6 +57,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 42 | Neon defensive review (creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542): only a runnable file counts as the git found on `PATH`, and an empty `PATHEXT` is taken as `.EXE` (46) | this file |
 | 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
+| 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2380,3 +2381,38 @@ Tests:
   Linux; the tree made with `mktree -z`, as in section 42); a name holding a newline; `./x`, `../x`, `a/./b` and `a/../b` (`Failed` before git runs, here and in
   question 46); `.x` and `..x` (names, asked as they are); in a `blob:none` partial clone,
   a file whose blob is absent (`Failed`) and a path with nothing there (`None`).
+
+## 48. Questions 4 and 6 answer paths as stored (1.7.0, internal; creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924, for Ting)
+
+Question 4 (`files`) and question 6's three listings (`untracked_folders`, `ignored_folders`, `nested_repositories`)
+answered names as `String`, read from git's `ls-files -z` output with every byte that is not UTF-8 replaced by U+FFFD.
+A name that is not UTF-8 so came back as a name that exists nowhere: checked on git 2.x on macOS, index names
+`caf\xe9` and `caf\xff` both came back as `caf\u{FFFD}`, two files as one name; and question 4's skip-worktree check
+looked for that false name, so on Linux a present non-UTF-8 skip-worktree file was left out (creator #5918). Creator's
+ruling (#5922): preserve exact bytes in native path APIs, never substitute.
+
+- **The answer types.** `WorkingCopyFiles`' `tracked`, `nested` and `untracked` become `Vec<PathBuf>`, and
+  `untracked_folders`, `ignored_folders` and `nested_repositories` answer `Result<Vec<PathBuf>, VcsError>`. Each path
+  is relative to `dir`, in the order git printed it, as before.
+- **The bytes.** On macOS and Linux each path holds the bytes git printed for that entry, exactly, as question 15's
+  `TrackedEntry.path` and question 27's entries do. Elsewhere one name that is not UTF-8 makes the whole answer
+  `Failed`, as question 27's does. No name is ever replaced, and no entry is left out for its name.
+- **A folder entry.** An entry that git prints ending in `/` (an untracked or ignored folder git does not enter)
+  keeps its trailing `/` byte in the `PathBuf`, so a caller tells it from a file as before. The whole-folder entry
+  (`.` or `./`) is still left out.
+- **No decode anywhere.** Each listing is split on NUL as bytes and never passes through text. Question 4's
+  skip-worktree check asks for the file at `dir` joined with the path's own bytes, so it looks for the file git named.
+- **Unchanged.** What each question lists, its git runs and its limits. A repository whose names are all UTF-8 lists
+  the same names. Questions 15 and 27 are unchanged.
+- **The version.** A public type change in `Vcs`, `VcsReads` and `WorkingCopyFiles`. The first number stays 1 (rule
+  17), so it moves the second: 1.7.0. It stays on `develop`, internal, with no release (creator).
+
+Tests:
+- Question 4, real git: tracked `caf\xe9` and `caf\xff` come back as two distinct paths with those bytes (the index
+  made as in section 42; macOS and Linux). On Linux (rule 18, file paths: APFS cannot hold such a name): an untracked
+  non-UTF-8 file listed with its bytes; a present skip-worktree non-UTF-8 file listed and an absent one left out;
+  nothing else left out.
+- Question 6, real git: `nested_repositories` with a gitlink at a non-UTF-8 path (the index made as in section 42);
+  on Linux, `untracked_folders` and `ignored_folders` each with a non-UTF-8 folder, kept with its trailing `/`.
+- A repository of UTF-8 names, one not ASCII, answers the same names as before.
+- The NUL split as bytes: pure rows for empty entries, `.` and `./`, a trailing `/`, and non-UTF-8 bytes kept.
