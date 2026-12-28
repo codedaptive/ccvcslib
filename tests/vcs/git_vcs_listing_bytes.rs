@@ -201,9 +201,8 @@ fn empty_index_submodule_through_a_linked_dir_has_no_entries() {
     let tmp = TempDir::new("listing-submodule-empty-index-linked");
     let repo = repo_with_submodule(&tmp);
     git(&repo.join("sub"), &["rm", "-r", "-q", "--cached", "."]);
-    assert!(repo.starts_with("/private/var"), "unexpected canonical repository path: {repo:?}");
-    let linked_repo = Path::new("/").join(repo.strip_prefix("/private").unwrap());
-    assert!(linked_repo.exists());
+    std::os::unix::fs::symlink(repo.parent().unwrap(), tmp.join("linked")).unwrap();
+    let linked_repo = tmp.join("linked/repo");
     assert_ne!(linked_repo, linked_repo.canonicalize().unwrap());
     let vcs = GitVcs::default();
     let files = vcs.files(&linked_repo).unwrap();
