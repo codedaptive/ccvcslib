@@ -57,6 +57,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 42 | Neon defensive review (creator #4514; Ccvcslib-Orc #4520, Coord-lib #4542): only a runnable file counts as the git found on `PATH`, and an empty `PATHEXT` is taken as `.EXE` (46) | this file |
 | 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
+| 45 | Ting sev 1 (creator #5918, Ccvcslib-Orc #5920): questions 4 and 6's `String` listings answer `Failed` naming the entry on a name that is not UTF-8, never a replaced name (48) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -2380,3 +2381,35 @@ Tests:
   Linux; the tree made with `mktree -z`, as in section 42); a name holding a newline; `./x`, `../x`, `a/./b` and `a/../b` (`Failed` before git runs, here and in
   question 46); `.x` and `..x` (names, asked as they are); in a `blob:none` partial clone,
   a file whose blob is absent (`Failed`) and a path with nothing there (`None`).
+
+## 48. A listing of names as text never replaces a byte (creator #5918, Ccvcslib-Orc #5920, for Ting)
+
+Question 4 (`files`) and question 6's three listings (`untracked_folders`, `ignored_folders`, `nested_repositories`)
+answer names as `String`. They read git's `ls-files -z` output as text with every byte that is not UTF-8 replaced by
+U+FFFD, so a name that is not UTF-8 came back as a name that exists nowhere: checked on git 2.x on macOS, index names
+`caf\xe9` and `caf\xff` both came back as `caf\u{FFFD}`, two files as one name, and question 4's skip-worktree check
+then looked for that false name, so on Linux a present non-UTF-8 skip-worktree file was left out (creator #5918).
+
+- **The rule.** In each of these four questions, every name git prints is read as bytes and must be UTF-8. One name
+  that is not makes the whole answer `Failed`, its text naming the entry with each byte that is not UTF-8 written as
+  `\xNN` (two lowercase hex digits), so the message itself is exact. No name is ever replaced, and no listing is
+  answered in part. This is how question 13 answered before 1.3.0 (section 42) and how question 39's text fields
+  answer.
+- **Where a name is checked.** On the bytes git printed, before anything else reads it: question 4's skip-worktree
+  check runs only on a name that passed, so it never asks about a name git did not print. Question 4's `tracked`,
+  `nested` and `untracked` lists are all checked; so is the listing question 6's `nested_repositories` reads.
+- **Exact names are already answered.** A caller that needs every name a repository can hold asks question 15
+  (`tracked_entries`) and question 27 (`untracked_entries`), whose paths are `PathBuf`, bytes kept on macOS and Linux.
+  Ting moves to them.
+- **Unchanged.** No signature and no type changes. A repository whose names are all UTF-8 gets the answer it got
+  before. Other questions that read git's output as text keep their own rules. A fix, so its release moves the third
+  number (rule 17); no public release is asked for (creator).
+
+Tests:
+- Question 4 in a repository holding tracked `caf\xe9` and `caf\xff` (macOS and Linux; the index made as in section
+  42): `Failed`, naming `caf\xe9`; the same with one untracked non-UTF-8 file; the same with a skip-worktree non-UTF-8
+  entry; a repository of UTF-8 names (one not ASCII) answers as before.
+- Question 6: `untracked_folders` and `ignored_folders` each with one non-UTF-8 entry (`Failed`, naming it);
+  `nested_repositories` with a gitlink at a non-UTF-8 path (`Failed`, naming it).
+- The `\xNN` writing of a name: a pure row per byte class (ASCII, valid multibyte kept as it is, a lone continuation
+  byte, a truncated sequence).
