@@ -20,6 +20,7 @@ mod git_vcs_index_entries;
 mod git_vcs_is_sparse;
 mod git_vcs_lineage;
 mod git_vcs_listing;
+mod git_vcs_listing_bytes;
 mod git_vcs_missing_folder;
 mod git_vcs_object_writes;
 mod git_vcs_process_cap;
