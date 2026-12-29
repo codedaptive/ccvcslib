@@ -1,8 +1,7 @@
 // codechi:test zit
 #![cfg(unix)]
-//! The controlled GitVcs surface against real repositories, hooks and slot locks.
-//! `kill(pid, 0)` requires unsafe: it probes whether the hook's child still exists.
 
+use crate::shell_quote::shell_quote;
 use crate::test_repo::{init_repo, TempDir};
 use ccvcslib::{CallControl, CancelHandle, GitVcs, Stop, Vcs, VcsError};
 use std::time::{Duration, Instant};
@@ -38,7 +37,7 @@ fn gone_by(pid: libc::pid_t, until: Instant) -> bool {
 #[test]
 fn cancellation_stops_commit_and_hook_child() {
     use crate::git_fixture::git_out;
-    use crate::git_vcs_process_cap::{shell_quote, write_hook};
+    use crate::git_vcs_process_cap::write_hook;
     use ccvcslib::Revision;
 
     let tmp = TempDir::new("under-cancel");
@@ -78,7 +77,6 @@ fn cancellation_stops_commit_and_hook_child() {
 
 #[test]
 fn deadline_stops_remote_refs() {
-    use crate::git_vcs_process_cap::shell_quote;
     use crate::test_repo::git;
     use std::os::unix::fs::PermissionsExt;
 
@@ -117,7 +115,7 @@ fn deadline_stops_remote_refs() {
 
 #[test]
 fn deadline_stops_commit_child_and_frees_slots() {
-    use crate::git_vcs_process_cap::{shell_quote, spawn_child, wait_child, write_hook, Children};
+    use crate::git_vcs_process_cap::{spawn_child, wait_child, write_hook, Children};
 
     for deadline in DEADLINES {
         let tmp = TempDir::new("under-deadline");

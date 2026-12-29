@@ -107,6 +107,93 @@ fn implicit_folders_reject_file_removal_and_move_or_remove_their_descendants() {
 }
 
 #[test]
+fn implicit_parent_lists_new_children_once_and_keeps_descendants() {
+    use GitFilesAsked::*;
+    let dir = Path::new("implicit");
+    let files = ScriptedGitFiles::new(vec![
+        (dir.join("deep/a"), ScriptedPath::File(b"a".to_vec())),
+        (dir.join("deep/b"), ScriptedPath::File(b"b".to_vec())),
+        (dir.join("old"), ScriptedPath::File(b"old".to_vec())),
+        ("alias".into(), ScriptedPath::Link(dir.into())),
+    ], None);
+    let new = Path::new("alias/new");
+    files.write(new, b"first").unwrap();
+    files.write(new, b"last").unwrap();
+    files.create_new(&dir.join("lock")).unwrap();
+    files.create_dir(&dir.join("sub")).unwrap();
+    let mut entries = files.read_dir(dir).unwrap();
+    entries.sort();
+    assert_eq!(entries, ["deep", "lock", "new", "old", "sub"].map(|name| dir.join(name)));
+    assert_eq!(files.read_bytes(&dir.join("new")).unwrap(), b"last");
+    assert_eq!(files.read_bytes(&dir.join("old")).unwrap(), b"old");
+    assert_eq!(files.read_bytes(&dir.join("deep/a")).unwrap(), b"a");
+    assert_eq!(files.read_bytes(&dir.join("deep/b")).unwrap(), b"b");
+    assert_eq!(files.asked(), [
+        Write(new.into(), b"first".to_vec()), Write(new.into(), b"last".to_vec()),
+        CreateNew(dir.join("lock")), CreateDir(dir.join("sub")), ReadDir(dir.into()),
+        ReadBytes(dir.join("new")), ReadBytes(dir.join("old")),
+        ReadBytes(dir.join("deep/a")), ReadBytes(dir.join("deep/b")),
+    ]);
+}
+
+#[test]
+fn creation_requires_a_reachable_parent_folder() {
+    use ErrorKind::{NotADirectory, NotFound, PermissionDenied};
+    let files = ScriptedGitFiles::new(vec![
+        ("file".into(), ScriptedPath::File(vec![])),
+        ("refused".into(), ScriptedPath::Refused(PermissionDenied)),
+        ("blocked".into(), ScriptedPath::Unreachable(PermissionDenied)),
+    ], None);
+    for (parent, error) in [
+        ("absent", NotFound), ("file", NotADirectory),
+        ("refused", NotADirectory), ("blocked", PermissionDenied),
+    ] {
+        let path = Path::new(parent).join("new");
+        assert_eq!(files.create_new(&path).unwrap_err().kind(), error, "{parent}");
+        assert_eq!(files.write(&path, b"x").unwrap_err().kind(), error, "{parent}");
+    }
+}
+
+#[test]
+fn implicit_folder_rejects_replacement_without_losing_children() {
+    use GitFilesAsked::*;
+    let dir = Path::new("implicit");
+    let alias = Path::new("alias");
+    let child = dir.join("child");
+    let files = ScriptedGitFiles::new(vec![
+        (child.clone(), ScriptedPath::File(b"kept".to_vec())),
+        (alias.into(), ScriptedPath::Link(dir.into())),
+        ("explicit".into(), ScriptedPath::Folder(vec![])),
+    ], None);
+    let folder_error = files.write(Path::new("explicit"), b"x").unwrap_err().kind();
+    for dest in [dir, alias] {
+        assert_eq!(files.write(dest, b"x").unwrap_err().kind(), folder_error, "{dest:?}");
+    }
+    assert_eq!(files.create_new(dir).unwrap_err().kind(), ErrorKind::AlreadyExists);
+    assert_eq!(files.create_dir(dir).unwrap_err().kind(), ErrorKind::AlreadyExists);
+    assert_eq!(files.read_dir(dir).unwrap(), std::slice::from_ref(&child));
+    assert_eq!(files.read_bytes(&child).unwrap(), b"kept");
+    assert_eq!(files.asked(), [
+        Write("explicit".into(), b"x".to_vec()), Write(dir.into(), b"x".to_vec()),
+        Write(alias.into(), b"x".to_vec()), CreateNew(dir.into()), CreateDir(dir.into()),
+        ReadDir(dir.into()), ReadBytes(child),
+    ]);
+}
+
+#[test]
+fn fresh_name_skips_implicit_folders_and_links_under_a_linked_parent() {
+    let dir = Path::new("alias");
+    let files = ScriptedGitFiles::new(vec![
+        (dir.into(), ScriptedPath::Link("target".into())),
+        ("target/fill-0/child".into(), ScriptedPath::File(vec![])),
+        ("target/fill-1".into(), ScriptedPath::Link("missing".into())),
+    ], None);
+    assert_eq!(files.fresh_name(dir, "fill"), dir.join("fill-2"));
+    assert_eq!(files.asked(), [GitFilesAsked::FreshName(dir.into(), "fill".into())]);
+    assert!(!files.exists(&dir.join("fill-2")));
+}
+
+#[test]
 fn kind_distinguishes_links_targets_and_refused_files() {
     use PathKind::{File, Link};
     let files = ScriptedGitFiles::new(

@@ -1,6 +1,4 @@
 // codechi:test zit
-//! The cross-process git cap, hook reentrancy, and the system version against real git.
-//! Cap tests use Unix shell hooks and filters, so they run only on Unix.
 
 use ccvcslib::{GitVcs, SystemVersion, Vcs};
 use crate::test_repo::{init_repo, TempDir};
@@ -9,6 +7,8 @@ use crate::test_repo::{init_repo, TempDir};
 use ccvcslib::{GitEnvPolicy, Revision};
 #[cfg(unix)]
 use crate::git_fixture::git_out;
+#[cfg(unix)]
+use crate::shell_quote::shell_quote;
 #[cfg(unix)]
 use crate::test_repo::git;
 #[cfg(unix)]
@@ -55,11 +55,6 @@ pub(crate) fn write_hook(repo: &Path, script: &str) {
     let hook = repo.join(".git/hooks/pre-commit");
     fs::write(&hook, script).unwrap();
     fs::set_permissions(hook, fs::Permissions::from_mode(0o755)).unwrap();
-}
-
-#[cfg(unix)]
-pub(crate) fn shell_quote(path: &Path) -> String {
-    format!("'{}'", path.to_str().unwrap().replace('\'', "'\\''"))
 }
 
 #[cfg(unix)]

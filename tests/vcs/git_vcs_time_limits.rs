@@ -2,8 +2,7 @@
 
 #[cfg(unix)]
 use crate::git_fixture::git_out;
-#[cfg(unix)]
-use crate::git_vcs_process_cap::shell_quote;
+use crate::shell_quote::shell_quote;
 use crate::test_repo::{git, init_repo, TempDir};
 #[cfg(unix)]
 use crate::test_repo::hook;
@@ -15,14 +14,8 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 fn filter_fixture(repo: &Path, filter: &Path, marker: &Path) {
-    let quote = |path: &Path| {
-        let path = path.to_str().unwrap();
-        #[cfg(windows)]
-        let path = &path.replace('\\', "/");
-        format!("'{}'", path.replace('\'', "'\\''"))
-    };
-    fs::write(filter, format!("#!/bin/sh\ntouch {}\nsleep 5\ncat\n", quote(marker))).unwrap();
-    git(repo, &["config", "filter.wait.clean", &format!("sh {}", quote(filter))]);
+    fs::write(filter, format!("#!/bin/sh\ntouch {}\nsleep 5\ncat\n", shell_quote(marker))).unwrap();
+    git(repo, &["config", "filter.wait.clean", &format!("sh {}", shell_quote(filter))]);
     git(repo, &["config", "filter.wait.required", "true"]);
     fs::write(repo.join(".gitattributes"), "README.md filter=wait\n").unwrap();
     let readme = repo.join("README.md");
@@ -45,6 +38,26 @@ enum Case {
 }
 
 fn tracked_changes_with_limits(case: Case) {
+    let zero = match case {
+        Case::ZeroStuck => Some(("zero_stuck", "stuck for 0 s (setting: CallControl::stuck_limit).")),
+        Case::ZeroTotal => Some(("zero_total", "running for 0 s (setting: CallControl::total_limit).")),
+        _ => None,
+    };
+    if let Some((name, reason)) = zero {
+        if std::env::var_os("CCVCSLIB_ZERO_LIMIT_CHILD").is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", &format!("git_vcs_time_limits::{name}"), "--nocapture"])
+                .env("CCVCSLIB_ZERO_LIMIT_CHILD", name)
+                .output().unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "child failed: {stdout}\n{stderr}");
+            assert!(stdout.contains(&format!("zero-limit child answered: {name}")), "child did not run: {stdout}");
+            assert!(stderr.lines().any(|line| line.starts_with("[ccvcslib] git ")
+                && line.contains(" was stopped: ") && line.ends_with(reason)), "unexpected stderr: {stderr}");
+            return;
+        }
+    }
     let tmp = TempDir::new("time-limits");
     let repo = init_repo(&tmp.join("repo"));
     let marker = tmp.join("filter-started");
@@ -77,6 +90,9 @@ fn tracked_changes_with_limits(case: Case) {
     }
     if !matches!(case, Case::ZeroStuck | Case::ZeroTotal) {
         assert!(marker.exists(), "git did not read from the filter");
+    }
+    if let Some((name, _)) = zero {
+        println!("zero-limit child answered: {name}");
     }
 }
 

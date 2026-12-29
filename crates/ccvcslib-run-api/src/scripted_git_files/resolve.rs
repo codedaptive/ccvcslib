@@ -32,6 +32,11 @@ pub(super) fn child_names<'a>(tree: &'a Tree, parent: &'a Path) -> impl Iterator
     })
 }
 
+pub(super) fn implicit_folder(tree: &Tree, key: &Path) -> bool {
+    !tree.contains_key(key)
+        && (key.as_os_str().is_empty() || child_names(tree, key).next().is_some())
+}
+
 fn link_at<'a>(
     tree: &'a Tree,
     path: &Path,
@@ -46,7 +51,7 @@ fn link_at<'a>(
             Err(ErrorKind::NotADirectory.into())
         }
         Some(ScriptedPath::Unreachable(kind)) if !last => Err((*kind).into()),
-        None if !last && child_names(tree, path).next().is_none() => {
+        None if !last && !implicit_folder(tree, path) => {
             Err(ErrorKind::NotFound.into())
         }
         _ => Ok(None),

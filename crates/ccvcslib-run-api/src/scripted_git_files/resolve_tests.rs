@@ -1,5 +1,5 @@
 // codechi:test zut
-use super::resolve::resolve;
+use super::resolve::{implicit_folder, resolve};
 use super::Tree;
 use crate::ScriptedPath::{self, File, Folder, Link, Other, Refused, Unreachable};
 use std::io::ErrorKind::{self, NotADirectory, NotFound, PermissionDenied};
@@ -75,5 +75,21 @@ fn resolve_walks_the_tree_as_the_disk_does() {
     for &(path, follow_last, expected) in rows {
         let resolved = resolve(&tree, Path::new(path), follow_last).map_err(|error| error.kind());
         assert_eq!(resolved, expected.map(PathBuf::from), "{path} follow_last={follow_last}");
+    }
+}
+
+#[test]
+fn implicit_folder_is_a_path_with_no_entry_of_its_own_above_one() {
+    let tree = tree();
+    let rows = [
+        ("", true),
+        ("/root", true),
+        ("/root/nest", true),
+        ("/root/folder", false),
+        ("/root/folder/a", false),
+        ("/root/gone", false),
+    ];
+    for (path, expected) in rows {
+        assert_eq!(implicit_folder(&tree, Path::new(path)), expected, "{path:?}");
     }
 }

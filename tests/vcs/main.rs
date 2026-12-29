@@ -64,4 +64,5 @@ mod git_vcs_working_copy_reads;
 mod git_vcs_working_copy_writes;
 mod git_vcs_worktree_link;
 mod git_vcs_worktrees;
+mod shell_quote;
 mod test_repo;

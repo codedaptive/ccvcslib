@@ -1,10 +1,10 @@
 // codechi:test zit
-//! Stopped writes report only new locks belonging to the interrupted git run.
 
 use ccvcslib::{CallControl, CancelHandle, Expected, GitVcs, RefMove, Revision, Stop, Vcs, VcsError};
 use crate::git_fixture::git_out;
 #[cfg(unix)]
 use crate::git_fixture::commit_all;
+use crate::shell_quote::shell_quote;
 use crate::test_repo::{git, init_repo, TempDir};
 use std::path::Path;
 use std::time::Duration;
@@ -24,10 +24,8 @@ fn hook(path: &Path, body: &str) {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-// Sleeping scripts need sh on Unix.
 #[cfg(unix)]
 fn sleeper(path: &Path, marker: &Path, lock: Option<&Path>) {
-    use crate::git_vcs_process_cap::shell_quote;
     let create = lock.map_or(String::new(), |p| format!("touch {}\n", shell_quote(p)));
     hook(path, &format!("{create}touch {}\nsleep 300", shell_quote(marker)));
 }
@@ -93,23 +91,22 @@ fn move_refs_new_and_existing_packed_locks() {
     }
 }
 
-// Sleeping filters need sh on Unix.
 #[cfg(unix)]
 fn slow_filter(repo: &Path, script: &Path, marker: &Path) {
     sleeper(script, marker, None);
-    git(repo, &["config", "filter.slow.clean", script.to_str().unwrap()]);
-    git(repo, &["config", "filter.slow.smudge", script.to_str().unwrap()]);
+    let command = shell_quote(script);
+    git(repo, &["config", "filter.slow.clean", &command]);
+    git(repo, &["config", "filter.slow.smudge", &command]);
     std::fs::write(repo.join(".gitattributes"), "README.md filter=slow\n").unwrap();
 }
 
-// Sleeping clean filters need sh on Unix.
 #[cfg(unix)]
 #[test]
 fn stage_all_releases_index_lock() {
     let tmp = TempDir::new("stop-stage-filter");
     let repo = init_repo(&tmp.join("repo"));
-    let marker = tmp.join("ready");
-    slow_filter(&repo, &tmp.join("filter"), &marker);
+    let marker = tmp.join(r"filter's\marker");
+    slow_filter(&repo, &tmp.join("clean filter"), &marker);
     std::fs::write(repo.join("README.md"), "changed\n").unwrap();
     let answer = stalled(&marker, |control| GitVcs::default().under(control).stage_all(&repo));
     assert!(marker.exists(), "clean filter did not run");
@@ -117,10 +114,8 @@ fn stage_all_releases_index_lock() {
     assert!(!repo.join(".git/index.lock").exists());
 }
 
-// Sleeping filters need sh on Unix.
 #[cfg(unix)]
 fn slow_filter_holding_index(repo: &Path, script: &Path, marker: &Path) {
-    use crate::git_vcs_process_cap::shell_quote;
     slow_filter(repo, script, marker);
     hook(script, &format!("test -f {} || exit 1\ntouch {}\nsleep 300",
         shell_quote(&repo.join(".git/index.lock")), shell_quote(marker)));
@@ -163,7 +158,6 @@ fn write_paths_from_releases_index_lock() {
 #[cfg(unix)]
 #[test]
 fn sparse_off_names_index_and_config_locks_linked_worktree() {
-    use crate::git_vcs_process_cap::shell_quote;
     let tmp = TempDir::new("stop-index-hook");
     let repo = init_repo(&tmp.join("repo"));
     std::fs::create_dir_all(repo.join("d")).unwrap();
@@ -190,8 +184,6 @@ fn sparse_off_names_index_and_config_locks_linked_worktree() {
 #[cfg(unix)]
 #[test]
 fn sparse_off_repeat_after_stopped_fill_writes_every_file() {
-    use crate::git_vcs_process_cap::shell_quote;
-
     let tmp = TempDir::new("sparse-off-stopped-fill");
     let repo = init_repo(&tmp.join("repo"));
     let files: &[(&str, &[u8])] = &[
@@ -232,16 +224,15 @@ fn sparse_off_repeat_after_stopped_fill_writes_every_file() {
     assert!(!tags.lines().any(|line| line.starts_with("S ")), "{tags}");
 }
 
-// Windows ends the job before git can clean up.
 #[cfg(windows)]
 #[test]
 fn stage_all_windows_names_index_lock() {
     let tmp = TempDir::new("stop-stage-windows");
     let repo = init_repo(&tmp.join("repo"));
-    let marker = tmp.join("ready");
-    let filter = tmp.join("filter.sh");
-    std::fs::write(&filter, format!("#!/bin/sh\ntouch '{}'\nsleep 300\n", marker.to_string_lossy().replace('\\', "/"))).unwrap();
-    git(&repo, &["config", "filter.slow.clean", &format!("sh '{}'", filter.to_string_lossy().replace('\\', "/"))]);
+    let marker = tmp.join("filter's marker");
+    let filter = tmp.join("clean filter.sh");
+    std::fs::write(&filter, format!("#!/bin/sh\ntouch {}\nsleep 300\n", shell_quote(&marker))).unwrap();
+    git(&repo, &["config", "filter.slow.clean", &format!("sh {}", shell_quote(&filter))]);
     std::fs::write(repo.join(".gitattributes"), "README.md filter=slow\n").unwrap();
     std::fs::write(repo.join("README.md"), "changed\n").unwrap();
     let lock = repo.join(".git/index.lock");
@@ -251,9 +242,6 @@ fn stage_all_windows_names_index_lock() {
     stopped(answer, Stop::Cancelled, &[lock], "stage_all_windows_names_index_lock");
 }
 
-// Windows ends the job before git can clean up. Git runs the reference-transaction hook in its "preparing" state
-// before it takes its ref locks (move_refs_released_lock shows the hook waiting there leaves none), so the hook
-// creates the ref lock itself, as the unix siblings' sleeper does, before it signals ready.
 #[cfg(windows)]
 #[test]
 fn move_refs_windows_names_git_lock() {
@@ -261,9 +249,8 @@ fn move_refs_windows_names_git_lock() {
     let repo = init_repo(&tmp.join("repo"));
     let marker = tmp.join("ready");
     let lock = repo.join(".git/refs/heads/target.lock");
-    let slashed = |path: &Path| path.to_string_lossy().replace('\\', "/");
     std::fs::write(repo.join(".git/hooks/reference-transaction"),
-        format!("#!/bin/sh\ntouch '{}'\ntouch '{}'\nsleep 300\n", slashed(&lock), slashed(&marker))).unwrap();
+        format!("#!/bin/sh\ntouch {}\ntouch {}\nsleep 300\n", shell_quote(&lock), shell_quote(&marker))).unwrap();
     let movement = RefMove { name: "refs/heads/target".into(), expected: Expected::MustNotExist,
         new: Some(Revision(git_out(&repo, &["rev-parse", "HEAD"]))) };
     let answer = stalled(&marker, |control| GitVcs::default().under(control).move_refs(&repo, &[movement], None));

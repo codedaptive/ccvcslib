@@ -1,4 +1,4 @@
-use super::resolve::{child_names, resolve};
+use super::resolve::{child_names, implicit_folder, resolve};
 use super::Tree;
 use crate::ScriptedPath;
 use std::borrow::Cow;
@@ -18,13 +18,10 @@ pub(super) fn lookup<'a>(
     if let Some(entry) = tree.get(&key) {
         return Ok((key, Cow::Borrowed(entry)));
     }
-    if path.as_os_str().is_empty() {
+    if path.as_os_str().is_empty() || !implicit_folder(tree, &key) {
         return Err(ErrorKind::NotFound.into());
     }
     let names: BTreeSet<_> = child_names(tree, &key).collect();
-    if names.is_empty() {
-        return Err(ErrorKind::NotFound.into());
-    }
     let children = names.into_iter().map(PathBuf::from).collect();
     Ok((key, Cow::Owned(ScriptedPath::Folder(children))))
 }

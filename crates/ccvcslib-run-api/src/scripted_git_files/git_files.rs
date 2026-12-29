@@ -1,5 +1,5 @@
 use super::lookup::{lookup, read};
-use super::resolve::resolve;
+use super::resolve::{implicit_folder, resolve};
 use super::{tree, ScriptedGitFiles, Tree};
 use crate::{GitFiles, GitFilesAsked as Asked, PathKind, ScriptedPath};
 use std::io;
@@ -91,7 +91,9 @@ impl GitFiles for ScriptedGitFiles {
         loop {
             let n = self.next_name.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = dir.join(format!("{stem}-{n}"));
-            if !resolve(&tree, &path, false).is_ok_and(|key| tree.contains_key(&key)) {
+            let taken = resolve(&tree, &path, false)
+                .is_ok_and(|key| tree.contains_key(&key) || implicit_folder(&tree, &key));
+            if !taken {
                 return path;
             }
         }
@@ -110,6 +112,7 @@ impl GitFiles for ScriptedGitFiles {
         let (resolved, entry) = lookup(&tree, path, true)?;
         match entry.as_ref() {
             ScriptedPath::Unreachable(kind) => Err((*kind).into()),
+            _ if resolved.as_os_str().is_empty() => Ok(self.cwd.join(".")),
             _ => Ok(self.cwd.join(resolved)),
         }
     }

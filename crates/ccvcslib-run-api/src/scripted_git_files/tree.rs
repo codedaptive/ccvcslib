@@ -1,5 +1,5 @@
 use super::lookup::lookup;
-use super::resolve::resolve;
+use super::resolve::{implicit_folder, resolve};
 use super::Tree;
 use crate::ScriptedPath::{self, File, Folder, Refused, Unreachable};
 use std::io::{self, ErrorKind};
@@ -18,6 +18,9 @@ fn parent(path: &Path) -> Option<&Path> {
 
 fn list(tree: &mut Tree, path: &Path) -> io::Result<()> {
     let Some(dir) = parent(path) else { return Ok(()) };
+    if implicit_folder(tree, dir) {
+        return Ok(());
+    }
     let Some(Folder(entries)) = tree.get_mut(dir) else {
         return Err(ErrorKind::NotFound.into());
     };
@@ -34,9 +37,12 @@ fn unlist(tree: &mut Tree, path: &Path) {
 }
 
 pub(super) fn write(tree: &mut Tree, path: &Path, bytes: Vec<u8>) -> io::Result<()> {
+    if path.as_os_str().is_empty() {
+        return Err(ErrorKind::NotFound.into());
+    }
     let dest = resolve(tree, path, true)?;
     writable(tree, &dest)?;
-    if matches!(tree.get(&dest), Some(Folder(_))) {
+    if matches!(tree.get(&dest), Some(Folder(_))) || implicit_folder(tree, &dest) {
         return Err(io::Error::other("is a folder"));
     }
     list(tree, &dest)?;
@@ -45,9 +51,12 @@ pub(super) fn write(tree: &mut Tree, path: &Path, bytes: Vec<u8>) -> io::Result<
 }
 
 pub(super) fn create(tree: &mut Tree, path: &Path, entry: ScriptedPath) -> io::Result<()> {
+    if path.as_os_str().is_empty() {
+        return Err(ErrorKind::NotFound.into());
+    }
     let key = resolve(tree, path, false)?;
     writable(tree, &key)?;
-    if tree.contains_key(&key) {
+    if tree.contains_key(&key) || implicit_folder(tree, &key) {
         return Err(ErrorKind::AlreadyExists.into());
     }
     list(tree, &key)?;
