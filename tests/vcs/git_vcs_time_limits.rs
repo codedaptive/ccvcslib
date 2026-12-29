@@ -6,6 +6,7 @@ use crate::shell_quote::shell_quote;
 use crate::test_repo::{git, init_repo, TempDir};
 #[cfg(unix)]
 use crate::test_repo::hook;
+use crate::zero_limit_child::zero_limit_child;
 use ccvcslib::{CallControl, GitVcs, Vcs, VcsError};
 #[cfg(unix)]
 use ccvcslib::{HookedCommit, RefValue, Revision};
@@ -45,16 +46,7 @@ fn tracked_changes_with_limits(case: Case) {
     };
     if let Some((name, reason)) = zero {
         if std::env::var_os("CCVCSLIB_ZERO_LIMIT_CHILD").is_none() {
-            let output = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", &format!("git_vcs_time_limits::{name}"), "--nocapture"])
-                .env("CCVCSLIB_ZERO_LIMIT_CHILD", name)
-                .output().unwrap();
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(output.status.success(), "child failed: {stdout}\n{stderr}");
-            assert!(stdout.contains(&format!("zero-limit child answered: {name}")), "child did not run: {stdout}");
-            assert!(stderr.lines().any(|line| line.starts_with("[ccvcslib] git ")
-                && line.contains(" was stopped: ") && line.ends_with(reason)), "unexpected stderr: {stderr}");
+            zero_limit_child(name, reason);
             return;
         }
     }

@@ -1,4 +1,6 @@
-use super::resolve::{child_names, implicit_folder, resolve};
+use super::child_names::child_names;
+use super::implicit_folder::implicit_folder;
+use super::resolve::resolve;
 use super::Tree;
 use crate::ScriptedPath;
 use std::borrow::Cow;

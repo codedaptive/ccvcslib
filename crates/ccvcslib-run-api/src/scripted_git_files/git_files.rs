@@ -1,5 +1,6 @@
+use super::implicit_folder::implicit_folder;
 use super::lookup::{lookup, read};
-use super::resolve::{implicit_folder, resolve};
+use super::resolve::resolve;
 use super::{tree, ScriptedGitFiles, Tree};
 use crate::{GitFiles, GitFilesAsked as Asked, PathKind, ScriptedPath};
 use std::io;

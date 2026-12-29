@@ -1,5 +1,6 @@
+use super::implicit_folder::implicit_folder;
 use super::lookup::lookup;
-use super::resolve::{implicit_folder, resolve};
+use super::resolve::resolve;
 use super::Tree;
 use crate::ScriptedPath::{self, File, Folder, Refused, Unreachable};
 use std::io::{self, ErrorKind};
@@ -36,15 +37,20 @@ fn unlist(tree: &mut Tree, path: &Path) {
     }
 }
 
+fn reject_folder(tree: &Tree, dest: &Path) -> io::Result<()> {
+    if matches!(tree.get(dest), Some(Folder(_))) || implicit_folder(tree, dest) {
+        return Err(io::Error::other("is a folder"));
+    }
+    Ok(())
+}
+
 pub(super) fn write(tree: &mut Tree, path: &Path, bytes: Vec<u8>) -> io::Result<()> {
     if path.as_os_str().is_empty() {
         return Err(ErrorKind::NotFound.into());
     }
     let dest = resolve(tree, path, true)?;
     writable(tree, &dest)?;
-    if matches!(tree.get(&dest), Some(Folder(_))) || implicit_folder(tree, &dest) {
-        return Err(io::Error::other("is a folder"));
-    }
+    reject_folder(tree, &dest)?;
     list(tree, &dest)?;
     tree.insert(dest, File(bytes));
     Ok(())
@@ -92,7 +98,11 @@ pub(super) fn rename(tree: &mut Tree, from: &Path, to: &Path) -> io::Result<()> 
     let to: &Path = &resolve(tree, to, false)?;
     writable(tree, from)?;
     writable(tree, to)?;
-    let folder = matches!(lookup(tree, from, false)?.1.as_ref(), Folder(_));
+    let (_, source) = lookup(tree, from, false)?;
+    if matches!(source.as_ref(), File(_)) {
+        reject_folder(tree, to)?;
+    }
+    let folder = matches!(source.as_ref(), Folder(_));
     list(tree, to)?;
     if from == to {
         return Ok(());

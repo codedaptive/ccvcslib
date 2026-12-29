@@ -1,35 +1,8 @@
 // codechi:test zut
-use super::resolve::{implicit_folder, resolve};
-use super::Tree;
-use crate::ScriptedPath::{self, File, Folder, Link, Other, Refused, Unreachable};
+use super::resolve::resolve;
+use super::test_tree::tree;
 use std::io::ErrorKind::{self, NotADirectory, NotFound, PermissionDenied};
 use std::path::{Path, PathBuf};
-
-fn tree() -> Tree {
-    let mut entries: Vec<(String, ScriptedPath)> = [
-        ("/root/folder", Folder(vec![])),
-        ("/root/folder/a", File(vec![])),
-        ("/root/other", Other),
-        ("/root/refused", Refused(PermissionDenied)),
-        ("/root/denied", Unreachable(PermissionDenied)),
-        ("/root/absolute", Link("/root/folder".into())),
-        ("/root/nest/inner/relative", Link("../../folder/a".into())),
-        ("/root/nest/beside", Link("inner".into())),
-        ("/root/to_file", Link("folder/a".into())),
-        ("/root/to_slash", Link("folder/a/".into())),
-        ("/root/chain", Link("to_file".into())),
-        ("/root/to_missing", Link("gone".into())),
-        ("../up/folder/a", File(vec![])),
-        ("rel/link", Link("../../up/folder".into())),
-        ("/hop/41", File(vec![])),
-    ]
-    .into_iter()
-    .map(|(path, entry)| (path.to_owned(), entry))
-    .collect();
-    let hop = |hop: u32| (format!("/hop/{hop}"), Link((hop + 1).to_string().into()));
-    entries.extend((0..41).map(hop));
-    entries.into_iter().map(|(path, entry)| (PathBuf::from(path), entry)).collect()
-}
 
 #[test]
 fn resolve_walks_the_tree_as_the_disk_does() {
@@ -75,21 +48,5 @@ fn resolve_walks_the_tree_as_the_disk_does() {
     for &(path, follow_last, expected) in rows {
         let resolved = resolve(&tree, Path::new(path), follow_last).map_err(|error| error.kind());
         assert_eq!(resolved, expected.map(PathBuf::from), "{path} follow_last={follow_last}");
-    }
-}
-
-#[test]
-fn implicit_folder_is_a_path_with_no_entry_of_its_own_above_one() {
-    let tree = tree();
-    let rows = [
-        ("", true),
-        ("/root", true),
-        ("/root/nest", true),
-        ("/root/folder", false),
-        ("/root/folder/a", false),
-        ("/root/gone", false),
-    ];
-    for (path, expected) in rows {
-        assert_eq!(implicit_folder(&tree, Path::new(path)), expected, "{path:?}");
     }
 }

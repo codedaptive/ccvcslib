@@ -66,3 +66,5 @@ mod git_vcs_worktree_link;
 mod git_vcs_worktrees;
 mod shell_quote;
 mod test_repo;
+#[cfg(any(unix, windows))]
+mod zero_limit_child;

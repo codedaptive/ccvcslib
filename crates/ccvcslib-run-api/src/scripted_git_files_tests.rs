@@ -78,6 +78,77 @@ fn scripted_tree_updates_and_records_operations() {
     }
 }
 
+macro_rules! rename_file_onto_folder {
+    ($($name:ident: $explicit:expr),+ $(,)?) => {$ (
+        #[test]
+        fn $name() {
+            use GitFilesAsked::*;
+            let source_parent = Path::new("source");
+            let dest_parent = Path::new("destination");
+            let source = source_parent.join("file");
+            let dest = dest_parent.join("folder");
+            let child = dest.join("child");
+            let mut entries = vec![
+                (source_parent.into(), ScriptedPath::Folder(vec![source.clone()])),
+                (dest_parent.into(), ScriptedPath::Folder(if $explicit { vec![dest.clone()] } else { vec![] })),
+                (source.clone(), ScriptedPath::File(b"source".to_vec())),
+                (child.clone(), ScriptedPath::File(b"child".to_vec())),
+            ];
+            if $explicit {
+                entries.push((dest.clone(), ScriptedPath::Folder(vec![child.clone()])));
+            }
+            let files = ScriptedGitFiles::new(entries, None);
+            assert_eq!(files.write(&dest, b"x").map_err(|e| e.kind()), Err(ErrorKind::Other));
+            assert_eq!(files.rename(&source, &dest).map_err(|e| e.kind()), Err(ErrorKind::Other));
+            assert_eq!(files.read_bytes(&source).unwrap(), b"source");
+            assert_eq!(files.read_bytes(&child).unwrap(), b"child");
+            assert_eq!(files.read_dir(source_parent).unwrap(), vec![source.clone()]);
+            assert_eq!(files.read_dir(dest_parent).unwrap(), if $explicit { vec![dest.clone()] } else { vec![] });
+            assert_eq!(files.read_dir(&dest).unwrap(), vec![child.clone()]);
+            assert_eq!(files.asked(), [
+                Write(dest.clone(), b"x".to_vec()), Rename(source.clone(), dest.clone()),
+                ReadBytes(source), ReadBytes(child), ReadDir(source_parent.into()),
+                ReadDir(dest_parent.into()), ReadDir(dest),
+            ]);
+        }
+    )+};
+}
+
+rename_file_onto_folder! {
+    rename_file_onto_implicit_folder: false,
+    rename_file_onto_explicit_folder: true,
+}
+
+#[test]
+fn rename_folder_to_same_path_preserves_its_contents() {
+    use GitFilesAsked::*;
+    let folder = Path::new("folder");
+    let child = folder.join("child");
+    let files = ScriptedGitFiles::new(vec![
+        (folder.into(), ScriptedPath::Folder(vec![child.clone()])),
+        (child.clone(), ScriptedPath::File(b"child".to_vec())),
+    ], None);
+    assert_eq!(files.rename(folder, folder).map_err(|e| e.kind()), Ok(()));
+    assert_eq!(files.read_dir(folder).unwrap(), vec![child.clone()]);
+    assert_eq!(files.read_bytes(&child).unwrap(), b"child");
+    assert_eq!(files.asked(), [Rename(folder.into(), folder.into()), ReadDir(folder.into()), ReadBytes(child)]);
+}
+
+#[test]
+fn rename_file_to_same_path_preserves_its_contents() {
+    use GitFilesAsked::*;
+    let folder = Path::new("folder");
+    let file = folder.join("file");
+    let files = ScriptedGitFiles::new(vec![
+        (folder.into(), ScriptedPath::Folder(vec![file.clone()])),
+        (file.clone(), ScriptedPath::File(b"file".to_vec())),
+    ], None);
+    assert_eq!(files.rename(&file, &file).map_err(|e| e.kind()), Ok(()));
+    assert_eq!(files.read_bytes(&file).unwrap(), b"file");
+    assert_eq!(files.read_dir(folder).unwrap(), vec![file.clone()]);
+    assert_eq!(files.asked(), [Rename(file.clone(), file.clone()), ReadBytes(file), ReadDir(folder.into())]);
+}
+
 #[test]
 fn implicit_folders_reject_file_removal_and_move_or_remove_their_descendants() {
     use GitFilesAsked::*;

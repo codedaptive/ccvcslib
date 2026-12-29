@@ -1,6 +1,6 @@
+use super::implicit_folder::implicit_folder;
 use super::Tree;
 use crate::ScriptedPath;
-use std::ffi::OsStr;
 use std::io::{self, ErrorKind};
 use std::ops::ControlFlow;
 use std::path::{Component, Path, PathBuf};
@@ -21,20 +21,6 @@ fn ascend(prefix: &mut PathBuf) {
         Some(Component::RootDir) => {}
         _ => prefix.push(".."),
     }
-}
-
-pub(super) fn child_names<'a>(tree: &'a Tree, parent: &'a Path) -> impl Iterator<Item = &'a OsStr> {
-    tree.keys().filter_map(move |key| {
-        match key.strip_prefix(parent).ok()?.components().next()? {
-            Component::Normal(name) => Some(name),
-            _ => None,
-        }
-    })
-}
-
-pub(super) fn implicit_folder(tree: &Tree, key: &Path) -> bool {
-    !tree.contains_key(key)
-        && (key.as_os_str().is_empty() || child_names(tree, key).next().is_some())
 }
 
 fn link_at<'a>(
