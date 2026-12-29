@@ -101,4 +101,6 @@ mod scripted_output_tests;
 #[cfg(test)]
 mod scripted_git_files_tests;
 #[cfg(test)]
+mod scripted_git_files_copy_tests;
+#[cfg(test)]
 mod scripted_git_run_tests;
