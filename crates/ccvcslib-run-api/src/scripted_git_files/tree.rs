@@ -1,3 +1,4 @@
+use super::child_names::child_names;
 use super::implicit_folder::implicit_folder;
 use super::lookup::lookup;
 use super::resolve::resolve;
@@ -39,7 +40,22 @@ fn unlist(tree: &mut Tree, path: &Path) {
 
 fn reject_folder(tree: &Tree, dest: &Path) -> io::Result<()> {
     if matches!(tree.get(dest), Some(Folder(_))) || implicit_folder(tree, dest) {
-        return Err(io::Error::other("is a folder"));
+        return Err(ErrorKind::IsADirectory.into());
+    }
+    Ok(())
+}
+
+fn reject_occupied(tree: &Tree, from: &Path, to: &Path) -> io::Result<()> {
+    if to.starts_with(from) {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let listed = match tree.get(to) {
+        Some(Folder(entries)) => !entries.is_empty(),
+        Some(_) => return Err(ErrorKind::NotADirectory.into()),
+        None => false,
+    };
+    if listed || child_names(tree, to).next().is_some() {
+        return Err(ErrorKind::DirectoryNotEmpty.into());
     }
     Ok(())
 }
@@ -99,15 +115,20 @@ pub(super) fn rename(tree: &mut Tree, from: &Path, to: &Path) -> io::Result<()> 
     writable(tree, from)?;
     writable(tree, to)?;
     let (_, source) = lookup(tree, from, false)?;
-    if matches!(source.as_ref(), File(_)) {
-        reject_folder(tree, to)?;
-    }
-    let folder = matches!(source.as_ref(), Folder(_));
-    list(tree, to)?;
     if from == to {
         return Ok(());
     }
+    let folder = matches!(source.as_ref(), Folder(_));
+    if folder {
+        reject_occupied(tree, from, to)?;
+    } else {
+        reject_folder(tree, to)?;
+    }
+    list(tree, to)?;
     unlist(tree, from);
+    if folder {
+        tree.remove(to);
+    }
     let keys: Vec<_> = tree.keys().filter(|key| {
         **key == from || (folder && key.starts_with(from))
     }).cloned().collect();
