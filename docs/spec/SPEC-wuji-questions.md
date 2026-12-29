@@ -58,6 +58,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 43 | Neon defensive review (creator #4514; Ccvcslib-Orc #4521): `Lifecycle` also removes `GIT_SHALLOW_FILE`, `GIT_SUPER_PREFIX`, `GIT_GRAFT_FILE` and `GIT_REPLACE_REF_BASE` (37) | this file |
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
 | 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4, 5 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
+| 46 | Bob 2026-12-29 (CCV-OVERRIDE-RULE option A, creator #6168; 1.8.0, internal): a rule that blocks has a setting (1, rule 10); the first, the stuck and total git limits on `CallControl` (50) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -117,6 +118,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    fetch: reads keep no version floor, and none is added for this, since refusing a read on older git would stop
    every caller that never uses a partial clone.
 7. **Limits.** Every read is a bounded run (`git_run`, 10 s stuck, 60 s in all) unless its entry here says otherwise.
+   Those two times are defaults: a caller sets either through `CallControl` (section 50).
    A git is working when a thread of its process is running or ready to run (on Linux every task's state is read),
    when its cpu time (user plus kernel) grew since the last look, or when the crate read output from it, on stdout
    or stderr, since the last look (v1.0.1, section 30); stuck means none of the three. On Windows no thread state is
@@ -166,6 +168,24 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
    51, which counts what plain git would print for the user, in git's English text (section 3, question 51), and
    question 74's two hook runs, which give the repository's hooks the repository as plain git shows it (section 9).
    An answer from questions 1 to 30 changes only in a repository holding a replace ref or a graft (section 24).
+10. **A rule that blocks has a setting** (Bob 2026-12-24, creator #4507; written on Bob's yes to CCV-OVERRIDE-RULE
+    option A, creator #6168, 2026-12-29). A rule the library itself imposes that refuses or stops something git would
+    do has a setting that overrides it. Its default is the rule as this spec states it, so a caller that sets nothing
+    sees no change. The setting is a plain value the caller passes, on `GitVcs` or on `CallControl` (section 11),
+    never an environment variable the library reads. The rule's entry here names the default, the setting, its scope
+    (one call, or every call through that `GitVcs`) and its effect. Its refusal or stop names the setting in its
+    text. Its tests cover the default and the override.
+
+    Outside this rule:
+    - git's own refusals;
+    - a request a question cannot answer as asked (rule 3; a path, entry, key or name that is not usable);
+    - the security boundaries: rule 4's leading `-`, section 8's label names, and git found only on absolute `PATH`
+      entries. These change only on Bob's word.
+
+    A rule without its setting today changes only in the order Bob gives, each as its own change with an ADR. Done:
+    the stuck and total limits of rule 7 (section 50). Not yet, in no order until Bob gives one: question 12's 64 MiB
+    refusal, no lazy fetch on reads (rule 6), question 62's check for untracked files in the way, and no credentials
+    prompt (`GIT_TERMINAL_PROMPT=0`).
 
 ## 2. Reads already answered (no new question)
 
@@ -765,7 +785,8 @@ object id, which question 15's `TrackedEntry` does not answer. A new question, s
 Every call can be given a deadline and a cancellation handle; past either, it stops its git and answers so.
 
 - **The types.** `CallControl` is plain: `CallControl::default()` (no deadline, no handle: the call behaves as before
-  this section), `.deadline(Duration)` and `.cancel(&CancelHandle)`, each returning the control. `CancelHandle` is
+  this section), `.deadline(Duration)` and `.cancel(&CancelHandle)`, each returning the control (and the two limit
+  settings of section 50, `.stuck_limit(Duration)` and `.total_limit(Duration)`). `CancelHandle` is
   `Clone + Send + Sync`; `CancelHandle::new()`, `cancel()` (from any thread, any number of times) and
   `is_cancelled()`. `Stop` is `DeadlinePassed` or `Cancelled`.
 - **How a call gets them.** `GitVcs::under(&self, control: CallControl) -> GitVcsUnder`: a `GitVcs` with that control,
@@ -774,7 +795,7 @@ Every call can be given a deadline and a cancellation handle; past either, it st
   before. Every question takes it, the network ones (49's `remote_refs`, 68, 69) included.
 - **What the deadline covers.** The deadline runs from the moment the method is called, over everything the call
   does: each wait for a slot or a place (section 6), every git run, and the work between them. The question's own
-  limits (section 1, rule 7; `GitLimit`) still apply inside it; the deadline never lengthens them. A deadline of zero
+  limits (section 1, rule 7; `GitLimit`) still apply inside it; the deadline never lengthens them (only the limit settings of section 50 change them). A deadline of zero
   answers `Stop::DeadlinePassed` before anything runs; so does a handle already cancelled (`Stop::Cancelled`).
 - **When it passes, or the handle is cancelled.** The wait for a slot ends; a running git is stopped and waited for,
   with every process it started (its hooks and theirs): each git of a call with a deadline or a cancel handle runs in
@@ -2464,3 +2485,44 @@ Tests:
   also when `dir` is reached through a link (on macOS, under `/var` rather than `/private/var`).
 - A repository of UTF-8 names, one not ASCII, answers the same names as before.
 - The NUL split as bytes: pure rows for empty entries, `.` and `./`, a trailing `/`, and non-UTF-8 bytes kept.
+
+## 50. The stuck and total git limits are settings (1.8.0, internal; Bob 2026-12-29, CCV-OVERRIDE-RULE option A, creator #6168)
+
+The first rule given its setting under section 1, rule 10. Eight releases (sections 19, 23 and 30 to 34) each lifted
+these limits for one git; a caller can now set them.
+
+- **The settings.** Two builders on `CallControl` (section 11), each returning the control and each replacing an
+  earlier setting of the same kind: `.stuck_limit(Duration)` and `.total_limit(Duration)`. Both are plain values,
+  never read from the environment. `CallControl::default()` sets neither.
+- **Defaults.** Unset, the stuck limit is 10 s and the total limit 60 s, as section 1, rule 7 states. A caller that
+  sets nothing sees no change.
+- **Scope.** Every call through the `GitVcsUnder` that holds the control (`GitVcs::under`), and every git that call
+  runs. `GitVcs` itself always uses the defaults. A hook's own questions are a new caller (section 11, Hooks): they
+  use their own control, never their parent's settings.
+- **Effect.** `.stuck_limit` replaces 10 s for every git that is taken as stuck today (`GitLimit::Bounded`).
+  `.total_limit` replaces 60 s for every git that has a total limit today (`GitLimit::Bounded` and
+  `GitLimit::BoundedWrite`, the signing `commit-tree` of questions 90 and 91 included). The exceptions of rule 7 stay
+  as they are: a git never taken as stuck (`BoundedWrite`) is still never taken as stuck, whatever `.stuck_limit`
+  says; a git with no time limit (`GitLimit::Unlimited`: questions 14, 32's `for-each-ref`, 52, 53, 56's `replay`,
+  57's `add`, and every working-copy write section 5, rule 3 leaves unlimited) still has none, whatever
+  `.total_limit` says. Each limit is still counted from when git starts, after its slot is taken (section 6, item 4).
+  A setting may be shorter or longer than its default; the value is used as given (a zero limit gives git up at the
+  first look). A deadline (section 11) still stops the call whatever the limits are.
+- **What a give-up says.** A git given up on still answers `VcsError::Unavailable` and is stopped as rule 7 says.
+  The line on stderr names the setting that would change it:
+  `[ccvcslib] git <args> in <dir> was stopped: stuck for <n> s (setting: CallControl::stuck_limit).` and
+  `[ccvcslib] git <args> in <dir> was stopped: running for <n> s (setting: CallControl::total_limit).`, `<n>` being
+  the limit in force, default or set. The line is printed exactly when it is printed today; only its text gains the
+  setting's name.
+- **Not covered.** The process cap's N (section 6, item 7: no override; it makes a git wait for a slot and never
+  refuses). The other blockers named in section 1, rule 10, which wait for Bob's order.
+
+Tests:
+- ZUT: the bounds a `GitLimit` gives, unset and set: `Bounded` (10 s, 60 s) and (set, set); `BoundedWrite` (never
+  stuck, 60 s) and (never stuck, set total) with `.stuck_limit` set too; `Unlimited` none with both set.
+- ZUT: the stop line, both reasons, with a default and with a set value, naming the setting.
+- ZUT: `CallControl` builders: each replaces an earlier one; `default()` sets neither.
+- ZIT (real git, through `make zone-test-one`): with `.stuck_limit` shorter than a git's quiet time (held on a
+  blocked input), the git is stopped and the call answers `Unavailable`; with `.stuck_limit` longer, the same git
+  answers; with `.total_limit` shorter than a run, `Unavailable`; with neither set, the run answers as before.
+  `GitVcs` with no control answers as before.
