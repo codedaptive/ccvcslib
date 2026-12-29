@@ -2399,9 +2399,10 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
   `Failed`, as question 27's does. No name is ever replaced, and no entry is left out for its name.
 - **The message off unix.** A path that is not UTF-8 where paths are not bytes is `Failed("path is not valid UTF-8:
   <entry>")`, the entry written with each byte that is not UTF-8 as `\xNN` (two lowercase hex digits) and every other
-  character as it is, so `caf\xe9` reads `path is not valid UTF-8: caf\xe9`. The one shared conversion from git's bytes
-  to a path gives this message, so every question that answers paths as stored (15, 27 and the others that use it)
-  names the entry the same way; only the text changes, the variant stays `Failed`.
+  character as it is, so `caf\xe9` reads `path is not valid UTF-8: caf\xe9`. Every question that answers a path gives
+  this one message, whether the name came from git's bytes (15, 27 and the others through the shared conversion) or
+  from reading a folder on disk (83 and 89, through the same shared writer of the escaped bytes): one message for
+  every path answer. Only the text changes; the variant stays `Failed`.
 - **A folder entry.** An entry that git prints ending in `/` (an untracked or ignored folder git does not enter)
   keeps its trailing `/` byte in the `PathBuf`, so a caller tells it from a file as before. The whole-folder entry
   (`.` or `./`) is still left out.
@@ -2423,7 +2424,9 @@ ruling (#5922): preserve exact bytes in native path APIs, never substitute.
   gitlink accounted for as recursed, the plain `ls-files -z -s -t` runs in `dir/<gitlink>`, and each of its gitlinks,
   prefixed `<gitlink>/`, is accounted for against the same recursive listing in the same way, down every level. A
   plain listing that fails in a recursed `dir/<gitlink>`, whatever git's error, is `Failed("submodule not listed:
-  <gitlink>")`, never `NotAWorkingCopy` and never an answer without the check (Coord-lib #6025). A
+  <gitlink>")`, never `NotAWorkingCopy` and never an answer without the check (Coord-lib #6025). The crate's own
+  stops pass through as they are, since they are not git's answer: `Unavailable` (no git, the stuck limit or the
+  process cap) and `Stopped` (the caller's cancel or deadline, section 11), so a cancel is never hidden as `Failed`. A
   gitlink failing at any level is `Failed` naming its whole path from `dir` (checked on git 2.54, Kong #5992: inside
   recursed submodule `a`, a nested submodule `b` whose git folder is gone was dropped, `a/af.txt` still listed, exit
   0). The cost is one plain listing for `dir` and one per recursed submodule, plus the empty-index check only for a
