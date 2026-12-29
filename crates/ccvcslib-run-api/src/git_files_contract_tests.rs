@@ -8,7 +8,7 @@ impl GitFilesFixture for Script {
     type Files = ScriptedGitFiles;
 
     fn root(&self) -> &Path {
-        Path::new("root")
+        Path::new(if cfg!(windows) { "C:/root" } else { "/root" })
     }
 
     fn files(&self, paths: Vec<(PathBuf, ScriptedPath)>) -> Self::Files {
@@ -20,12 +20,18 @@ impl GitFilesFixture for Script {
     }
 
     fn cwd(&self) -> PathBuf {
-        PathBuf::from("scripted-cwd")
+        PathBuf::from(if cfg!(windows) { "C:/scripted-cwd" } else { "/scripted-cwd" })
     }
 
     #[cfg(unix)]
     fn can_refuse(&self) -> bool {
         true
+    }
+
+    #[cfg(unix)]
+    fn assert_cycle(&self, error: &std::io::Error) {
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert_eq!(error.to_string(), "link cycle");
     }
 
     fn with_home(&self, home: Option<&Path>, check: impl FnOnce(Self::Files)) {

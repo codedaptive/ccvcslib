@@ -79,6 +79,34 @@ fn scripted_tree_updates_and_records_operations() {
 }
 
 #[test]
+fn implicit_folders_reject_file_removal_and_move_or_remove_their_descendants() {
+    use GitFilesAsked::*;
+    let source = Path::new("implicit");
+    let moved = Path::new("root/moved");
+    let files = ScriptedGitFiles::new(vec![
+        ("root".into(), ScriptedPath::Folder(vec![])),
+        (source.join("direct"), ScriptedPath::File(b"a".to_vec())),
+        (source.join("deep/leaf"), ScriptedPath::File(b"b".to_vec())),
+    ], None);
+
+    assert_ne!(files.remove_file(source).unwrap_err().kind(), ErrorKind::NotFound);
+    files.rename(source, moved).unwrap();
+    for (name, bytes) in [("direct", b"a"), ("deep/leaf", b"b")] {
+        assert!(!files.exists(&source.join(name)));
+        assert_eq!(files.read_bytes(&moved.join(name)).unwrap(), bytes);
+    }
+    files.remove_dir_all(moved).unwrap();
+    assert!(!files.exists(&moved.join("direct")));
+    assert!(!files.exists(&moved.join("deep/leaf")));
+    assert_eq!(files.asked(), [
+        RemoveFile(source.into()), Rename(source.into(), moved.into()),
+        Exists(source.join("direct")), ReadBytes(moved.join("direct")),
+        Exists(source.join("deep/leaf")), ReadBytes(moved.join("deep/leaf")),
+        RemoveDirAll(moved.into()), Exists(moved.join("direct")), Exists(moved.join("deep/leaf")),
+    ]);
+}
+
+#[test]
 fn kind_distinguishes_links_targets_and_refused_files() {
     use PathKind::{File, Link};
     let files = ScriptedGitFiles::new(

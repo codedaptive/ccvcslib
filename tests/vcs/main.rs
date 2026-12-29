@@ -47,6 +47,8 @@ mod git_vcs_start_failure;
 mod git_vcs_stored_file;
 mod git_vcs_stored_history;
 mod git_vcs_stored_objects;
+#[cfg(any(unix, windows))]
+mod git_vcs_time_limits;
 mod git_vcs_reads_leave_index;
 mod git_vcs_floor;
 mod git_vcs_tracked_entries;

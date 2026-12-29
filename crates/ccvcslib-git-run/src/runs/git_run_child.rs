@@ -11,7 +11,11 @@ use std::process::{Child, ChildStdin, ChildStdout, ExitStatus};
 use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+#[cfg(test)]
+#[path = "git_run_child_tests.rs"]
+mod git_run_child_tests;
 
 pub(crate) fn git_run_child<S: AsRef<OsStr>, T: Send + 'static>(
     mut child: Child,
@@ -31,10 +35,19 @@ pub(crate) fn git_run_child<S: AsRef<OsStr>, T: Send + 'static>(
     let stderr = CountedRead { inner: stderr, seen: Arc::clone(&seen) };
     let stdout = std::thread::spawn(move || read_stdout(stdout));
     let stderr = std::thread::spawn(move || read_all(stderr));
-    let until = git_limit_bounds(limit).filter(|_| slot.group.session).map(|(_, cap)| Instant::now() + cap);
+    let until = if slot.group.session {
+        join_deadline(Instant::now(), git_limit_bounds(limit))
+    } else {
+        None
+    };
     let status = git_wait(&mut child, &slot, cwd, args, limit, &seen)?;
     let (stdout, stderr) = git_run_joined(&mut child, slot, || joined(feeder, stdout, stderr, &status, args, until))?;
     Ok((status, stdout, stderr))
+}
+
+fn join_deadline(started: Instant, bounds: Option<(Duration, Duration)>) -> Option<Instant> {
+    let (_, total) = bounds?;
+    started.checked_add(total)
 }
 
 fn feed(mut stdin: ChildStdin, bytes: Vec<u8>) -> JoinHandle<io::Result<()>> {

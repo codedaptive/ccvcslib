@@ -18,7 +18,7 @@ impl GitFiles for ScriptedGitFiles {
     }
 
     fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
-        match lookup(&paths(self, Asked::ReadDir(path.into())), path, true)? {
+        match lookup(&paths(self, Asked::ReadDir(path.into())), path, true)?.1.as_ref() {
             ScriptedPath::Folder(entries) => Ok(entries.iter().map(|entry| {
                 entry.file_name().map_or_else(|| entry.clone(), |name| path.join(name))
             }).collect()),
@@ -29,7 +29,7 @@ impl GitFiles for ScriptedGitFiles {
 
     fn kind(&self, path: &Path, follow: bool) -> io::Result<PathKind> {
         let tree = paths(self, Asked::Kind(path.into(), follow));
-        Ok(match lookup(&tree, path, follow)? {
+        Ok(match lookup(&tree, path, follow)?.1.as_ref() {
             ScriptedPath::File(_) | ScriptedPath::Refused(_) => PathKind::File,
             ScriptedPath::Folder(_) => PathKind::Folder,
             ScriptedPath::Link(_) => PathKind::Link,
@@ -40,7 +40,7 @@ impl GitFiles for ScriptedGitFiles {
 
     fn exists(&self, path: &Path) -> bool {
         lookup(&paths(self, Asked::Exists(path.into())), path, true)
-            .is_ok_and(|entry| !matches!(entry, ScriptedPath::Unreachable(_)))
+            .is_ok_and(|(_, entry)| !matches!(entry.as_ref(), ScriptedPath::Unreachable(_)))
     }
 
     fn home(&self) -> Option<PathBuf> {
@@ -56,7 +56,6 @@ impl GitFiles for ScriptedGitFiles {
     fn copy(&self, from: &Path, to: &Path) -> io::Result<u64> {
         let mut tree = paths(self, Asked::Copy(from.into(), to.into()));
         let bytes = read(&tree, from)?;
-        tree::writable(&tree, &resolve(&tree, to, true)?)?;
         let count = u64::try_from(bytes.len()).map_err(io::Error::other)?;
         tree::write(&mut tree, to, bytes)?;
         Ok(count)
@@ -108,8 +107,8 @@ impl GitFiles for ScriptedGitFiles {
 
     fn canonical(&self, path: &Path) -> io::Result<PathBuf> {
         let tree = paths(self, Asked::Canonical(path.into()));
-        let resolved = resolve(&tree, path, true)?;
-        match lookup(&tree, &resolved, false)? {
+        let (resolved, entry) = lookup(&tree, path, true)?;
+        match entry.as_ref() {
             ScriptedPath::Unreachable(kind) => Err((*kind).into()),
             _ => Ok(self.cwd.join(resolved)),
         }

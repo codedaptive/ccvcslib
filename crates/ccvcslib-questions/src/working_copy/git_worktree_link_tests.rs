@@ -17,7 +17,7 @@ fn locates_worktree() {
     for (label, entry, common, count, expected) in [
         ("missing", None, None, 1, Absent),
         ("folder", Some(folder()), None, 2, Folder),
-        ("alias", Some(Link("target".into())), None, 2, Folder),
+        ("alias", Some(Link("../../target".into())), None, 2, Folder),
         ("dangling", Some(Link("missing".into())), None, 2, Unknown),
         ("refused", Some(Refused(ErrorKind::PermissionDenied)), None, 3, Unknown),
         ("other", Some(File(b"bad\ngitdir: later".to_vec())), None, 3, Unknown),

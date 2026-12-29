@@ -9,6 +9,8 @@ mod lookup;
 mod new;
 mod record;
 mod resolve;
+#[cfg(test)]
+mod resolve_tests;
 mod tree;
 mod with_cwd;
 mod with_temp_dir;

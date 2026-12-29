@@ -29,15 +29,16 @@ pub(super) fn copy_cases(copy: CopyAt, clone: &[&str]) {
         ("/cwd/existing".into(), ScriptedPath::Folder(vec!["keep".into()])),
         ("/cwd/link".into(), ScriptedPath::Link("missing".into())),
     ];
-    for (row, id, into, error) in [
-        ("revision", "HEAD", PathBuf::from("copy"), "not a revision id"),
-        ("empty", ID, "".into(), ": invalid input parameter"),
-        ("existing", ID, "/cwd/existing".into(), "/cwd/existing already exists"),
-        ("dangling", ID, "/cwd/link".into(), "/cwd/link already exists"),
-        ("root", ID, "/".into(), "/ has no parent folder"),
-        ("encoding", ID, invalid(), "/cwd/\u{fffd} is not valid UTF-8"),
+    for (row, tree, id, into, error) in [
+        ("revision", paths.clone(), "HEAD", PathBuf::from("copy"), "not a revision id"),
+        ("empty", paths.clone(), ID, "".into(), ": invalid input parameter"),
+        ("existing", paths.clone(), ID, "/cwd/existing".into(), "/cwd/existing already exists"),
+        ("dangling", paths.clone(), ID, "/cwd/link".into(), "/cwd/link already exists"),
+        ("root", vec![], ID, "/".into(), "/ has no parent folder"),
+        ("implicit root", paths.clone(), ID, "/".into(), "/ already exists"),
+        ("encoding", paths, ID, invalid(), "/cwd/\u{fffd} is not valid UTF-8"),
     ] {
-        let files = ScriptedGitFiles::new(paths.clone(), None).with_cwd("/cwd".into());
+        let files = ScriptedGitFiles::new(tree, None).with_cwd("/cwd".into());
         let run = ScriptedGitRun::new(vec![]);
         let result = copy(&run, &files, GitEnvPolicy::Lifecycle, dir, &Revision(id.into()), &into);
         assert_eq!(result, Err(VcsError::Failed(error.into())), "{row}");

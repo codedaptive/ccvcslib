@@ -8,7 +8,7 @@ use std::path::Path;
 #[test]
 fn classifies_entry() {
     let pointer = |text: &[u8]| Some(File(text.to_vec()));
-    let link = || Some(Link("target".into()));
+    let link = || Some(Link("../target".into()));
     for (label, entry, target, read, answer) in [
         ("missing", None, None, false, OwnRepository::None),
         ("dangling", link(), None, false, OwnRepository::None),

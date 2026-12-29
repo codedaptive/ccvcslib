@@ -58,7 +58,7 @@ pub(super) fn create(tree: &mut Tree, path: &Path, entry: ScriptedPath) -> io::R
 pub(super) fn remove(tree: &mut Tree, path: &Path, folder: bool) -> io::Result<()> {
     let key = resolve(tree, path, false)?;
     writable(tree, &key)?;
-    if matches!(lookup(tree, &key, false)?, Folder(_)) != folder {
+    if matches!(lookup(tree, &key, false)?.1.as_ref(), Folder(_)) != folder {
         return Err(io::Error::other("wrong entry kind"));
     }
     unlist(tree, &key);
@@ -83,7 +83,7 @@ pub(super) fn rename(tree: &mut Tree, from: &Path, to: &Path) -> io::Result<()> 
     let to: &Path = &resolve(tree, to, false)?;
     writable(tree, from)?;
     writable(tree, to)?;
-    let folder = matches!(lookup(tree, from, false)?, Folder(_));
+    let folder = matches!(lookup(tree, from, false)?.1.as_ref(), Folder(_));
     list(tree, to)?;
     if from == to {
         return Ok(());

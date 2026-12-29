@@ -7,6 +7,14 @@ use std::process::Command;
 
 struct Directory(TempDir);
 
+#[cfg(unix)]
+impl Drop for Directory {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(self.0.path.join("denied"), fs::Permissions::from_mode(0o700));
+    }
+}
+
 impl GitFilesFixture for Directory {
     type Files = RealGitFiles;
 
@@ -21,6 +29,10 @@ impl GitFilesFixture for Directory {
         fs::write(folder.join("a"), b"a\0\xff\n").expect("file bytes");
         fs::create_dir(folder.join("sub")).expect("subfolder");
         fs::write(folder.join("sub/b"), b"b").expect("subfolder entry");
+        fs::create_dir_all(self.root().join("implicit/deep")).expect("implicit folders");
+        fs::write(self.root().join("implicit/deep/leaf"), b"implicit").expect("implicit leaf");
+        fs::write(self.root().join("implicit/deep/second"), []).expect("second implicit leaf");
+        fs::write(self.root().join("implicit/direct"), []).expect("direct implicit file");
         #[cfg(unix)]
         {
             use std::os::unix::fs::{symlink, PermissionsExt};
@@ -28,6 +40,13 @@ impl GitFilesFixture for Directory {
             symlink(&folder, self.root().join("parent_link")).expect("parent link");
             symlink(self.root().join("parent_link"), self.root().join("chain")).expect("chained parent link");
             symlink(folder.join("sub"), self.root().join("deep")).expect("deep link");
+            fs::create_dir_all(self.root().join("nest/inner")).expect("link parents");
+            symlink("../../folder/a", self.root().join("nest/inner/relative")).expect("relative link");
+            symlink("cycle-b", self.root().join("cycle-a")).expect("cycle a");
+            symlink("cycle-a", self.root().join("cycle-b")).expect("cycle b");
+            let denied = self.root().join("denied");
+            fs::create_dir(&denied).expect("denied folder");
+            fs::set_permissions(denied, fs::Permissions::from_mode(0o000)).expect("deny traversal");
             let refused = self.root().join("refused");
             fs::write(&refused, []).expect("refused file");
             fs::set_permissions(refused, fs::Permissions::from_mode(0o000)).expect("deny read");
@@ -47,6 +66,11 @@ impl GitFilesFixture for Directory {
     fn can_refuse(&self) -> bool {
         use std::os::unix::fs::MetadataExt;
         self.root().metadata().expect("fixture owner").uid() != 0
+    }
+
+    #[cfg(unix)]
+    fn assert_cycle(&self, error: &std::io::Error) {
+        assert_eq!(error.raw_os_error(), Some(libc::ELOOP));
     }
 
     fn with_home(&self, home: Option<&Path>, check: impl FnOnce(Self::Files)) {

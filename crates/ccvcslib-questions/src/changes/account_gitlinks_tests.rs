@@ -74,12 +74,12 @@ fn account_gitlinks_checks_each_recursed_index_against_the_root_listing() {
     ] {
         let run = ScriptedGitRun::new(calls.iter().map(|(_, _, reply)| GitScripted::Reply(reply.clone())).collect());
         let files = ScriptedGitFiles::new(vec![
-            (g.into(), ScriptedPath::Link("real/g".into())),
-            ("cwd/repo/g".into(), ScriptedPath::Link("real/g".into())),
+            (g.into(), ScriptedPath::Link("../real/g".into())),
+            ("cwd/repo/g".into(), ScriptedPath::Link("../../real/g".into())),
             ("real/g".into(), ScriptedPath::Folder(vec![])),
             ("cwd/repo".into(), ScriptedPath::Folder(vec![])),
             #[cfg(unix)]
-            (cafe.into(), ScriptedPath::Link(OsStr::from_bytes(b"cwd/repo/caf\xe9").into())),
+            (cafe.into(), ScriptedPath::Link(OsStr::from_bytes(b"../cwd/repo/caf\xe9").into())),
             #[cfg(unix)]
             (OsStr::from_bytes(b"cwd/repo/caf\xe9").into(), ScriptedPath::Folder(vec![])),
             #[cfg(unix)]

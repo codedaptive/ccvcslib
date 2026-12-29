@@ -28,3 +28,21 @@ fn unit_call_control_builders_set_what_they_say() {
         }
     }
 }
+
+#[test]
+fn unit_call_control_settings_keep_each_other() {
+    let handle = CancelHandle::new();
+    let after = Duration::from_secs(2);
+    let stuck = Duration::from_secs(3);
+    let total = Duration::from_secs(5);
+    let rows = [
+        ("limits last", CallControl::default().deadline(after).cancel(&handle).stuck_limit(stuck).total_limit(total)),
+        ("limits first", CallControl::default().stuck_limit(stuck).total_limit(total).deadline(after).cancel(&handle)),
+    ];
+    handle.cancel();
+    for (name, control) in rows {
+        assert_eq!(control.deadline_after(), Some(after), "{name}: deadline");
+        assert!(control.cancel_handle().is_some_and(CancelHandle::is_cancelled), "{name}: handle");
+        assert_eq!(control.git_limits(), (Some(stuck), Some(total)), "{name}: limits");
+    }
+}

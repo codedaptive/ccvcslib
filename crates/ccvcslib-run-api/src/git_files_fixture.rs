@@ -10,5 +10,7 @@ pub trait GitFilesFixture {
     fn files(&self, paths: Vec<(PathBuf, ScriptedPath)>) -> Self::Files;
     #[cfg(unix)]
     fn can_refuse(&self) -> bool;
+    #[cfg(unix)]
+    fn assert_cycle(&self, error: &std::io::Error);
     fn with_home(&self, home: Option<&Path>, check: impl FnOnce(Self::Files));
 }

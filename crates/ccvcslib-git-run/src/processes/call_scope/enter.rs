@@ -9,6 +9,7 @@ impl CallScope {
         let armed = Armed {
             deadline_at: control.deadline_after().and_then(|after| Instant::now().checked_add(after)),
             cancel: control.cancel_handle().cloned(),
+            git_limits: control.git_limits(),
             stop: None,
             locks_left: Vec::new(),
             failed_wait: false,

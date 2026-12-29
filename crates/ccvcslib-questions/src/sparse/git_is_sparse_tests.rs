@@ -33,8 +33,8 @@ fn reads_index_or_tags() {
         ("v2", 4, Some(File(empty)), None, plain(), None, Ok(false)),
         ("v3", 4, Some(File(marked)), None, plain(), None, Ok(true)),
     ] {
-        let mut tree = vec![("w/.git/config".into(), config)];
-        if count > 1 { tree.push(("w/.git".into(), Folder(vec![]))); }
+        let mut tree = vec![];
+        if count > 1 { tree.extend([("w/.git".into(), Folder(vec![])), ("w/.git/config".into(), config)]); }
         if let Some(index) = index { tree.push(("w/.git/index".into(), index)); }
         if let Some(common) = common { tree.push(("w/.git/commondir".into(), common)); }
         let files = ScriptedGitFiles::new(tree, None);
