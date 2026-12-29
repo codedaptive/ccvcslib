@@ -1890,7 +1890,32 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    - the process: `home` (`HOME`, then `USERPROFILE`), `absolute(path)` (against the process's folder).
    - **The stand-in** answers scripted contents, entries, results and errors per path and records each call. A
      path below a scripted file answers `NotADirectory`, as the real folder does on macOS and Linux; a path not
-     scripted answers `NotFound`.
+     scripted answers `NotFound`. It walks a path as the real folder does on macOS and Linux (Coord-lib #6189):
+     - every proper ancestor of a scripted path is a folder, though not scripted itself, both for walking down and
+       for `..`, and also when it is where the path ends, reached directly or through `..` (Coord-lib #6198):
+       `kind` answers `Folder`, `exists` true, `canonical` the folder, and `read_dir` its direct children, each
+       once;
+     - a scripted file, a refused file included, is a file: a path below it, or `..` from it, answers
+       `NotADirectory`;
+     - a folder scripted as unreachable answers its error for any path through it (`PermissionDenied` for a denied
+       folder);
+     - a parent that is neither scripted nor the ancestor of a scripted path answers `NotFound`;
+     - `.` is the process's folder, a folder whatever is scripted, absolute keys only included (Coord-lib #6240):
+       `kind` answers `Folder`, `exists` true, `canonical` what `absolute(".")` answers, and `read_dir` the direct
+       children of the relative scripted paths, each once, empty when there are none; the empty path still answers
+       `NotFound`;
+     - a leading `..` of a relative path is kept, not dropped;
+     - a link followed by `/` (`link/`) is followed as a folder;
+     - `rename(from, to)` acts as `rename(2)` (Coord-lib #6266): parents are walked as above, but neither final
+       entry is followed, so a link is moved or replaced as itself. Every refusal is decided before anything
+       changes: a non-folder over a folder answers `IsADirectory`; a folder over a non-folder `NotADirectory`; a
+       folder over a folder that has entries `DirectoryNotEmpty`; a folder into itself or its own descendant
+       `InvalidInput`. The same path answers `Ok` and changes nothing. A non-folder replaces a non-folder, and a
+       folder replaces an empty folder, carrying its whole listing below the new name;
+     - `copy(from, to)` reads its source first, following links, as `fs::copy` does (Coord-lib #6269): a source
+       that is not a readable file answers its own error and the destination is never looked at; a source that is,
+       a link to one included, then meets the destination, and a folder there, scripted or implicit, answers
+       `IsADirectory`.
    - **The contract suite** runs against `ccvcslib-git-run` (a real temporary folder, zit) and against the stand-in
      (zut): one row per method, each with its success and its refusal (`fresh_name`, which has none, with two
      calls answering two different unused paths).
@@ -1914,7 +1939,7 @@ Callers keep using `ccvcslib` alone: its public paths, types and behaviour do no
    (`cargo publish --workspace`, which publishes in dependency order). The layer crates are published so that
    `ccvcslib` can be. Their public items serve `ccvcslib` and promise nothing to anyone else: a caller depends on
    `ccvcslib` only. A field of a public value that another layer crate must read stays private to its crate, behind
-   a read-only accessor hidden from the docs (`CallControl::deadline_after` and `cancel_handle`); its builders stay
+   a read-only accessor hidden from the docs (`CallControl::deadline_after`, `cancel_handle` and `git_limits`, section 50); its builders stay
    the only way to set it, and a caller cannot build the value by literal.
 7. **Jin.** `jin.toml` declares `[feedback] programs = ["ccvcslib"]` and `interfaces = ["ccvcslib-api",
    "ccvcslib-run-api"]`.
@@ -2507,15 +2532,25 @@ these limits for one git; a caller can now set them.
   57's `add`, and every working-copy write section 5, rule 3 leaves unlimited) still has none, whatever
   `.total_limit` says. Each limit is still counted from when git starts, after its slot is taken (section 6, item 4).
   A setting may be shorter or longer than its default; the value is used as given (a zero limit gives git up at the
-  first look). A deadline (section 11) still stops the call whatever the limits are.
+  first look). A deadline (section 11) still stops the call whatever the limits are. The time a run waits for
+  git's output to be read once git has ended (in a group of its own) stays tied to the total limit in force, set or
+  default, as it is tied to 60 s today (Coord-lib #6188).
 - **What a give-up says.** A git given up on still answers `VcsError::Unavailable` and is stopped as rule 7 says.
   The line on stderr names the setting that would change it:
   `[ccvcslib] git <args> in <dir> was stopped: stuck for <n> s (setting: CallControl::stuck_limit).` and
   `[ccvcslib] git <args> in <dir> was stopped: running for <n> s (setting: CallControl::total_limit).`, `<n>` being
-  the limit in force, default or set. The line is printed exactly when it is printed today; only its text gains the
+  the limit in force, default or set, in exact decimal seconds with no trailing zeros (`10`, `60`, `0.5`, `1.25`;
+  Coord-lib #6188), so a whole number of seconds prints as today. The line is printed exactly when it is printed today; only its text gains the
   setting's name.
 - **Not covered.** The process cap's N (section 6, item 7: no override; it makes a git wait for a slot and never
   refuses). The other blockers named in section 1, rule 10, which wait for Bob's order.
+- **How the layers read it.** `CallControl::git_limits` is a read-only accessor hidden from the docs (section 38,
+  rule 6). It returns the two settings as set, each `Option<Duration>`; the builders stay the only way to set them.
+- **The test-only shortened bounds stay** (Coord-lib #6192). `SHORTENED_GIT_BOUNDS`, behind `cfg(test)` and the
+  `test-support` feature, still shortens the defaults for tests that run plain `GitVcs` or the levels below
+  `CallControl` (`wait_bounded`, `git_wait`), where no control reaches. No build without that feature has it, and
+  no caller's setting comes from it. A setting made on `CallControl` takes precedence over it. A test of the
+  settings themselves uses `CallControl`.
 
 Tests:
 - ZUT: the bounds a `GitLimit` gives, unset and set: `Bounded` (10 s, 60 s) and (set, set); `BoundedWrite` (never
