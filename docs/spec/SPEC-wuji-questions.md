@@ -1536,7 +1536,10 @@ the folder. Its refusal names the scope and the file, so the user fixes the sett
     - An included file is named itself, and takes the scope of the file that includes it (checked: an
       `include.path` in the repository's config gave `local` and the included file).
     - `value` is the value as written, an empty value as `""`, a line break kept; it is not read as a boolean, a path
-      or anything else.
+      or anything else. A key written with no `=` (git's bare form, which git reads as boolean true) prints the
+      same record as an explicit empty value (checked on 2.54, `core.sparseCheckout` both ways: identical bytes), so
+      both answer `""` and this question cannot tell them apart (Ting #43587, creator #6147). A caller that wants a
+      boolean asks the question that owns it (79 `is_sparse`, 97's `cone`), not this one.
     - `origin` is the path after git's `file:`, always absolute. Where git prints it relative, it is joined to the
       folder git worked in: the top of `dir`'s working copy when `dir` is inside a working tree (git printed
       `.git/config` from a subfolder), else `dir` (git printed `config` at the top of a bare repository and inside a
