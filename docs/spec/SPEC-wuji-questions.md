@@ -1358,8 +1358,10 @@ newcomer docs (creator #1648) is to fix the code where it does not do what a new
 
 - **The answer.** Where a question would start git in `dir`, and `dir` does not exist or is not a folder (a file, a
   link to nothing), it answers `VcsError::NotAWorkingCopy` and starts no git. It is the variant the questions
-  already answer for a folder that exists outside any repository (git's "not a git repository"): in both cases
-  there is no working copy at `dir`. `GitVcs::release_tags` is the one exception outside a repository, where it
+  already answer for a folder that exists outside any repository: in both cases there is no working copy at `dir`.
+  Git says so in one of two ways, matched without regard to case, and both answer `NotAWorkingCopy` on every OS
+  (Ccvcslib-Orc #5608): "not a git repository", and "gitfile does not point to a valid repository" (a `.git` file
+  whose target is not a repository, which some gits print instead). `GitVcs::release_tags` is the one exception outside a repository, where it
   stays `Failed` (below). `Unavailable` keeps section 25's two cases: no git on an absolute `PATH` entry, and the
   crate's own stop at its stuck or total limit. A folder git may not enter is a start that fails, `Failed` since
   v0.7.3 (section 29).
@@ -1543,7 +1545,8 @@ the folder. Its refusal names the scope and the file, so the user fixes the sett
       as the first, without the crate's own `-c` too. Its line is the top. Two of its exits mean there is no working
       tree, and the origin is joined to `dir` made absolute: exit 128 with `fatal: this operation must be run in a
       work tree` (checked on 2.56, inside a `.git` folder and at the top of a bare repository), and exit 128 with
-      `fatal: not a git repository` (a `dir` in no repository, where only a relative `GIT_CONFIG_GLOBAL` or
+      either of section 26's no-repository wordings, `not a git repository` or `gitfile does not point to a valid
+      repository` (a `dir` in no repository, where only a relative `GIT_CONFIG_GLOBAL` or
       `GIT_CONFIG_SYSTEM` prints a relative origin). Any other failure of it is `Failed` with git's words. Checked
       on 2.56 that the joined path is the file git read: with `GIT_CONFIG_GLOBAL=g.cfg`, asked from a subfolder of a
       working copy, git read the top's `g.cfg`, not the subfolder's; outside any repository, `dir`'s. Git printed the absolute path for the repository's config read from a linked worktree or from

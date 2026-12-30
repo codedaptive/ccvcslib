@@ -32,5 +32,4 @@ paths = [
     "SECURITY.md",
     "jin.toml",
     "tao.toml",
-    "tensile.toml",
 ]
