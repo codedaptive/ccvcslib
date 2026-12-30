@@ -8,7 +8,7 @@ use std::path::Path;
 /// The paths `git status` reports below `dir`, relative to `dir`, the answer the fork's `gitRepoPrefix` and
 /// `collectGitStatus` give (4fdda779 src/extraction/index.ts:1510-1523, :1718-1734; the fork runs
 /// `status --porcelain --no-renames -z -uall`): `rev-parse --show-prefix` (trimmed; empty at the root), then
-/// Tessera's own form, `status --porcelain=v2 -z --untracked-files=all -- .`, read by `parse_porcelain_status`. Either
+/// Ting's own form, `status --porcelain=v2 -z --untracked-files=all -- .`, read by `parse_porcelain_status`. Either
 /// call failing is its `reply_error`.
 pub fn git_dirty_paths(run: &impl GitRun, policy: GitEnvPolicy, dir: &Path) -> Result<Vec<String>, VcsError> {
     let prefix = reply_text(run.reply(&read_request(dir, &["rev-parse", "--show-prefix"], policy))?)?;

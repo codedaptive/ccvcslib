@@ -20,7 +20,7 @@ pub trait VcsWorkingCopies {
     /// object id (Failed otherwise, before anything runs); Failed with the system's words when it cannot make the
     /// copy. The copy's files are the committed bytes, not converted by the user's `core.autocrlf`; the repository's
     /// own `eol` and `text` attributes still apply. Runs with no time limit: a copy of a working copy takes as long
-    /// as the repository needs. A system that cannot answer keeps this default, Unavailable. Answers what Tensile's
+    /// as the repository needs. A system that cannot answer keeps this default, Unavailable. Answers what Jin's
     /// runners ask git when they make a scratch checkout.
     fn make_working_copy_at(&self, _dir: &Path, _revision: &Revision, _into: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
@@ -28,7 +28,7 @@ pub trait VcsWorkingCopies {
 
     /// 22. Makes an empty repository in the existing folder `dir`. Runs with no time limit: a write of a working copy
     /// takes as long as the repository needs. A system that cannot answer keeps this default, Unavailable. Answers
-    /// what Tensile's runners ask git when they make a sealed copy and each of its submodules.
+    /// what Jin's runners ask git when they make a sealed copy and each of its submodules.
     fn make_repository(&self, _dir: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -37,7 +37,7 @@ pub trait VcsWorkingCopies {
     /// objects of `dir`'s repository, so nothing done in `into` reaches `dir`, and `revision` checked out and not on
     /// any branch. Refused before anything runs as `make_working_copy_at` refuses; Failed with the system's words when
     /// it cannot make the copy. Runs with no time limit: a copy of a working copy takes as long as the repository
-    /// needs. A system that cannot answer keeps this default, Unavailable. Answers what Tensile's runners ask git
+    /// needs. A system that cannot answer keeps this default, Unavailable. Answers what Jin's runners ask git
     /// when they copy a submodule.
     fn copy_repository_at(&self, _dir: &Path, _revision: &Revision, _into: &Path) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)

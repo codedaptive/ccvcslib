@@ -19,7 +19,7 @@ pub trait VcsWrites {
     /// 23. Records in `dir`'s index a nested repository at `path` (relative to `dir`, not empty) pinned at
     /// `revision`, which must be an object id, without needing its folder; Failed before anything runs otherwise.
     /// Runs with no time limit: a write of a working copy takes as long as the repository needs. A system that
-    /// cannot answer keeps this default, Unavailable. Answers what Tensile's runners ask git when they record a
+    /// cannot answer keeps this default, Unavailable. Answers what Jin's runners ask git when they record a
     /// submodule in a sealed copy.
     fn record_nested_repository(&self, _dir: &Path, _path: &str, _revision: &Revision) -> Result<(), VcsError> {
         Err(VcsError::Unavailable)

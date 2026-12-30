@@ -13,7 +13,7 @@ use std::path::Path;
 /// working copy's root. Both revisions must be object ids (`is_revision_id`), checked before git runs, as
 /// `git_revision_distance` does, so neither can reach git as an option or a revision expression. Bounded, with
 /// `GIT_READ_CONFIG` before `diff`, and `GIT_ENV_STORED` and `GIT_READ_ENV`, so the two trees are the stored ones. No
-/// Tensile call site today (R-24.5 names the question).
+/// Jin call site today (R-24.5 names the question).
 pub fn git_changed_between(
     run: &impl GitRun,
     policy: GitEnvPolicy,

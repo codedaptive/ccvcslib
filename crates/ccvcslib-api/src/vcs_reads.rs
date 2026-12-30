@@ -20,20 +20,20 @@ use std::path::{Path, PathBuf};
 #[allow(clippy::doc_lazy_continuation)]
 pub trait VcsReads {
     /// 1. The revision checked out in `dir`'s working copy; an empty answer is Failed.
-    /// Tensile's cli asks it for a run's commit and its build id; the fork's `getGitHeadSha` (fork :1657).
+    /// Jin's cli asks it for a run's commit and its build id; the fork's `getGitHeadSha` (fork :1657).
     fn revision(&self, _dir: &Path) -> Result<Revision, VcsError> {
         Err(VcsError::Unavailable)
     }
 
     /// 1. The revision a user-given `name` refers to; None when it names none, and None without running anything
-    /// for a name beginning with `-`. A system that cannot answer keeps this default, Unavailable. Tensile's
+    /// for a name beginning with `-`. A system that cannot answer keeps this default, Unavailable. Jin's
     /// runners, receipts and cli ask it for the commit a name refers to (S-121). The fork's `refExists` (blast/diff.ts:142-145).
     fn resolve_revision(&self, _dir: &Path, _name: &str) -> Result<Option<Revision>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
     /// 2. The paths (relative to the working copy's root) that differ between `from` and `to`, which must be
-    /// object ids (Failed otherwise, before anything runs). No Tensile call site today (R-24.5 names the question).
+    /// object ids (Failed otherwise, before anything runs). No Jin call site today (R-24.5 names the question).
     fn changed_between(&self, _dir: &Path, _from: &Revision, _to: &Revision) -> Result<Vec<ChangedPath>, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -60,7 +60,7 @@ pub trait VcsReads {
     /// 3. Whether tracked content below `dir` differs from the checked-out revision, staged or not, untracked left
     /// out. A submodule whose only change is an untracked file inside it counts as no change; in a repository with no
     /// commit yet, any staged file is a change and nothing staged is none. A system that cannot answer keeps this
-    /// default, Unavailable. Tensile's cli asks it whether a run's
+    /// default, Unavailable. Jin's cli asks it whether a run's
     /// working copy is clean (S-121). The fork's `workingTreeMatchesHead` (blast/diff.ts:202-205).
     fn tracked_changes(&self, _dir: &Path) -> Result<bool, VcsError> {
         Err(VcsError::Unavailable)
@@ -68,7 +68,7 @@ pub trait VcsReads {
 
     /// 4. The tracked files, nested repositories and untracked, not-ignored entries listed for `dir`; a skip-worktree
     /// entry whose file is missing under `dir` is left out of the tracked files.
-    /// Tensile's cli asks it for a run's untracked files; the fork's `collectGitFiles` listings
+    /// Jin's cli asks it for a run's untracked files; the fork's `collectGitFiles` listings
     /// (fork :1404, :1421, the skip-worktree drop at :1414) with its `lsFilesStaged` (fork :1338-1344).
     fn files(&self, _dir: &Path) -> Result<WorkingCopyFiles, VcsError> {
         Err(VcsError::Unavailable)
@@ -138,7 +138,7 @@ pub trait VcsReads {
 
     /// 8. The root of the working copy `dir` is in, as git prints it less exactly one trailing line feed (not joined
     /// onto `dir`); Failed when the answer is not valid UTF-8, since such a path cannot be given back faithfully.
-    /// Tensile's cli and runners ask it for the top of the working copy they work in; the fork's `gitWorktreeRootAsync`
+    /// Jin's cli and runners ask it for the top of the working copy they work in; the fork's `gitWorktreeRootAsync`
     /// (src/extensions/host/worktree-lifecycle/git.ts:193-196) and `getGitVisibleFiles` (fork :1536).
     fn working_copy_root(&self, _dir: &Path) -> Result<PathBuf, VcsError> {
         Err(VcsError::Unavailable)
@@ -190,14 +190,14 @@ pub trait VcsReads {
     /// paths from the top of the working copy, in the system's order. `revision` must be an object id (Failed
     /// otherwise, before anything runs). An entry whose mode is not 100644, 100755, 120000 or 160000 makes the
     /// answer Failed (git ls-tree -r never prints one). A system that cannot answer keeps this default,
-    /// Unavailable. Answers what Tensile's receipts ask git for the files a revision holds.
+    /// Unavailable. Answers what Jin's receipts ask git for the files a revision holds.
     fn files_at_revision(&self, _dir: &Path, _revision: &Revision) -> Result<Vec<RevisionEntry>, VcsError> {
         Err(VcsError::Unavailable)
     }
 
     /// 14. The bytes of the stored objects `ids` names, in that order, repeats kept. Each id must be an object id
     /// (Failed otherwise, before anything runs); no ids is an empty answer without running anything; an id with no
-    /// object is Failed. A system that cannot answer keeps this default, Unavailable. Answers what Tensile's receipts
+    /// object is Failed. A system that cannot answer keeps this default, Unavailable. Answers what Jin's receipts
     /// ask git for stored objects' bytes.
     fn stored_contents(&self, _dir: &Path, _ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
         Err(VcsError::Unavailable)
@@ -216,7 +216,7 @@ pub trait VcsReads {
     /// 15. Every path the working copy tracks, whatever folder of it `dir` is, each once, relative to the top of the
     /// working copy, in the system's order, with where its file stands and its kind, from the mode the system records
     /// for the path (so an exec bit or a link holds where the working tree cannot show one). A system that cannot
-    /// answer keeps this default, Unavailable. Answers what Tensile asks git for the index listing.
+    /// answer keeps this default, Unavailable. Answers what Jin asks git for the index listing.
     /// Its CheckedOut entries are the tracked files neither left out of the working copy nor missing from it.
     fn tracked_entries(&self, _dir: &Path) -> Result<Vec<TrackedEntry>, VcsError> {
         Err(VcsError::Unavailable)
@@ -250,7 +250,7 @@ pub trait VcsReads {
     /// 20. Every nested repository the index of `dir`'s working copy records, whatever folder of it `dir` is, each
     /// once, sorted by path, path from the top of the working copy, with the revision it pins (an unmerged one: the
     /// revision of its merged entry, else of its lowest stage). A system that cannot answer keeps this default,
-    /// Unavailable. Answers what Tensile's runners ask git for the nested repositories a folder's index records.
+    /// Unavailable. Answers what Jin's runners ask git for the nested repositories a folder's index records.
     fn nested_repository_pins(&self, _dir: &Path) -> Result<Vec<NestedPin>, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -261,7 +261,7 @@ pub trait VcsReads {
     /// are pinned against the repository's and the user's configuration; `core.abbrev` still sets the length of a text
     /// file's `index` ids, as it does in runners. Writes no index: git runs with `-c diff.autoRefreshIndex=false`, so a
     /// file whose stat data changed but whose bytes did not leaves `.git/index` as it was. A folder that is no
-    /// repository is Failed, never a diff against the empty tree. A system that cannot answer keeps this default, Unavailable. Answers what Tensile's runners ask
+    /// repository is Failed, never a diff against the empty tree. A system that cannot answer keeps this default, Unavailable. Answers what Jin's runners ask
     /// git for a repository's tracked changes.
     fn uncommitted_diff(&self, _dir: &Path) -> Result<Vec<u8>, VcsError> {
         Err(VcsError::Unavailable)
@@ -271,8 +271,8 @@ pub trait VcsReads {
     /// repository is one entry ending in `/`. Each name is kept as the system printed it; off unix one name that is
     /// not UTF-8 makes the whole listing Failed. Never decoded lossily. Runs with no
     /// time limit: a build id that hashes this listing would be unknown were it stopped. A system that cannot answer
-    /// keeps this default, Unavailable. Answers what Tensile's runners ask for a folder's listing and a repository's
-    /// untracked paths, and what Tensile's build id asks for the untracked files it hashes.
+    /// keeps this default, Unavailable. Answers what Jin's runners ask for a folder's listing and a repository's
+    /// untracked paths, and what Jin's build id asks for the untracked files it hashes.
     fn untracked_entries(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -283,7 +283,7 @@ pub trait VcsReads {
     /// it first (`revision` for the checked-out one, `resolve_revision` for a name). Writes no index: git runs with
     /// `-c diff.autoRefreshIndex=false`, so a file whose stat data changed but whose bytes did not leaves `.git/index`
     /// as it was. Runs with no time limit: a build id that hashes this diff would be unknown were it stopped. A
-    /// system that cannot answer keeps this default, Unavailable. Answers what Tensile's build id asks git for the working tree's changes.
+    /// system that cannot answer keeps this default, Unavailable. Answers what Jin's build id asks git for the working tree's changes.
     fn working_tree_diff(&self, _dir: &Path, _base: &Revision) -> Result<Vec<u8>, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -500,7 +500,7 @@ pub trait VcsReads {
     /// not read, since both outlive turning sparse checkout off. When `dir` has its own `.git` (a folder, or a pointer
     /// file followed as question 5 follows it), its index file is read directly and nothing runs; an index the reader
     /// does not handle, and a `dir` with no `.git` of its own, are answered by one read of the system's instead.
-    /// Bounded. A system that cannot answer keeps this default, Unavailable. Answers Tessera's Done 9.
+    /// Bounded. A system that cannot answer keeps this default, Unavailable. Answers Ting's Done 9.
     fn is_sparse(&self, _dir: &Path) -> Result<bool, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -509,7 +509,7 @@ pub trait VcsReads {
     /// any path under it as a folder, whole parts only (`a` matches `a` and `a/b`, never `ab`), entries left out of the
     /// working tree included. An empty path, an absolute one, or one with an empty, `.` or `..` part is Failed("not a
     /// usable path: ...") before anything runs; a path starting with `-` is taken as it is. A read that runs bounded. A
-    /// system that cannot answer keeps this default, Unavailable. Answers Tessera's Done 9.
+    /// system that cannot answer keeps this default, Unavailable. Answers Ting's Done 9.
     fn tracks_path(&self, _dir: &Path, _path: &str) -> Result<bool, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -520,7 +520,7 @@ pub trait VcsReads {
     /// 5 reads it. The common dir is resolved from the files, `.` and `..` removed by name. Paths are given whether or
     /// not the files exist; with no `.git` of its own, `dir` gets only the excludes file. A failure to read the
     /// configuration is an Err only when no exclude entry is given. Question 5's `ignore_rule_files` is unchanged.
-    /// Bounded. A system that cannot answer keeps this default, Unavailable. Answers Tessera's Done 9.
+    /// Bounded. A system that cannot answer keeps this default, Unavailable. Answers Ting's Done 9.
     fn ignore_rule_files_by_role(&self, _dir: &Path) -> Result<Vec<IgnoreRuleFile>, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -529,7 +529,7 @@ pub trait VcsReads {
     /// half-removed worktree: absent (its own metadata, links not followed, reports it missing), a folder (a link to
     /// one included), linked (a file whose first line is `gitdir: ` and a target, with the admin folder and the
     /// common dir its `commondir` names, each resolved by name, neither checked to exist), or unknown (present but
-    /// none of these). A system that cannot answer keeps this default, Unavailable. Answers Tessera's Done 9.
+    /// none of these). A system that cannot answer keeps this default, Unavailable. Answers Ting's Done 9.
     fn worktree_link(&self, _dir: &Path) -> Result<WorktreeLink, VcsError> {
         Err(VcsError::Unavailable)
     }
@@ -585,7 +585,7 @@ pub trait VcsReads {
     /// Failed naming it. No path is given twice; paths are joined to `dir`, not made canonical. It runs no git, so it
     /// takes no slot, and it takes no deadline or cancel handle of its own; as every call (spec section 11) and as
     /// `worktree_link`, a call given an already-cancelled handle or a zero deadline (through `GitVcsUnder`) answers
-    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Tessera's
+    /// Stopped before anything is read. A system that cannot answer keeps this default, Unavailable. Answers Ting's
     /// Done 9.
     fn head_watch_paths(&self, _dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         Err(VcsError::Unavailable)

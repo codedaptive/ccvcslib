@@ -133,27 +133,27 @@ use crate::{
 use std::path::{Path, PathBuf};
 
 impl Vcs for GitVcs {
-    /// `git_revision`; Tensile's cli asks it.
+    /// `git_revision`; Jin's cli asks it.
     fn revision(&self, dir: &Path) -> Result<Revision, VcsError> {
         git_revision(&RealGitRun, self.policy, dir, &ccvcslib_text::GIT_READ_ENV)
     }
 
-    /// `git_tracked_entries`; Tensile's cli and runners ask it.
+    /// `git_tracked_entries`; Jin's cli and runners ask it.
     fn tracked_entries(&self, dir: &Path) -> Result<Vec<TrackedEntry>, VcsError> {
         git_tracked_entries(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_make_working_copy_at`; Tensile's runners ask it when they make a scratch checkout.
+    /// `git_make_working_copy_at`; Jin's runners ask it when they make a scratch checkout.
     fn make_working_copy_at(&self, dir: &Path, revision: &Revision, into: &Path) -> Result<(), VcsError> {
         git_make_working_copy_at(&RealGitRun, &RealGitFiles, self.policy, dir, revision, into)
     }
 
-    /// `git_resolve_revision`; Tensile's runners, receipts and cli ask it (S-121).
+    /// `git_resolve_revision`; Jin's runners, receipts and cli ask it (S-121).
     fn resolve_revision(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
         git_resolve_revision(&RealGitRun, self.policy, dir, name)
     }
 
-    /// `git_changed_between`; No Tensile call site today (R-24.5 names the question).
+    /// `git_changed_between`; No Jin call site today (R-24.5 names the question).
     fn changed_between(&self, dir: &Path, from: &Revision, to: &Revision) -> Result<Vec<ChangedPath>, VcsError> {
         git_changed_between(&RealGitRun, self.policy, dir, from, to)
     }
@@ -162,12 +162,12 @@ impl Vcs for GitVcs {
         git_changes(&RealGitRun, &ccvcslib_git_run::RealGitFiles, self.policy, dir, since)
     }
 
-    /// `git_dirty_paths`; No Tensile call site today.
+    /// `git_dirty_paths`; No Jin call site today.
     fn dirty_paths(&self, dir: &Path) -> Result<Vec<String>, VcsError> {
         git_dirty_paths(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_tracked_changes`; Tensile's cli asks it (S-121).
+    /// `git_tracked_changes`; Jin's cli asks it (S-121).
     fn tracked_changes(&self, dir: &Path) -> Result<bool, VcsError> {
         git_tracked_changes(&RealGitRun, self.policy, dir)
     }
@@ -200,27 +200,27 @@ impl Vcs for GitVcs {
         git_untracked_folders(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_shared_store` (an answer that is not UTF-8 is Failed); No Tensile call site today.
+    /// `git_shared_store` (an answer that is not UTF-8 is Failed); No Jin call site today.
     fn shared_store(&self, dir: &Path) -> Result<PathBuf, VcsError> {
         git_shared_store(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_sibling_working_copies`; No Tensile call site today.
+    /// `git_sibling_working_copies`; No Jin call site today.
     fn sibling_working_copies(&self, dir: &Path) -> Result<Vec<SiblingWorkingCopy>, VcsError> {
         git_sibling_working_copies(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_working_copy_root` (an answer that is not UTF-8 is Failed); Tensile's cli and runners ask it.
+    /// `git_working_copy_root` (an answer that is not UTF-8 is Failed); Jin's cli and runners ask it.
     fn working_copy_root(&self, dir: &Path) -> Result<PathBuf, VcsError> {
         git_working_copy_root(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_revision_distance`; No Tensile call site today.
+    /// `git_revision_distance`; No Jin call site today.
     fn revision_distance(&self, dir: &Path, a: &Revision, b: &Revision) -> Result<u64, VcsError> {
         git_revision_distance(&RealGitRun, self.policy, dir, a, b)
     }
 
-    /// `git_common_ancestor`; No Tensile call site today (S-121).
+    /// `git_common_ancestor`; No Jin call site today (S-121).
     fn common_ancestor(&self, dir: &Path, name: &str) -> Result<Option<Revision>, VcsError> {
         git_common_ancestor(&RealGitRun, self.policy, dir, name)
     }
@@ -238,7 +238,7 @@ impl Vcs for GitVcs {
         git_files_at_revision(&RealGitRun, self.policy, dir, revision)
     }
 
-    /// `git_stored_contents`; Tensile's receipts ask it.
+    /// `git_stored_contents`; Jin's receipts ask it.
     fn stored_contents(&self, dir: &Path, ids: &[String]) -> Result<Vec<Vec<u8>>, VcsError> {
         git_stored_contents(&RealGitRun, self.policy, dir, ids)
     }
@@ -267,17 +267,17 @@ impl Vcs for GitVcs {
         git_added_lines(&RealGitRun, self.policy, dir, base, paths)
     }
 
-    /// `git_nested_repository_pins`; answers what Tensile's runners ask git for an index's nested repositories.
+    /// `git_nested_repository_pins`; answers what Jin's runners ask git for an index's nested repositories.
     fn nested_repository_pins(&self, dir: &Path) -> Result<Vec<NestedPin>, VcsError> {
         git_nested_repository_pins(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_uncommitted_diff`; answers what Tensile's runners ask git for tracked changes.
+    /// `git_uncommitted_diff`; answers what Jin's runners ask git for tracked changes.
     fn uncommitted_diff(&self, dir: &Path) -> Result<Vec<u8>, VcsError> {
         git_uncommitted_diff(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_make_repository`; no time limit; answers Tensile's runners making a sealed copy and its submodules.
+    /// `git_make_repository`; no time limit; answers Jin's runners making a sealed copy and its submodules.
     fn make_repository(&self, dir: &Path) -> Result<(), VcsError> {
         git_make_repository(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
@@ -290,17 +290,17 @@ impl Vcs for GitVcs {
         git_track_paths_with_kinds(&ccvcslib_git_run::RealGitRun, self.policy, dir, paths)
     }
 
-    /// `git_copy_repository_at`; no time limit; answers Tensile's runners copying a submodule.
+    /// `git_copy_repository_at`; no time limit; answers Jin's runners copying a submodule.
     fn copy_repository_at(&self, dir: &Path, revision: &Revision, into: &Path) -> Result<(), VcsError> {
         git_copy_repository_at(&RealGitRun, &RealGitFiles, self.policy, dir, revision, into)
     }
 
-    /// `git_untracked_entries`; no time limit; answers Tensile's runners' listings and its build id's untracked files.
+    /// `git_untracked_entries`; no time limit; answers Jin's runners' listings and its build id's untracked files.
     fn untracked_entries(&self, dir: &Path) -> Result<Vec<PathBuf>, VcsError> {
         git_untracked_entries(&RealGitRun, self.policy, dir)
     }
 
-    /// `git_working_tree_diff`; no time limit; answers what Tensile's build id asks git for the working tree's changes.
+    /// `git_working_tree_diff`; no time limit; answers what Jin's build id asks git for the working tree's changes.
     fn working_tree_diff(&self, dir: &Path, base: &Revision) -> Result<Vec<u8>, VcsError> {
         git_working_tree_diff(&RealGitRun, self.policy, dir, base)
     }
@@ -687,7 +687,7 @@ impl Vcs for GitVcs {
         git_is_sparse(&RealGitRun, &RealGitFiles, self.policy, dir)
     }
 
-    /// `git_tracks_path`: one bounded `ls-files -z --cached` of the literal path; answers Tessera's Done 9.
+    /// `git_tracks_path`: one bounded `ls-files -z --cached` of the literal path; answers Ting's Done 9.
     fn tracks_path(&self, dir: &Path, path: &str) -> Result<bool, VcsError> {
         git_tracks_path(&RealGitRun, self.policy, dir, path)
     }
