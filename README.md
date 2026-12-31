@@ -6,8 +6,8 @@
 
 ### Ask git a question from Rust and get a value back, not text to parse.
 
-[Install](#install) · [First success](#first-success-in-five-minutes) · [When it fails](#when-it-fails) · [Quick start](#quick-start) · [git and ccvcslib side by side](#git-and-ccvcslib-side-by-side) ·
-[Features](#features-in-depth) · [The questions](#the-questions) · [Documentation](#documentation) ·
+[Install](#install) · [First success](#first-success) · [When it fails](#when-it-fails) · [Quick start](#quick-start) · [git and ccvcslib side by side](#git-and-ccvcslib-side-by-side) ·
+[What it takes off your hands](#what-it-takes-off-your-hands) · [The questions](#the-questions) · [Documentation](#documentation) ·
 [Contributing](#contributing)
 
 </div>
@@ -21,82 +21,45 @@ each fixes them in its own copy of the code.
 The Code Chi VCS library (`ccvcslib`) holds those fixes once. It is for anyone writing a Rust tool that reads or
 changes a git repository: a linter, a code indexer, a test runner, a harness for coding agents. Your tool asks
 **questions, not git commands**. The questions are the methods of one trait, `Vcs`, each named for what a tool wants
-to know: `files`, `dirty_paths`, `changed_between`, `file_at_revision`. `GitVcs` answers them by running git. Your
-code holds paths, revision ids and enums, and never sees a command line or a line of git's output.
+to know: `files`, `dirty_paths`, `changed_between`, `file_at_revision`. `GitVcs` answers them. Your code holds paths,
+revision ids and enums, and never sees a command line or a line of git's output.
 
 **It works with the git you already have.** ccvcslib runs the `git` program installed on the machine and links no
-git library. The repository stays an ordinary git repository, and every other git tool keeps working on it.
+git implementation. The repository stays an ordinary git repository, and every other git tool keeps working on it.
 
-[![release](https://img.shields.io/github/v/tag/codedaptive/ccvcslib?label=release&color=success)](https://github.com/codedaptive/ccvcslib/tags)
+[![crates.io](https://img.shields.io/crates/v/ccvcslib?label=crates.io&color=success)](https://crates.io/crates/ccvcslib)
+[![docs.rs](https://img.shields.io/docsrs/ccvcslib?label=docs.rs)](https://docs.rs/ccvcslib)
 ![platforms](https://img.shields.io/badge/platforms-macOS%20%28Apple%20silicon%29%20%7C%20Linux%20%7C%20Windows-blue)
 ![license](https://img.shields.io/badge/license-MIT-success)
-
-## Where the ideas come from
-
-ccvcslib is a Rust crate, and little in it is new:
-
-- **Git's own plumbing.** Git has commands and output formats made for programs rather than people: fields
-  separated by NUL bytes, status codes that do not change between versions. The library uses those and nothing
-  else.
-- **Compare-and-swap on refs.** Git can move a ref only if it still holds an expected value. `move_refs` always
-  asks it to.
-- **An interface apart from the system behind it.** The questions say nothing that is particular to git, so another
-  version-control system could answer the same trait. Git is the only one that does.
-
-## What it takes off your hands
-
-Each of these removes something that goes wrong when a tool runs git by hand.
-
-- **Parsing git's output.** `changed_between` answers a list of paths, each `Added`, `Changed` or `Deleted`. You
-  match on an enum. You never split a line of `git diff` on tabs.
-- **File names that break parsers.** Paths are read from git separated by NUL bytes, so a space or a line break in
-  a file name is one path, not two.
-- **Guessing what an error meant.** Every question answers with a `Result`, and the error is one of four things:
-  the folder is not in a working copy (`NotAWorkingCopy`); no executable git was found on an absolute `PATH` entry, or the
-  library's own time limit stopped git (`Unavailable`); git failed (`Failed`: git ran and refused, with its message
-  and exit code, or git could not be started, with the system's error number, or its output could not be read); or
-  you stopped the call with a deadline or a cancel handle (`Stopped`). You never search error text for "not a git repository".
-- **Names that git reads as options.** A revision or path beginning with `-` could be taken by git as a flag. Such
-  a name either gets "nothing there" without git being run, or is passed so that git can only read it as a name.
-- **A git that hangs.** A read stops after 10 seconds without progress, or 60 seconds in all, and answers
-  `Unavailable`. Git's terminal password prompt is turned off, so nothing waits on a terminal that is not there.
-  Any call, a network one included, can also run under a deadline and a cancel handle you choose
-  (`GitVcs::under(CallControl)`). A call that is stopped ends git with its whole process group and answers
-  `VcsError::Stopped`, which names every lock file the stopped git left in your repository; the library removes none.
-- **The wrong git, or the wrong repository.** The library runs the executable `git` found on absolute `PATH` entries only, so a
-  program named `git` inside the repository being read is never run. Variables such as `GIT_DIR` that would point
-  git somewhere else are removed before each call.
-- **Two writers overwriting each other.** A ref moves only if it still has the value you expected. If it does not,
-  nothing moves and you are told which ref was stale.
-- **Commit hooks that run when you did not ask.** Staging and committing turn every git hook off. One commit,
-  `commit_with_hooks`, runs the repository's pre-commit and commit-msg hooks, and only those, and commits what the
-  pre-commit hook staged, as git does.
-- **Too many git processes at once.** However many tools and threads ask, at most `min(CPUs, 8)` git processes
-  started by the library run at a time for each user.
 
 ## Getting started
 
 ### Install
 
-You need Rust 1.89 or later and an executable `git` on an absolute `PATH` entry. Reads work with whatever git you have; the
-writes need git 2.46.0 or later.
+You need:
+
+- Rust 1.89 or later.
+- An executable `git` on an absolute `PATH` entry. Reads work with whatever git you have; the writes need git 2.46.0
+  or later.
+- macOS on Apple silicon, Linux or Windows. Intel Macs are not supported.
+
+Add the latest release from crates.io:
 
 ```sh
 cargo add ccvcslib
 ```
 
-That adds `ccvcslib = "1.5.0"` to your `Cargo.toml`. To pin a tag instead (a tagged version never changes):
+Or pin one release by its tag (a tagged version never changes). The [tags](https://github.com/codedaptive/ccvcslib/tags)
+list every release, and [`CHANGELOG.md`](CHANGELOG.md) says what each one brings:
 
 ```toml
 [dependencies]
-ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "v1.5.0" }
+ccvcslib = { git = "https://github.com/codedaptive/ccvcslib", tag = "vX.Y.Z" }
 ```
 
-To remove it, run `cargo remove ccvcslib`.
+Your project depends on `ccvcslib` alone, whichever way you add it. To remove it, run `cargo remove ccvcslib`.
 
-**Platforms.** macOS on Apple silicon | Linux | Windows. Intel Macs are not supported.
-
-### First success in five minutes
+### First success
 
 Make a project, add the library, and put this in `src/main.rs`. It asks one question: which revision is checked out.
 
@@ -112,11 +75,19 @@ fn main() -> Result<(), VcsError> {
 }
 ```
 
+Run it on any git repository that has at least one commit:
+
 ```sh
 cargo new first && cd first
 cargo add ccvcslib
 # put the program above in src/main.rs
 cargo run -- /path/to/any/git/repository
+```
+
+It prints the folder and the full id of the commit checked out there, then exits 0:
+
+```text
+/path/to/any/git/repository is at <the 40-character commit id>
 ```
 
 The same program is `examples/first_question.rs` in this repository. In a clone, run it on the clone itself:
@@ -127,33 +98,20 @@ cd ccvcslib
 cargo run --example first_question -- .
 ```
 
-It prints the folder and the full 40-character id of the commit checked out there, then exits 0:
-
-```text
-. is at b71aa34ac00f4278f4dcd94023984e2e1b64b447
-```
-
-(Your id will differ from this one, which is the commit the library's own tree was at when this was run.)
-
 ### When it fails
 
-Every question answers with a `Result`. A program that returns the error from `main`, as the one above does, prints
-it as `Error: <the error>` and exits 1. The first three below are what the program above answers on v0.7.3;
-`tests/vcs/first_question_example.rs` checks the second and third against real git:
+Every question answers with a `Result`, and the error, `VcsError`, is one of four things. A program that returns the
+error from `main`, as the one above does, prints it as `Error: <the error>` and exits 1.
 
-| You see | It means | Do this |
+| The error | It means | Do this |
 |---|---|---|
-| `Error: Unavailable` | No executable `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git (stuck, or past its cap) | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
-| `Error: NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling. Run it on a folder that holds a repository, or run `git init` there. |
-| `Error: Failed(VcsFailure { message: "fatal: ambiguous argument 'HEAD' ...", exit_status: Some(128), ... })` | git ran and refused. This one is a repository with no commit yet | Read `message`: it is git's own words. Make the first commit, then ask again. |
-| `Error: Failed(VcsFailure { message: "git could not be started: ...", os_error: Some(24), ... })` | git was found but the system would not start it: too many open files or processes, or a folder git may not enter. `os_error` is the system's error number. On every system but Windows, `EAGAIN`, `EMFILE` and `ENFILE` are tried twice more (after 100 ms, then 400 ms), and the message then ends `(tried N times)`, N the starts made | Raise the open-files limit or wait for the load to drop, then ask again; for a folder git may not enter, fix its permissions. |
+| `Unavailable` | No executable `git` was found on an absolute `PATH` entry, or the library's own time limit stopped git | Install git, or check that `git --version` works in the shell that runs the program. For a stop, see whether git waits on something (a hook, a lock, the network). |
+| `NotAWorkingCopy` | The folder you named does not exist, or is not inside a git working copy | Check the folder's spelling, and run it on a folder that holds a repository. |
+| `Failed(VcsFailure)` | git ran and refused, or could not be started, or its output could not be read. `message` says why in git's own words where git gave them, and `exit_status` holds git's exit code. A git that could not be started has a `message` that starts `git could not be started:` and the system's error number in `os_error` | Read `message`. A repository with no commit yet, for example, refuses `revision`: make the first commit, then ask again. For a git that could not be started, raise the open-files limit or wait for the load to drop, or fix the permissions of a folder git may not enter. |
+| `Stopped` | You gave the call a deadline or a cancel handle (`GitVcs::under(CallControl)`) and it ran out or was cancelled | Read the repository's state before you ask again, because git may have written before it stopped. `locks_left` names any lock file the stopped git left; the library removes none. |
 
-`VcsError::Stopped` is the last. You see it only if you gave the call a deadline or a cancel handle
-(`GitVcs::under(CallControl)`) and it ran out or was cancelled. Read the repository's state before you ask again,
-because git may have written before it stopped.
-
-**Git too old.** The library has no error for it, and the reads have no version floor. Only the writes need git 2.46.0.
-Before the first write, ask `system_version` and read `meets_write_floor`:
+**Git too old.** The library has no error for it, and the reads have no version floor. Only the writes need git
+2.46.0. Before the first write, ask `system_version` and read `meets_write_floor`:
 
 ```rust
 let version = vcs.system_version(dir)?;
@@ -161,14 +119,6 @@ if !version.meets_write_floor {
     println!("git {} is older than the writes need", version.found);
 }
 ```
-
-### Why try it
-
-`cargo test` on v0.7.3 runs 448 unit tests and 355 integration tests, 803 in all, and all pass. The integration tests
-run real git in temporary repositories and remove them. Receipt: `cargo test` on 2026-12-11 printed
-`test result: ok. 448 passed`, `test result: ok. 1 passed` (`tests/global_hooks.rs`) and
-`test result: ok. 354 passed; 1 ignored`; the ignored one is a helper that the process-cap tests start in a child
-process. Run it yourself and read the same lines.
 
 ### Quick start
 
@@ -249,17 +199,40 @@ cargo run --example quick_start
 
 ### Help
 
-Every question is documented where it is declared, in [`src/vcs.rs`](src/vcs.rs): what it takes, what it answers and
-what it refuses. To read the same text as API pages:
+Every question is documented where it is declared: what it takes, what it answers and what it refuses. Read the
+documentation of the release you use on [docs.rs](https://docs.rs/ccvcslib), or build it for your own copy:
 
 ```bash
 cargo doc --open
 ```
 
-## Features in depth
+## What it takes off your hands
 
-Each picture below is the output of a program in [`examples/`](examples), run in a small repository with two
-commits.
+Each of these removes something that goes wrong when a tool runs git by hand.
+
+- **Parsing git's output.** `changed_between` answers a list of paths, each `Added`, `Changed` or `Deleted`. You
+  match on an enum. You never split a line of `git diff` on tabs.
+- **File names that break parsers.** Paths are read from git separated by NUL bytes, so a space or a line break in
+  a file name is one path, not two.
+- **Guessing what an error meant.** The four errors above are the only ones. You never search error text for
+  "not a git repository".
+- **Names that git reads as options.** A revision or path beginning with `-` could be taken by git as a flag. Such
+  a name either gets "nothing there" without git being run, or is passed so that git can only read it as a name.
+- **A git that hangs.** Most reads have the library's own time limit, so a stuck git answers `Unavailable` instead of
+  waiting forever. Git's terminal password prompt is turned off, so nothing waits on a terminal that is not there.
+  Any call, a network one included, can also run under a deadline and a cancel handle you choose
+  (`GitVcs::under(CallControl)`). A call that is stopped ends git with its whole process group and answers
+  `VcsError::Stopped`, which names every lock file the stopped git left in your repository.
+- **The wrong git, or the wrong repository.** The library runs the executable `git` found on absolute `PATH` entries
+  only, so a program named `git` inside the repository being read is never run. Variables such as `GIT_DIR` that
+  would point git somewhere else are removed before each call.
+- **Two writers overwriting each other.** A ref moves only if it still has the value you expected. If it does not,
+  nothing moves and you are told which ref was stale.
+- **Commit hooks that run when you did not ask.** Staging and committing turn every git hook off. One commit,
+  `commit_with_hooks`, runs the repository's pre-commit and commit-msg hooks, and only those, and commits what the
+  pre-commit hook staged, as git does.
+- **Too many git processes at once.** However many tools and threads ask, the library caps how many git processes
+  it starts at a time for each user.
 
 ### Answers you can match on
 
@@ -326,10 +299,34 @@ match vcs.move_refs(dir, &make, None)? {
 cargo run --example guarded_move
 ```
 
+### Knowing when to look again
+
+A tool that keeps an answer, such as a code indexer, needs to know when the answer may have changed. Some questions
+answer the files to watch for that: `head_watch_paths` for a move of HEAD, `sparse_watch_paths` for a change to a
+working copy's sparse set, and `lineage_watch_paths` for a change to a folder's lineage. The first two read files
+only and run no git. An indexer reads `sparse_patterns` once, watches the paths `sparse_watch_paths` gives, and asks both again
+after any change.
+
 ## The questions
 
-ccvcslib is a library, so it has no commands of its own. Its surface is the methods of `Vcs`. These are the main
-groups; [`src/vcs.rs`](src/vcs.rs) documents every one.
+ccvcslib is a library, so it has no commands of its own. Its surface is the methods of `Vcs`, documented on
+[docs.rs](https://docs.rs/ccvcslib). These are the main groups:
+
+| Group | Some of the questions |
+|---|---|
+| Where am I | `working_copy_root`, `own_repository`, `shared_store`, `sibling_working_copies`, `checked_out` |
+| Revisions | `revision`, `resolve_revision`, `merge_base`, `is_ancestor`, `commits_between`, `commit_details` |
+| Files | `files`, `files_at_revision`, `file_at_revision`, `file_bytes_at_revision`, `tracked_entries`, `tracks_path` |
+| Stored objects | `stored_contents`, `stored_contents_up_to` (at most a given number of bytes of each), `stored_file_size` |
+| Changes | `dirty_paths`, `changed_between`, `changes`, `uncommitted_paths`, `uncommitted_diff`, `added_lines` |
+| Ignore rules | `is_ignored`, `ignored_folders`, `ignore_rule_files`, `folder_ignored_files`, `folder_ignored_folders` |
+| Sparse working copies | `is_sparse`, `sparse_patterns`, `sparse_leaves_out`, `sparse_watch_paths` |
+| Lineage | `lineage`, `lineage_along`, `lineage_watch_paths` |
+| Refs and remotes | `ref_value`, `refs_under`, `remote_refs`, `move_refs`, `fetch_ref`, `push_refs`, `push_refs_atomic` |
+| Commits and trees | `stage_all`, `commit_index`, `commit_with_hooks`, `commit_tree`, `commit_tree_signed_if_configured`, `merge_trees`, `replay_onto` |
+| The index and objects | `index_entries`, `write_blob`, `tree_of_entries`, `commit_signature` |
+| Working copies | `make_working_copy_at`, `set_index`, `move_working_copy`, `choose_paths`, `sparse_off`, `remove_working_copy` |
+| The system | `system_version`, `config_origin`, `can_replay`, `pack_store` |
 
 `Vcs` is the union of five smaller traits: `VcsReads`, `VcsWrites`, `VcsWorkingCopies`, `VcsRemotes` and `VcsHooks`.
 Every `Vcs` (so `GitVcs`) is each of them. Code that needs only one kind of question bounds on that trait
@@ -337,36 +334,36 @@ Every `Vcs` (so `GitVcs`) is each of them. Code that needs only one kind of ques
 Where you call a method on a concrete `GitVcs`, import `Vcs` or a capability trait, not both: rustc cannot tell which
 trait's method you mean (E0034).
 
-| Group | Some of the questions |
-|---|---|
-| Where am I | `working_copy_root`, `own_repository`, `shared_store`, `sibling_working_copies`, `checked_out` |
-| Revisions | `revision`, `resolve_revision`, `merge_base`, `is_ancestor`, `commits_between`, `commit_details` |
-| Files | `files`, `files_at_revision`, `file_at_revision`, `file_bytes_at_revision`, `tracked_entries` |
-| Changes | `dirty_paths`, `changed_between`, `changes`, `uncommitted_paths`, `uncommitted_diff`, `added_lines` |
-| Ignore rules | `is_ignored`, `ignored_folders`, `ignore_rule_files` |
-| Refs and remotes | `ref_value`, `refs_under`, `remote_refs`, `move_refs`, `fetch_ref`, `push_refs`, `push_refs_atomic` |
-| Commits and trees | `stage_all`, `commit_index`, `commit_with_hooks`, `commit_tree`, `commit_tree_signed_if_configured`, `merge_trees`, `replay_onto` |
-| The index and objects | `index_entries`, `write_blob`, `tree_of_entries`, `commit_signature` |
-| Working copies | `make_working_copy_at`, `set_index`, `move_working_copy`, `choose_paths`, `remove_working_copy` |
-| The system | `system_version`, `config_origin`, `can_replay`, `pack_store` |
-
 Things to know before you call them:
 
 - **Check the version before the first write.** Ask `system_version` once and read `meets_write_floor`.
-- **Reads are bounded; long work is not, unless you bound it.** Copies, writes and network calls take as long as
-  they need; give one a deadline with `GitVcs::under(CallControl)` to stop it sooner.
+- **Most reads are bounded; long work is not, unless you bound it.** Copies, writes, network calls and a few long
+  reads take as long as they need; give one a deadline with `GitVcs::under(CallControl)` to stop it sooner.
 - **Revisions are full ids.** Most questions take the id a revision has, not a name. `resolve_revision` turns a
   name into one.
 
 ## What ccvcslib is not
 
-- **Not an implementation of git.** It needs the `git` program on the machine and runs it for every answer.
+- **Not an implementation of git.** It needs the `git` program on the machine. Most questions run it; a few answer
+  from git's own files, such as the sparse-checkout file, without running it.
 - **Not a way to run any git command.** No public function runs a git command of the caller's choosing. A
   question the library does not have is a question to add.
 - **Not a workflow.** It never decides how a team uses version control. Which branch to land on, when to rebase
   and what may be pushed are the caller's decisions.
 - **Not a sandbox.** Git reads the repository's config and the user's config as usual. See
   [`SECURITY.md`](SECURITY.md) for what the design guarantees and what it does not.
+
+## Where the ideas come from
+
+ccvcslib is a Rust crate, and little in it is new:
+
+- **Git's own plumbing.** Git has commands and output formats made for programs rather than people: fields
+  separated by NUL bytes, status codes that do not change between versions. The library uses those and nothing
+  else.
+- **Compare-and-swap on refs.** Git can move a ref only if it still holds an expected value. `move_refs` always
+  asks it to.
+- **An interface apart from the system behind it.** The questions say nothing that is particular to git, so another
+  version-control system could answer the same trait. Git is the only one that does.
 
 ## How it fits Code Chi
 
@@ -385,7 +382,8 @@ repository, each with one job. Each one that needs version control asks through 
 
 Works with [MOOT](https://github.com/codedaptive/mootx01-ce).
 
-You do not need the rest of the suite to use ccvcslib. It is an ordinary Rust crate with one dependency.
+You do not need the rest of the suite to use ccvcslib. It is an ordinary Rust crate: your project adds `ccvcslib`
+and nothing else.
 
 ## Related work
 
@@ -401,26 +399,33 @@ git.
 
 ## What is in this repository
 
+The repository is a Cargo workspace of seven crates. `ccvcslib`, at the top, is the one a tool adds; the six layer
+crates under `crates/` are published beside it and are reached through it.
+
 | Path | What |
 |---|---|
-| `src/` | The crate: one public symbol per file, its unit tests in a `*_tests.rs` sibling |
+| `src/` | The `ccvcslib` crate, which re-exports the public questions and types |
+| `crates/` | The layer crates: `ccvcslib-data` (the types), `ccvcslib-text`, `ccvcslib-api` (the `Vcs` traits), `ccvcslib-run-api`, `ccvcslib-git-run` and `ccvcslib-questions` |
 | `tests/` | Integration tests that run real git in temporary repositories |
 | `examples/` | `first_question.rs`, `quick_start.rs`, `what_changed.rs`, `refusals.rs`, `guarded_move.rs`: the programs shown above |
 | `docs/` | [`docs/README.md`](docs/README.md), the documentation index; the third-party licences; this page's pictures |
 | `scripts/check-public.sh` | A release check: no private names, paths or secrets in the tree |
 
-To run the tests:
+### The tests
+
+Source files have their unit tests beside them. The integration tests run the real `git` on your machine in throwaway
+repositories in a temporary folder, and remove them: they cover each question's answers and refusals, the writes and
+their guards, deadlines and cancellation, the process cap, signing, hooks, sparse working copies and worktrees. The
+ssh signing tests need `ssh-keygen`; on a system without it they return early.
 
 ```bash
-cargo test
-cargo clippy --all-targets -- -D warnings
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 ```
-
-The tests that run git make a throwaway repository in a temporary folder and remove it. The ssh signing tests need
-`ssh-keygen`; on a system without it they return early.
 
 ## Documentation
 
+- [docs.rs/ccvcslib](https://docs.rs/ccvcslib): every question and type, for each release.
 - [`docs/README.md`](docs/README.md): where each topic is documented.
 - [`AI_START_HERE.md`](AI_START_HERE.md) and [`llms.txt`](llms.txt): for AI readers.
 - [`CHANGELOG.md`](CHANGELOG.md): what each version brings.
@@ -439,13 +444,13 @@ Fresh clone to a passing build:
 git clone https://github.com/codedaptive/ccvcslib.git
 cd ccvcslib
 cargo build
-cargo test
-cargo clippy --all-targets -- -D warnings
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-`cargo test` needs `git` on your `PATH` and takes under a minute. To send a change, fork the repository, make your
-change on a branch with its tests, run the three commands above, and open a pull request. For a large change, open an
-issue first. [`CONTRIBUTING.md`](CONTRIBUTING.md) has the house rules.
+`cargo test` needs `git` on your `PATH`. To send a change, fork the repository, make your change on a branch with its
+tests, run the three commands above, and open a pull request. For a large change, open an issue first.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the house rules.
 
 ## License
 
