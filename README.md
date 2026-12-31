@@ -1,4 +1,4 @@
-<img src="docs/assets/ccvcslib-hero.png" alt="Code Chi ccvcslib. Typed Git access for Rust." width="100%">
+<img src="docs/assets/ccvcslib-hero.png" alt="Code Chi ccvcslib. One API for version control." width="100%">
 
 <div align="center">
 
