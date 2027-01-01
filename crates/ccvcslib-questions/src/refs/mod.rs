@@ -40,6 +40,7 @@ pub(crate) use ref_value_reply::ref_value_reply;
 mod git_head_watch_paths_tests;
 mod lineage_folder;
 mod git_lineage_checked_out;
+mod lineage_checkout_metadata;
 mod lineage_watch_root;
 mod git_lineage_config;
 mod git_lineage_head;
@@ -49,6 +50,7 @@ mod git_lineage;
 mod git_lineage_along;
 mod git_lineage_watch_paths;
 pub(crate) use lineage_folder::lineage_folder;
+use lineage_checkout_metadata::lineage_checkout_metadata;
 pub(crate) use git_lineage_checked_out::git_lineage_checked_out;
 pub(crate) use lineage_watch_root::lineage_watch_root;
 pub(crate) use git_lineage_config::git_lineage_config;
@@ -62,6 +64,8 @@ pub use git_lineage_watch_paths::git_lineage_watch_paths;
 mod lineage_folder_tests;
 #[cfg(test)]
 mod git_lineage_checked_out_tests;
+#[cfg(test)]
+mod lineage_checkout_metadata_tests;
 #[cfg(test)]
 mod lineage_watch_root_tests;
 #[cfg(test)]

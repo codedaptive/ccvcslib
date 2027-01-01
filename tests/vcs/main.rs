@@ -19,6 +19,7 @@ mod git_vcs_ignore_rule_files_by_role;
 mod git_vcs_index_entries;
 mod git_vcs_is_sparse;
 mod git_vcs_lineage;
+mod git_vcs_lineage_metadata;
 mod git_vcs_listing;
 mod git_vcs_listing_bytes;
 mod git_vcs_missing_folder;

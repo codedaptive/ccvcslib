@@ -6,13 +6,13 @@ use ccvcslib_data::{Layer, Lineage};
 #[test]
 fn reads_named_layers() {
     let dir = Path::new("w");
-    let run = script(vec![head()]);
+    let run = script(vec![ok("w\n"), head("w")]);
     let attached = git_lineage_along(&run, &files(), Hook, dir, &[]).unwrap();
     assert_eq!(attached.depth(), 0);
     assert_eq!(attached, Lineage::Layers(vec![Layer {
         branch: Some("topic".into()), commit: Revision(B.into()), base: None, changes: vec![],
     }]));
-    reads(&run, &[STATUS]);
+    reads(&run, &[TOPLEVEL, WORKTREES]);
     let invalid = Err(VcsError::Failed("not a branch name".into()));
     for (folder, name) in [("w", ""), ("w", "-x"), ("w", "a\0b"), ("missing", "-x"), ("file", "")] {
         let run = script(vec![]);
@@ -24,18 +24,18 @@ fn reads_named_layers() {
     let run = script(vec![ok("main"), exit(128, "bad")]);
     assert_eq!(git_lineage_along(&run, &files(), Hook, dir, &["main", "bad name"]), invalid);
     reads(&run, &[check, &["check-ref-format", "--branch", "bad name"]]);
-    let run = script(vec![ok("main"), head(), exit(128, "missing\nmore\n")]);
+    let run = script(vec![ok("main"), ok("w\n"), head("w"), exit(128, "missing\nmore\n")]);
     assert_eq!(git_lineage_along(&run, &files(), Hook, dir, &["main"]),
         Err(VcsError::Failed(VcsFailure::new("missing", Some(128)))));
-    reads(&run, &[check, STATUS, resolve]);
-    let run = script(vec![ok("main"), head(), ok(A), ok(A), ok("")]);
+    reads(&run, &[check, TOPLEVEL, WORKTREES, resolve]);
+    let run = script(vec![ok("main"), ok("w\n"), head("w"), ok(A), ok(A), ok("")]);
     let Lineage::Layers(layers) = git_lineage_along(&run, &files(), Hook, dir, &["main"]).unwrap() else { panic!() };
     assert_eq!(layers.iter().map(|l| l.branch.as_deref()).collect::<Vec<_>>(), [Some("main"), Some("topic")]);
-    reads(&run, &[check, STATUS, resolve, BASE, DIFF]);
+    reads(&run, &[check, TOPLEVEL, WORKTREES, resolve, BASE, DIFF]);
     let run = script(vec![]);
     assert_eq!(git_lineage_along(&run, &files(), Hook, Path::new("file"), &["main"]), Err(VcsError::NotAWorkingCopy));
     reads(&run, &[]);
-    let run = script(vec![ok("# branch.oid (initial)\0# branch.head main\0")]);
+    let run = script(vec![ok("w\n"), unborn("main")]);
     assert_eq!(git_lineage_along(&run, &files(), Hook, dir, &[]), Err(VcsError::Failed("no commit".into())));
-    reads(&run, &[STATUS]);
+    reads(&run, &[TOPLEVEL, WORKTREES]);
 }
