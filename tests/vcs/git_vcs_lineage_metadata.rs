@@ -46,6 +46,27 @@ fn lineage_watch_paths_use_linked_checkout_from_subfolder() {
 }
 
 #[test]
+fn lineage_uses_working_tree_with_separate_git_dir() {
+    let tmp = TempDir::new("lineage-metadata-separate");
+    let repo = tmp.join("repo");
+    let store = tmp.join("separate-store");
+    fs::create_dir_all(repo.join("src")).unwrap();
+    git(&repo, &["init", "-q", "--separate-git-dir", store.to_str().unwrap()]);
+    git(&repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+    own_config(&repo);
+    git(&repo, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let commit = Revision(git_out(&repo, &["rev-parse", "HEAD"]));
+    let vcs = GitVcs::default();
+    let subfolder = repo.join("src");
+    assert_eq!(Vcs::lineage(&vcs, &subfolder), Ok(Lineage::Layers(vec![Layer {
+        branch: Some("main".into()), commit, base: None, changes: vec![],
+    }])));
+    assert_eq!(Vcs::lineage_watch_paths(&vcs, &subfolder), Ok(vec![
+        store.join("HEAD"), store.join("refs/heads/main"), store.join("config"),
+    ]));
+}
+
+#[test]
 fn lineage_unborn_has_no_commit() {
     let tmp = TempDir::new("lineage-metadata-unborn");
     let repo = tmp.join("repo");
