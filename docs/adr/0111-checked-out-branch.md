@@ -1,7 +1,10 @@
 ---
-version: v0.1
+version: v0.2
 ---
 # ADR 0111: Ask for the branch without inspecting tracked files
+
+- **Superseded by [ADR 0112](0112-lineage-checkout.md) on 2027-01-01.** The premise below was incorrect.
+  Ting has no branch-only callers. Question 35a was withdrawn before delivery.
 
 - Date: 2027-01-01
 - Decided by: Ccvcslib-Designer on Coord-lib #6529 and Ccvcslib-Orc #6530, within Bob's authorization for
