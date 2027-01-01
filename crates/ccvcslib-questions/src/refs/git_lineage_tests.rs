@@ -8,8 +8,7 @@ pub(super) use std::path::Path;
 
 pub(super) const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 pub(super) const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-pub(super) const STATUS: &[&str] = &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=no",
-    "--no-renames", "--ignore-submodules=all"];
+pub(super) const WORKTREES: &[&str] = &["worktree", "list", "--porcelain", "-z"];
 pub(super) const CONFIG: &[&str] = &["config", "-z", "--get-regexp",
     r"^(branch\..*\.(ccvcslibparent|remote|merge)|ccvcslib\.trunk)$"];
 pub(super) const TOPLEVEL: &[&str] = &["rev-parse", "--show-toplevel"];
@@ -29,8 +28,17 @@ pub(super) fn ok(text: &str) -> GitReply {
     GitReply::Ok(text.as_bytes().to_vec())
 }
 
-pub(super) fn head() -> GitReply {
-    ok(&format!("# branch.oid {B}\0# branch.head topic\0"))
+pub(super) fn head(root: &str) -> GitReply {
+    ok(&format!("worktree /main\0HEAD {A}\0branch refs/heads/main\0\0\
+        worktree {root}\0HEAD {B}\0branch refs/heads/topic\0\0"))
+}
+
+pub(super) fn unborn(branch: &str) -> GitReply {
+    ok(&format!("worktree w\0HEAD 0000000000000000000000000000000000000000\0branch refs/heads/{branch}\0\0"))
+}
+
+pub(super) fn detached() -> GitReply {
+    ok(&format!("worktree w\0HEAD {A}\0detached\0\0"))
 }
 
 pub(super) fn exit(code: i32, text: &str) -> GitReply {
@@ -59,23 +67,24 @@ pub(super) fn reads(run: &ScriptedGitRun, expected: &[&[&str]]) {
 
 #[test]
 fn reads_inferred_layers() {
-    let run = script(vec![head(), ok("ccvcslib.trunk\nmain\0"), ok(&format!("{A} refs/heads/main\n")), ok(A), ok("")]);
+    let run = script(vec![ok("/linked\n"), head("/linked"), ok("ccvcslib.trunk\nmain\0"),
+        ok(&format!("{A} refs/heads/main\n")), ok(A), ok("")]);
     assert_eq!(git_lineage(&run, &files(), Hook, Path::new("w")), Ok(Lineage::Layers(vec![
         Layer { branch: Some("main".into()), commit: Revision(A.into()), base: None, changes: vec![] },
         Layer { branch: Some("topic".into()), commit: Revision(B.into()), base: Some(Revision(A.into())), changes: vec![] },
     ])));
-    reads(&run, &[STATUS, CONFIG, MAIN, BASE, DIFF]);
-    let run = script(vec![ok("# branch.oid (initial)\0# branch.head main\0")]);
+    reads(&run, &[TOPLEVEL, WORKTREES, CONFIG, MAIN, BASE, DIFF]);
+    let run = script(vec![ok("w\n"), unborn("main")]);
     assert_eq!(git_lineage(&run, &files(), Hook, Path::new("w")), Err(VcsError::Failed("no commit".into())));
-    reads(&run, &[STATUS]);
+    reads(&run, &[TOPLEVEL, WORKTREES]);
     let run = script(vec![GitReply::NotAWorkingCopy]);
     assert_eq!(git_lineage(&run, &files(), Hook, Path::new("w")), Ok(Lineage::Flat));
-    reads(&run, &[STATUS]);
-    let run = script(vec![ok(&format!("# branch.oid {A}\0# branch.head (detached)\0")), exit(1, "")]);
+    reads(&run, &[TOPLEVEL]);
+    let run = script(vec![ok("w\n"), detached(), exit(1, "")]);
     let detached = git_lineage(&run, &files(), Hook, Path::new("w")).unwrap();
     assert_eq!(detached.depth(), 0);
     assert_eq!(detached, Lineage::Layers(vec![Layer {
         branch: None, commit: Revision(A.into()), base: None, changes: vec![],
     }]));
-    reads(&run, &[STATUS, CONFIG]);
+    reads(&run, &[TOPLEVEL, WORKTREES, CONFIG]);
 }
