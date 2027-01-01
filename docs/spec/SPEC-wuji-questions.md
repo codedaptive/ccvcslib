@@ -59,6 +59,7 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
 | 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4, 5 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
 | 46 | Bob 2026-12-29 (CCV-OVERRIDE-RULE option A, creator #6168; 1.8.0, internal): a rule that blocks has a setting (1, rule 10); the first, the stuck and total git limits on `CallControl` (50) | this file |
+| 47 | Ting #47067 (creator #6516): the branch of this working copy without a tracked-file refresh (35a) | this file |
 
 ## 1. Conventions every new question keeps
 
@@ -226,6 +227,15 @@ Each line: number, method, signature, answer.
   the full ref HEAD names (None when detached) and its commit (None when unborn). Read in one git run, so the two
   stood together (gitio's two runs could disagree; this does not reproduce that). A HEAD naming a ref outside
   `refs/heads/`, which the one run cannot show, is `Failed("HEAD names no branch git status can show")`. gitio `git_head.rs`.
+- **35a. `checked_out_branch(dir) -> Option<String>`** (`VcsReads`). Read only the branch of the working copy
+  containing `dir`, including a linked copy or a subfolder. Return `Some` with the full `refs/heads/…` name even
+  before the first commit, and `None` only for detached HEAD. Validate the working copy before reading
+  `git symbolic-ref -q HEAD`. A bare repository or a HEAD outside `refs/heads/` is `Failed`; preserve other errors.
+  Do not run status, scan or refresh tracked files, or fall back to question 35. Use question 35 for a branch and
+  revision observed together, and question 36 for working-copy changes.
+  Only the quiet detached exit (1) of `symbolic-ref` means `None`. An empty, malformed or non-UTF-8 answer on
+  success is `Failed`. A non-branch ref gives question 35's `Failed("HEAD names no branch git status can show")`.
+  Section 26 applies to a missing folder, a folder outside a repository and a broken gitfile.
 - **36. `working_copy_changes(dir) -> WorkingCopyChanges`** (R14). Three lists of paths relative to the working
   copy's top, each in git's order: `changed` (index or files differ from HEAD; a rename as its old and new path),
   `untracked` (each file named, not folders, except an untracked nested repository, which is one folder entry as git
