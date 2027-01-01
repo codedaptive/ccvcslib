@@ -1960,6 +1960,14 @@ Asked by Bob through creator (#2816) and Ccvcslib-Orc (#2817), for Ting's layere
 folder's layers in one form, whatever the backend. Three new questions on `VcsReads`, so a new feature. They are
 built in `ccvcslib-questions` over `GitRun` and `GitFiles` from the start (section 38).
 
+**Checkout for 93 and 93b.** Read the branch and revision of the working copy containing `dir` together from
+repository metadata. They must describe the same state of that copy's `HEAD`, including in a linked copy or a
+subfolder. Never combine a branch from one state with a revision from another. Do not run `git status`, scan or
+refresh tracked files, or fall back to a working-copy change check. A detached `HEAD` has no branch but keeps its
+revision. An unborn `HEAD` keeps its branch but has no revision: `lineage` answers `Failed("no commit")`, while
+`lineage_watch_paths` still returns the watch paths. Keep the `Flat` and missing-folder answers below. Other
+checkout errors remain errors, not `Flat`, an empty watch list or a detached `HEAD`.
+
 - **93. `lineage(dir) -> Lineage`** (`VcsReads`). `Lineage` is `Flat` or `Layers(Vec<Layer>)`.
   - **`Flat`:** `dir` is a folder that no repository holds: no layers, no parent, one plain store. A `dir` that
     does not exist answers `NotAWorkingCopy` (section 26).
