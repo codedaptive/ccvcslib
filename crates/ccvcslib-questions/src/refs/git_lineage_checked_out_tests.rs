@@ -28,7 +28,8 @@ fn reads_checkout() {
         (ok(&format!("worktree w\0HEAD {A}\0branch refs/tags/x\0\0")),
             Err(VcsError::Failed("HEAD names no branch git status can show".into()))),
         (exit(129, "unknown switch"), Err(VcsError::Failed(VcsFailure::new("unknown switch", Some(129))))),
-        (GitReply::NotAWorkingCopy, Err(VcsError::NotAWorkingCopy)),
+        (GitReply::NotAWorkingCopy, Ok(None)),
+        (exit(128, "fatal: not a git repository"), Ok(None)),
     ] {
         let run = script(vec![ok("w\n"), reply]);
         assert_eq!(git_lineage_checked_out(&run, &files(), Hook, dir), expected);
@@ -62,6 +63,12 @@ fn matches_a_git_directory_only_for_the_main_checkout() {
         assert!(matches!(git_lineage_checked_out(&run, &files(), Hook, dir), Err(VcsError::Failed(_))));
         reads(&run, &[TOPLEVEL, WORKTREES]);
     }
+    let run = script(vec![ok("/copy\n"), head("/store"), GitReply::NotAWorkingCopy]);
+    assert_eq!(git_lineage_checked_out(&run, &files(), Hook, dir), Ok(None));
+    reads(&run, &[TOPLEVEL, WORKTREES, own]);
+    let run = script(vec![ok("/copy\n"), head("/store"), ok("/store\n"), GitReply::NotAWorkingCopy]);
+    assert_eq!(git_lineage_checked_out(&run, &files(), Hook, dir), Ok(None));
+    reads(&run, &[TOPLEVEL, WORKTREES, own, common]);
     for (git_dir, common_dir) in [("/main/worktrees/w", "/main"), ("/absent", "/absent")] {
         let run = script(vec![ok("/copy\n"), head("/main/worktrees/w"), ok(git_dir), ok(common_dir)]);
         assert!(matches!(git_lineage_checked_out(&run, &files(), Hook, dir), Err(VcsError::Failed(_))));
