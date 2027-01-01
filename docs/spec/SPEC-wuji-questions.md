@@ -59,7 +59,6 @@ The labels R/W are Designer-Mortar's; ccvcslib numbers its questions after the e
 | 44 | Ting's RevisionFileSource (creator #5765, Ccvcslib-Orc #5766; 1.6.0): question 99, a stored file's size by revision and path without reading it; Ting reads bytes through question 17 below its own size limit (47) | this file |
 | 45 | Ting sev 1 (creator #5918 and #5922, Ccvcslib-Orc #5920 and #5924; 1.7.0, internal): questions 4, 5 and 6's listings answer paths as stored, `PathBuf`, never a replaced name (48) | this file |
 | 46 | Bob 2026-12-29 (CCV-OVERRIDE-RULE option A, creator #6168; 1.8.0, internal): a rule that blocks has a setting (1, rule 10); the first, the stuck and total git limits on `CallControl` (50) | this file |
-| 47 | Ting #47067 (creator #6552): read the branch and revision together from metadata for lineage and its watch paths (39) | this file |
 
 ## 1. Conventions every new question keeps
 
